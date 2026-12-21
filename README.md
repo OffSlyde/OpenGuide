@@ -1,33 +1,30 @@
-OpenGuide 🌍
+# OpenGuide 🌍
 
-Making digital information accessible to everyone.
+**Making digital information accessible to everyone.**
 
-About the project
+OpenGuide is an early-stage, open-source project that explores clear and accessible guidance for everyday digital tasks.
 
-OpenGuide is an early-stage open-source initiative designed to make digital information, online resources, and AI-powered tools easier to understand and access.
+## Current prototype
 
-Our mission is to help non-technical users navigate the digital world through simple explanations, accessible resources, and user-friendly tools.
+This repository contains a small, responsive, bilingual (French/English) static website.
 
-Our goals
+- A simple landing page.
+- A local guidance prototype with pre-written general safety steps.
+- No account, backend, analytics, or external API.
+- Questions are processed in the browser and are not sent to a server.
 
-* Simplify complex digital information.
-* Make online resources easier to understand.
-* Explore accessible AI-powered assistance.
-* Provide free and open resources.
-* Encourage community contributions and collaboration.
+## Run locally
 
-Who is it for?
+Download or clone this repository, then open `index.html` in a modern browser. No build tools are required.
 
-OpenGuide aims to support students, beginners, independent creators, and anyone who finds digital tools difficult to navigate.
+## Project status
 
-Project status
+This is an initial prototype, not a production support service. Its guidance is generic and should not replace official information or professional advice.
 
-OpenGuide is currently in its initial development and planning stage. The project is being developed as an open-source initiative, with the goal of building useful features through community feedback and collaboration.
+## Contributing
 
-Contributing
+Issues, accessibility feedback, translations, documentation improvements, and code contributions are welcome. Please describe proposed changes clearly.
 
-Contributions, suggestions, documentation improvements, and feedback will be welcome as the project develops.
+## License
 
-License
-
-MIT License (planned).
+This project is released under the MIT License. See [LICENSE](LICENSE).

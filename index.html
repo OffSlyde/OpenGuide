@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="OpenGuide aide chacun à comprendre les démarches et les outils numériques.">
+  <meta name="theme-color" content="#101827">
+  <title>OpenGuide — Le numérique, plus simple</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="OpenGuide accueil"><span class="brand-mark">O</span> OpenGuide</a>
+    <div class="top-actions">
+      <button id="langToggle" class="ghost" type="button" aria-label="Switch language">EN</button>
+      <a class="github-link" href="https://github.com/OffSlyde/OpenGuide" target="_blank" rel="noreferrer">GitHub ↗</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <p class="eyebrow" data-i18n="eyebrow">UN GUIDE OUVERT À TOUS</p>
+      <h1 data-i18n="headline">Le numérique,<br><span>enfin plus simple.</span></h1>
+      <p class="intro" data-i18n="intro">Des explications claires et des guides pratiques pour mieux comprendre les outils numériques et les démarches du quotidien.</p>
+      <a class="primary" href="#assistant" data-i18n="cta">Essayer le guide ↓</a>
+      <div class="hero-note"><span class="dot"></span><span data-i18n="status">Prototype gratuit · Sans compte · En français et en anglais</span></div>
+    </section>
+
+    <section id="assistant" class="tool-section">
+      <div class="section-heading">
+        <p class="eyebrow" data-i18n="toolEyebrow">ASSISTANT DE CLARIFICATION</p>
+        <h2 data-i18n="toolTitle">Qu’aimerais-tu comprendre ?</h2>
+        <p data-i18n="toolDesc">Choisis un sujet ou écris ta question. OpenGuide te propose un premier parcours simple.</p>
+      </div>
+      <div class="assistant-card">
+        <label for="question" data-i18n="questionLabel">Ta question</label>
+        <textarea id="question" rows="3" data-i18n-placeholder="placeholder" placeholder="Ex. : Comment créer un compte et sécuriser mon mot de passe ?"></textarea>
+        <div class="suggestions">
+          <button class="chip" data-question="Comment créer un compte en ligne ?">Créer un compte</button>
+          <button class="chip" data-question="Comment reconnaître un message frauduleux ?">Éviter les arnaques</button>
+          <button class="chip" data-question="Comment partager un document en toute sécurité ?">Partager un document</button>
+        </div>
+        <button id="submitQuestion" class="primary full" type="button" data-i18n="submit">Obtenir un guide</button>
+        <p class="privacy" data-i18n="privacy">La question reste dans ton navigateur : ce prototype n’envoie aucune donnée à un serveur.</p>
+        <div id="answer" class="answer" hidden aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section class="features">
+      <article><span class="feature-icon">01</span><h3 data-i18n="f1title">Des mots simples</h3><p data-i18n="f1desc">Des étapes courtes, sans jargon inutile, pour avancer à son rythme.</p></article>
+      <article><span class="feature-icon">02</span><h3 data-i18n="f2title">Un accès ouvert</h3><p data-i18n="f2desc">Une initiative open source pensée pour rester gratuite et améliorable par la communauté.</p></article>
+      <article><span class="feature-icon">03</span><h3 data-i18n="f3title">La sécurité d’abord</h3><p data-i18n="f3desc">Des rappels pour protéger ses comptes et vérifier les informations importantes.</p></article>
+    </section>
+
+    <section class="disclaimer">
+      <strong data-i18n="disclaimerTitle">À propos de ce prototype</strong>
+      <p data-i18n="disclaimerText">OpenGuide est un projet en développement. Les réponses affichées sont des conseils généraux pré-écrits, pas un service d’assistance automatisé ni un avis professionnel. Vérifie toujours les informations sensibles auprès d’une source officielle.</p>
+    </section>
+  </main>
+
+  <footer><span>© <span id="year"></span> OpenGuide</span><span data-i18n="footer">Projet open source en développement · Contributions bienvenues</span></footer>
+  <script src="app.js"></script>
+</body>
+</html>

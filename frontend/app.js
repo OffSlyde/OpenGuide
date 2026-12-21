@@ -224,12 +224,12 @@ document.addEventListener("DOMContentLoaded", () => {
         for(let pageNumber=1;pageNumber<=pdf.numPages;pageNumber++){
           const page=await pdf.getPage(pageNumber);
           const content=await page.getTextContent();
-          const line=content.items.map(item=>item.str||"").join(" ").replace(/\\s+/g," ").trim();
-          if(line)extracted.push("Page "+pageNumber+"\\n"+line);
+          const line=content.items.map(item=>item.str||"").join(" ").replace(/\s+/g," ").trim();
+          if(line)extracted.push("Page "+pageNumber+"\n"+line);
         }
-        const textContent=extracted.join("\\n\\n");
+        const textContent=extracted.join("\n\n");
         if(!textContent.trim())throw new Error("Aucun texte détecté. Ce PDF est peut-être un scan ou une image.");
-        const doc={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),title:file.name.replace(/\\.pdf$/i,"").slice(0,120)||"PDF importé",body:"[Texte extrait automatiquement du PDF : "+pdf.numPages+" page(s). Vérifiez la fidélité de l’extraction.]\\n\\n"+textContent,updatedAt:Date.now()};
+        const doc={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),title:file.name.replace(/\.pdf$/i,"").slice(0,120)||"PDF importé",body:"[Texte extrait automatiquement du PDF : "+pdf.numPages+" page(s). Vérifiez la fidélité de l’extraction.]\n\n"+textContent,updatedAt:Date.now()};
         documents.push(doc);
         if(!persistDocuments()){documents=documents.filter(item=>item.id!==doc.id);importInput.value="";return;}
         if(currentPdfUrl)URL.revokeObjectURL(currentPdfUrl);

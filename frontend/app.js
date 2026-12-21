@@ -387,5 +387,63 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   renderProjects();
 
+  // Sauvegarde portable des projets et documents locaux.
+  const exportBackupButton=document.querySelector("#export-backup");
+  const importBackupInput=document.querySelector("#import-backup");
+  const backupStatus=document.querySelector("#backup-status");
+  function setBackupStatus(message,isError=false){
+    if(!backupStatus)return;
+    backupStatus.textContent=message;
+    backupStatus.classList.toggle("error",isError);
+  }
+  exportBackupButton?.addEventListener("click",()=>{
+    const backup={format:"openguide-workspace-backup",version:1,createdAt:new Date().toISOString(),projects,documents};
+    const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"});
+    const url=URL.createObjectURL(blob);
+    const link=document.createElement("a");
+    link.href=url;
+    link.download="openguide-sauvegarde-"+new Date().toISOString().slice(0,10)+".json";
+    document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+    setBackupStatus("Sauvegarde téléchargée. Conservez ce fichier en lieu sûr.");
+    notify("Sauvegarde OpenGuide créée.");
+  });
+  importBackupInput?.addEventListener("change",async()=>{
+    const file=importBackupInput.files?.[0];
+    if(!file)return;
+    try{
+      if(file.size>20*1024*1024)throw new Error("Le fichier dépasse la limite de 20 Mo.");
+      const backup=JSON.parse(await file.text());
+      if(!backup||backup.format!=="openguide-workspace-backup"||backup.version!==1||!Array.isArray(backup.projects)||!Array.isArray(backup.documents))throw new Error("Ce fichier n’est pas une sauvegarde OpenGuide valide.");
+      if(backup.projects.length>500||backup.documents.length>5000)throw new Error("La sauvegarde contient trop d’éléments.");
+      const validProjects=backup.projects.filter(p=>p&&typeof p.id==="string"&&typeof p.name==="string"&&p.name.trim()&&p.name.length<=120&&typeof (p.description||"")==="string");
+      const validDocuments=backup.documents.filter(d=>d&&typeof d.id==="string"&&typeof (d.title||"")==="string"&&typeof (d.body||"")==="string"&&(d.title||"").length<=120&&(d.body||"").length<=2000000);
+      if(validProjects.length!==backup.projects.length||validDocuments.length!==backup.documents.length)throw new Error("Certains éléments de la sauvegarde sont incomplets ou invalides. Rien n’a été importé.");
+      const existingProjectIds=new Set(projects.map(p=>p.id));
+      const existingDocumentIds=new Set(documents.map(d=>d.id));
+      const addedProjects=validProjects.filter(p=>!existingProjectIds.has(p.id));
+      const addedDocuments=validDocuments.filter(d=>!existingDocumentIds.has(d.id));
+      if(!addedProjects.length&&!addedDocuments.length){setBackupStatus("Cette sauvegarde ne contient aucun nouvel élément à importer.");return;}
+      if(!window.confirm("Ajouter "+addedProjects.length+" projet(s) et "+addedDocuments.length+" document(s) à votre espace actuel ? Les éléments existants ne seront pas remplacés."))return;
+      const previousProjects=localStorage.getItem(PROJECT_KEY);
+      const previousDocuments=localStorage.getItem(DOC_KEY);
+      try{
+        const nextProjects=[...projects,...addedProjects];
+        const nextDocuments=[...documents,...addedDocuments];
+        localStorage.setItem(PROJECT_KEY,JSON.stringify(nextProjects));
+        localStorage.setItem(DOC_KEY,JSON.stringify(nextDocuments));
+        projects=nextProjects;documents=nextDocuments;
+      }catch(error){
+        if(previousProjects===null)localStorage.removeItem(PROJECT_KEY);else localStorage.setItem(PROJECT_KEY,previousProjects);
+        if(previousDocuments===null)localStorage.removeItem(DOC_KEY);else localStorage.setItem(DOC_KEY,previousDocuments);
+        throw new Error("Espace de stockage insuffisant. Aucune modification n’a été conservée.");
+      }
+      renderProjects();renderDocuments();
+      if(activeId&&documents.some(d=>d.id===activeId))openDocument(activeId);
+      setBackupStatus("Import terminé : "+addedProjects.length+" projet(s) et "+addedDocuments.length+" document(s) ajoutés.");
+      notify("Sauvegarde importée avec succès.");
+    }catch(error){setBackupStatus(error.message||"Impossible de lire cette sauvegarde.",true);}
+    finally{importBackupInput.value="";}
+  });
+
   console.info("OpenGuide workspace prototype loaded.");
 });

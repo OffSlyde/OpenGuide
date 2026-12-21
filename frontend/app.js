@@ -139,7 +139,7 @@ document.addEventListener("DOMContentLoaded", () => {
     catch { return []; }
   }
   function persistDocuments() {
-    try { localStorage.setItem(DOC_KEY,JSON.stringify(documents)); return true; }
+    try { localStorage.setItem(DOC_KEY,JSON.stringify(documents)); scheduleCloudSync(); return true; }
     catch { notify("Stockage local indisponible sur cet appareil."); return false; }
   }
   function dateLabel(value) {
@@ -486,7 +486,7 @@ document.addEventListener("DOMContentLoaded", () => {
     setAuthMessage("");
   }
   authTabs.forEach(tab=>tab.addEventListener("click",()=>setAuthMode(tab.dataset.authMode)));
-  function asTime(value){if(typeof value==="number")return value;const parsed=Date.parse(value);return Number.isFinite(parsed)?parsed:Date.now();}
+  function asTime(value){if(typeof value==="number")return value;if(typeof value==="string"&&/^\\d{10,13}$/.test(value))return Number(value);const parsed=Date.parse(value);return Number.isFinite(parsed)?parsed:Date.now();}
   function normalizeProject(p){return {...p,createdAt:asTime(p.createdAt||p.created_at),updatedAt:asTime(p.updatedAt||p.updated_at)};}
   function normalizeDocument(d){return {...d,createdAt:asTime(d.createdAt||d.created_at),updatedAt:asTime(d.updatedAt||d.updated_at),projectName:d.projectName||""};}
   function mergeByFreshness(remote,local,key){
@@ -511,7 +511,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if(cloudSyncTimer)clearTimeout(cloudSyncTimer);
     cloudSyncTimer=setTimeout(async()=>{
       cloudSyncTimer=null;
-      try{await syncWorkspace();if(backupStatus){} }
+      try{await syncWorkspace();}
       catch(error){notify("Synchronisation non effectuée : "+error.message);}
     },1200);
   }
@@ -528,6 +528,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const localDocuments=documents.map(normalizeDocument);
     projects=mergeByFreshness(serverProjects,localProjects,"id");
     documents=mergeByFreshness(serverDocuments,localDocuments,"id");
+    documents.forEach(doc=>{doc.projectName=projects.find(project=>project.id===doc.projectId)?.name||"";});
     localStorage.setItem(PROJECT_KEY,JSON.stringify(projects));
     localStorage.setItem(DOC_KEY,JSON.stringify(documents));
     renderProjects();renderDocuments();

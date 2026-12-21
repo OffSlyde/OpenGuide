@@ -3,84 +3,89 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b1220">
-  <meta name="description" content="OpenGuide — Technology without barriers. Un assistant numérique ouvert et accessible à tous.">
-  <title>OpenGuide — Technology without barriers</title>
+  <meta name="theme-color" content="#0b1020">
+  <meta name="description" content="OpenGuide — un espace de travail intelligent pour les professionnels.">
+  <title>OpenGuide — Espace de travail</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./style.css">
   <script src="./app.js" defer></script>
 </head>
 <body>
-  <header class="topbar">
-    <a class="brand" href="#" aria-label="OpenGuide accueil">
-      <span class="mark">O</span><span>OpenGuide</span>
-    </a>
-    <span class="status"><i></i> Version bêta</span>
-  </header>
-
-  <main>
-    <section class="hero">
-      <div class="eyebrow">TECHNOLOGY WITHOUT BARRIERS</div>
-      <h1>Le numérique,<br><span>à la portée de tous.</span></h1>
-      <p class="intro">
-        Comprendre, apprendre, créer et avancer.
-        Un espace numérique intelligent, ouvert et accessible à chacun.
-      </p>
-    </section>
-
-    <section class="workspace" aria-labelledby="assistant-title">
-      <div class="workspace-head">
-        <div>
-          <div class="eyebrow">OPEN GUIDE AI</div>
-          <h2 id="assistant-title">Que souhaitez-vous accomplir ?</h2>
-          <p class="subheading">Posez une question, explorez une idée ou demandez de l’aide.</p>
-        </div>
-        <span class="model-tag"><i></i> Assistant IA · Bêta</span>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#overview" aria-label="OpenGuide accueil"><span class="brand-mark">O</span><span>OpenGuide</span></a>
+      <div class="workspace-label">ESPACE DE TRAVAIL</div>
+      <nav class="main-nav" aria-label="Navigation principale">
+        <button class="nav-item active" data-view="overview"><span class="nav-icon">⌂</span><span>Vue d’ensemble</span></button>
+        <button class="nav-item" data-view="assistant"><span class="nav-icon">✧</span><span>Assistant IA</span><span class="nav-beta">BÊTA</span></button>
+        <button class="nav-item" data-view="documents"><span class="nav-icon">▤</span><span>Documents</span></button>
+        <button class="nav-item" data-view="projects"><span class="nav-icon">◫</span><span>Projets</span></button>
+        <button class="nav-item" data-view="analytics"><span class="nav-icon">▥</span><span>Analyses</span></button>
+        <button class="nav-item" data-view="skills"><span class="nav-icon">✳</span><span>Compétences métiers</span></button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="plan-card"><span class="plan-dot"></span><div><strong>Prototype OpenGuide</strong><small>En développement</small></div></div>
+        <button class="nav-item settings-item" data-view="settings"><span class="nav-icon">⚙</span><span>Paramètres</span></button>
+        <div class="profile"><div class="profile-avatar">O</div><div><strong>Mon espace</strong><small>Session locale</small></div><span class="profile-more">···</span></div>
       </div>
+    </aside>
 
-      <div id="chat-log" class="chat-log" role="log" aria-live="polite" aria-relevant="additions text">
-        <article class="message assistant-message">
-          <div class="avatar" aria-hidden="true">O</div>
-          <div class="message-content">
-            <div class="message-author">OpenGuide</div>
-            <p>Bonjour ! Je suis OpenGuide. Que pouvons-nous accomplir ensemble aujourd’hui ?</p>
+    <main class="main-area">
+      <header class="topbar">
+        <button class="mobile-menu" id="mobile-menu" aria-label="Ouvrir le menu">☰</button>
+        <div class="breadcrumbs"><span>OpenGuide</span><span class="crumb-sep">/</span><strong id="current-section">Vue d’ensemble</strong></div>
+        <div class="topbar-actions"><span class="secure-label"><i></i> Espace de travail</span><button class="help-button" title="Aide">?</button></div>
+      </header>
+
+      <div class="page-content">
+        <section class="view active" id="view-overview">
+          <div class="welcome-row"><div><div class="eyebrow">VOTRE ESPACE PROFESSIONNEL</div><h1>Bonjour, bienvenue sur OpenGuide.</h1><p class="lead">Un seul espace pour réfléchir, créer et faire avancer votre travail.</p></div><div class="date-chip"><span class="date-icon">◷</span> Votre espace de travail</div></div>
+          <div class="hero-panel"><div class="hero-copy"><span class="hero-kicker">OPEN GUIDE INTELLIGENCE</span><h2>Faites avancer vos idées.<br><em>Concrétisez vos projets.</em></h2><p>Votre assistant intelligent vous accompagne dans vos tâches, vos documents et vos analyses.</p><button class="primary-button" data-go="assistant">Discuter avec l’assistant <span>↗</span></button></div><div class="orb-scene" aria-hidden="true"><div class="orb-ring ring-one"></div><div class="orb-ring ring-two"></div><div class="orb-core">O</div><span class="orb-star star-one">✦</span><span class="orb-star star-two">✧</span></div></div>
+          <div class="section-heading"><div><h2>Votre espace de travail</h2><p>Accédez rapidement à vos outils.</p></div><span class="muted-label">APERÇU DU PRODUIT</span></div>
+          <div class="tool-grid">
+            <button class="tool-card" data-go="documents"><span class="tool-icon violet">▤</span><strong>Documents</strong><span>Rédigez et retrouvez vos contenus.</span><b>Ouvrir <i>↗</i></b></button>
+            <button class="tool-card" data-go="projects"><span class="tool-icon blue">◫</span><strong>Projets</strong><span>Structurez vos idées et vos travaux.</span><b>Ouvrir <i>↗</i></b></button>
+            <button class="tool-card" data-go="analytics"><span class="tool-icon green">▥</span><strong>Analyses</strong><span>Préparez vos données et indicateurs.</span><b>Ouvrir <i>↗</i></b></button>
+            <button class="tool-card" data-go="skills"><span class="tool-icon amber">✳</span><strong>Compétences métiers</strong><span>Explorez les futurs assistants spécialisés.</span><b>Explorer <i>↗</i></b></button>
           </div>
-        </article>
+          <div class="bottom-grid"><section class="surface recent-panel"><div class="section-heading compact"><div><h2>Reprendre votre travail</h2><p>Vos derniers éléments sur cet appareil.</p></div><button class="text-button" data-go="documents">Voir les documents</button></div><div id="recent-documents" class="recent-list"><div class="empty-state"><span>▤</span><strong>Aucun document pour le moment</strong><small>Créez votre premier document pour le retrouver ici.</small></div></div></section><section class="surface status-panel"><div class="section-heading compact"><div><h2>État du projet</h2><p>Les fondations d’OpenGuide.</p></div></div><div class="status-line"><span class="status-check">✓</span><div><strong>Assistant IA connecté</strong><small>API de conversation disponible dans le prototype</small></div><span class="status-pill">Actif</span></div><div class="status-line"><span class="status-pending">◌</span><div><strong>Espace documentaire</strong><small>Première interface en cours de construction</small></div><span class="status-pill pending">Prototype</span></div><div class="status-line"><span class="status-pending">◌</span><div><strong>Outils métiers</strong><small>À développer progressivement</small></div><span class="status-pill pending">À venir</span></div></section></div>
+        </section>
+
+        <section class="view" id="view-assistant">
+          <div class="page-title"><div class="eyebrow">OPEN GUIDE INTELLIGENCE</div><h1>Assistant IA</h1><p class="lead">Décrivez votre besoin. OpenGuide vous aide à avancer.</p></div>
+          <div class="assistant-layout"><section class="surface assistant-main"><div class="assistant-header"><div class="assistant-symbol">✧</div><div><strong>OpenGuide Assistant</strong><small><i></i> Modèle IA connecté · Bêta</small></div><span class="context-chip">Conversation</span></div><div id="chat-log" class="chat-log" role="log" aria-live="polite" aria-relevant="additions text"><article class="message assistant-message"><div class="avatar">O</div><div class="message-content"><div class="message-author">OpenGuide</div><p>Bonjour ! Que souhaitez-vous accomplir aujourd’hui ? Je peux vous aider à réfléchir, rédiger, expliquer ou analyser une situation.</p></div></article></div><form id="chat-form" class="prompt-wrap"><label class="sr-only" for="prompt">Votre message</label><textarea id="prompt" name="message" rows="3" maxlength="4000" placeholder="Écrivez votre demande ici…" required></textarea><div class="prompt-foot"><span id="form-hint">Entrée pour envoyer · Maj + Entrée pour aller à la ligne</span><button id="send-button" type="submit"><span>Envoyer</span><span>↗</span></button></div></form><p id="chat-status" class="chat-status" role="status">Les réponses sont générées par un modèle IA hébergé sur Cloudflare.</p></section><aside class="surface assistant-aside"><div class="aside-heading">BIEN COMMENCER</div><h3>Que voulez-vous faire ?</h3><button class="suggestion" data-prompt="Aide-moi à structurer un projet professionnel."><span>◫</span><div><strong>Structurer un projet</strong><small>Clarifier les étapes et priorités</small></div><b>↗</b></button><button class="suggestion" data-prompt="Aide-moi à rédiger un document professionnel clair et structuré."><span>▤</span><div><strong>Rédiger un document</strong><small>Créer un contenu professionnel</small></div><b>↗</b></button><button class="suggestion" data-prompt="Explique-moi comment analyser un tableau de données."><span>▥</span><div><strong>Analyser des données</strong><small>Comprendre des chiffres</small></div><b>↗</b></button><div class="notice-box"><strong>À savoir</strong><p>Le prototype utilise actuellement un modèle IA généraliste. Les sources métier, les vérifications et les assistants spécialisés seront ajoutés progressivement.</p></div></aside></div>
+        </section>
+
+        <section class="view" id="view-documents">
+          <div class="page-title title-actions"><div><div class="eyebrow">VOTRE CONTENU</div><h1>Documents</h1><p class="lead">Créez et modifiez vos premiers brouillons dans OpenGuide.</p></div><button class="primary-button" id="new-document">＋ Nouveau document</button></div>
+          <div class="document-layout"><section class="surface document-list-panel"><div class="panel-title"><strong>Mes documents</strong><span id="document-count">0 élément</span></div><div id="document-list" class="document-list"><div class="empty-state"><span>▤</span><strong>Votre espace est vide</strong><small>Créez un document pour commencer.</small></div></div></section><section class="surface editor-panel"><div class="editor-toolbar"><span class="editor-status" id="editor-status">Aucun document ouvert</span><button class="secondary-button" id="save-document" disabled>Enregistrer le brouillon</button></div><input id="document-title" class="document-title-input" placeholder="Titre du document" maxlength="120" disabled><textarea id="document-body" class="document-editor" placeholder="Commencez à écrire ici…" disabled></textarea><div class="editor-foot">Brouillons enregistrés localement sur cet appareil.</div></section></div>
+          <p class="disclaimer">Prototype : les documents ne sont pas encore synchronisés sur un compte ni stockés sur un serveur.</p>
+        </section>
+
+        <section class="view" id="view-projects">
+          <div class="page-title title-actions"><div><div class="eyebrow">ORGANISATION</div><h1>Projets</h1><p class="lead">Un espace pour organiser les travaux que vous souhaitez faire avancer.</p></div><button class="primary-button" id="new-project">＋ Nouveau projet</button></div>
+          <div id="project-grid" class="project-grid"><div class="surface empty-state"><span>◫</span><strong>Aucun projet créé</strong><small>Votre espace projets est prêt à accueillir vos premiers travaux.</small></div></div>
+        </section>
+
+        <section class="view" id="view-analytics">
+          <div class="page-title"><div class="eyebrow">DONNÉES & PILOTAGE</div><h1>Analyses</h1><p class="lead">Un futur espace pour transformer vos données en informations utiles.</p></div>
+          <div class="feature-banner"><span class="feature-icon">▥</span><div><strong>Les outils d’analyse arrivent progressivement.</strong><p>Import de fichiers, tableaux, calculs, graphiques et rapports seront intégrés dans les prochaines étapes.</p></div></div>
+          <div class="tool-grid two-col"><article class="tool-card static-card"><span class="tool-icon blue">▦</span><strong>Tableaux de données</strong><span>Importer et organiser des données professionnelles.</span><small>À développer</small></article><article class="tool-card static-card"><span class="tool-icon green">⌁</span><strong>Graphiques & indicateurs</strong><span>Visualiser les tendances et les résultats.</span><small>À développer</small></article></div>
+        </section>
+
+        <section class="view" id="view-skills">
+          <div class="page-title"><div class="eyebrow">INTELLIGENCE SPÉCIALISÉE</div><h1>Compétences métiers</h1><p class="lead">Une intelligence centrale, enrichie de compétences adaptées aux réalités de chaque profession.</p></div>
+          <div class="skill-grid"><article class="surface skill-card"><span>⚙</span><strong>Mécanique automobile</strong><p>Documentation technique, identification de pièces et procédures vérifiées.</p><small>En conception</small></article><article class="surface skill-card"><span>⌂</span><strong>BTP & construction</strong><p>Documents de chantier, métrés, organisation et assistance technique.</p><small>En conception</small></article><article class="surface skill-card"><span>▤</span><strong>Comptabilité & gestion</strong><p>Analyse de données, préparation de documents et contrôles.</p><small>En conception</small></article><article class="surface skill-card"><span>◎</span><strong>Administration</strong><p>Courriers, dossiers, procédures et accompagnement administratif.</p><small>En conception</small></article><article class="surface skill-card"><span>▥</span><strong>Analyse & bureautique</strong><p>Tableaux, synthèses, rapports et automatisation de tâches.</p><small>En conception</small></article><article class="surface skill-card"><span>✳</span><strong>Autres métiers</strong><p>Une architecture ouverte pour ajouter de nouvelles spécialisations.</p><small>Évolutif</small></article></div>
+          <div class="notice-box wide-notice"><strong>Notre principe de fiabilité</strong><p>Pour les sujets techniques, financiers ou réglementaires, OpenGuide devra privilégier les sources fiables, montrer ses hypothèses et signaler ses limites. Les décisions importantes resteront sous contrôle humain.</p></div>
+        </section>
+
+        <section class="view" id="view-settings"><div class="page-title"><div class="eyebrow">PRÉFÉRENCES</div><h1>Paramètres</h1><p class="lead">Les réglages du compte et de l’espace seront ajoutés au fil du développement.</p></div><div class="surface settings-card"><strong>Prototype actuel</strong><p>Vous utilisez une version de démonstration. Les brouillons de documents sont conservés dans le stockage local de votre navigateur. Aucun compte utilisateur n'est encore activé.</p></div></section>
       </div>
-
-      <form id="chat-form" class="prompt-wrap">
-        <label for="prompt">Votre message</label>
-        <textarea id="prompt" name="message" rows="3" maxlength="4000"
-          placeholder="Écrivez votre question ici…" required></textarea>
-        <div class="prompt-foot">
-          <span id="form-hint">Entrée pour envoyer · Maj + Entrée pour aller à la ligne</span>
-          <button id="send-button" type="submit"><span>Envoyer</span><span aria-hidden="true">↗</span></button>
-        </div>
-      </form>
-      <p id="chat-status" class="chat-status" role="status">Les réponses sont générées par un modèle IA hébergé sur Cloudflare.</p>
-    </section>
-
-    <section class="modules" aria-label="Les espaces OpenGuide">
-      <article>
-        <span aria-hidden="true">✦</span>
-        <h3>Studio</h3>
-        <p>Créer des documents et des contenus.</p>
-      </article>
-      <article>
-        <span aria-hidden="true">⌘</span>
-        <h3>Workspace</h3>
-        <p>Organiser ses projets et ses idées.</p>
-      </article>
-      <article>
-        <span aria-hidden="true">◎</span>
-        <h3>Learn</h3>
-        <p>Apprendre à son rythme.</p>
-      </article>
-    </section>
-  </main>
-
-  <footer>
-    <span>OpenGuide · Open source</span>
-    <span>Conçu pour être accessible à tous.</span>
-  </footer>
+      <footer class="app-footer"><span>OpenGuide <b>·</b> Prototype en développement</span><span>Une intelligence au service du travail.</span></footer>
+    </main>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

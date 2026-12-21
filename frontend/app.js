@@ -180,7 +180,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if(currentPdfUrl){URL.revokeObjectURL(currentPdfUrl);currentPdfUrl=null;}
     if(pdfPreview){pdfPreview.hidden=true;pdfPreview.removeAttribute("src");}
     bodyInput.hidden=false;
-    activeId=id;titleInput.disabled=false;bodyInput.disabled=false;saveButton.disabled=false;if(askDocumentAI)askDocumentAI.disabled=false;if(exportButton)exportButton.disabled=false;if(printButton)printButton.disabled=false;if(deleteButton)deleteButton.disabled=false;
+    activeId=id;titleInput.disabled=false;bodyInput.disabled=false;saveButton.disabled=false;if(askDocumentAI)askDocumentAI.disabled=false;if(exportButton)exportButton.disabled=false;if(printButton)printButton.disabled=false;if(deleteButton){deleteButton.disabled=false;deleteButton.textContent="Supprimer";}
     titleInput.value=doc.title;bodyInput.value=doc.body;editorStatus.textContent="Dernière modification : "+dateLabel(doc.updatedAt);
     renderDocuments();
   }
@@ -206,7 +206,7 @@ document.addEventListener("DOMContentLoaded", () => {
       titleInput.value=file.name;titleInput.disabled=true;bodyInput.value="";bodyInput.hidden=true;bodyInput.disabled=true;
       if(pdfPreview){pdfPreview.src=currentPdfUrl;pdfPreview.hidden=false;}
       saveButton.disabled=true;if(askDocumentAI)askDocumentAI.disabled=true;if(exportButton)exportButton.disabled=true;
-      if(printButton)printButton.disabled=false;if(deleteButton)deleteButton.disabled=true;
+      if(printButton)printButton.disabled=false;if(deleteButton){deleteButton.disabled=false;deleteButton.textContent="Fermer PDF";}
       editorStatus.textContent="Aperçu PDF temporaire · non enregistré";
       renderDocuments();notify("PDF ouvert. Il ne sera pas conservé après fermeture ou actualisation.");importInput.value="";return;
     }
@@ -237,7 +237,7 @@ document.addEventListener("DOMContentLoaded", () => {
     window.print();
   });
   deleteButton?.addEventListener("click",()=>{
-    if(currentPdfUrl){URL.revokeObjectURL(currentPdfUrl);currentPdfUrl=null;pdfPreview.hidden=true;pdfPreview.removeAttribute("src");titleInput.value="";titleInput.disabled=true;bodyInput.hidden=false;bodyInput.value="";bodyInput.disabled=true;printButton.disabled=true;editorStatus.textContent="Aucun document ouvert";notify("Aperçu PDF fermé.");return;}
+    if(currentPdfUrl){URL.revokeObjectURL(currentPdfUrl);currentPdfUrl=null;pdfPreview.hidden=true;pdfPreview.removeAttribute("src");titleInput.value="";titleInput.disabled=true;bodyInput.hidden=false;bodyInput.value="";bodyInput.disabled=true;printButton.disabled=true;deleteButton.textContent="Supprimer";editorStatus.textContent="Aucun document ouvert";notify("Aperçu PDF fermé.");return;}
     if(!activeId)return;
     const doc=documents.find(item=>item.id===activeId);if(!doc)return;
     if(!window.confirm("Supprimer définitivement le document « "+(doc.title||"Sans titre")+" » de cet appareil ?"))return;

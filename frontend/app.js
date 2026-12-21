@@ -79,7 +79,7 @@ document.addEventListener("DOMContentLoaded", () => {
       addMessage("user",message);
       const pending = addMessage("assistant","Je réfléchis…");
       try {
-        const response = await fetch(API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:history.slice(-MAX_HISTORY)})});
+        const response = await fetch(API_URL,{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:history.slice(-MAX_HISTORY)})});
         const data = await response.json().catch(()=>({}));
         if (!response.ok) throw new Error(data.error || "Le serveur a répondu avec le code " + response.status + ".");
         if (typeof data.answer !== "string" || !data.answer.trim()) throw new Error("La réponse reçue est vide. Réessayez.");

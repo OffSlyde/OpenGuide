@@ -1,11 +1,10 @@
-
 <!doctype html>
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101827">
-  <meta name="description" content="OpenGuide — Technology without barriers.">
+  <meta name="theme-color" content="#0b1220">
+  <meta name="description" content="OpenGuide — Technology without barriers. Un assistant numérique ouvert et accessible à tous.">
   <title>OpenGuide — Technology without barriers</title>
   <link rel="stylesheet" href="./style.css">
   <script src="./app.js" defer></script>
@@ -13,9 +12,9 @@
 <body>
   <header class="topbar">
     <a class="brand" href="#" aria-label="OpenGuide accueil">
-      <span class="mark">O</span> OpenGuide
+      <span class="mark">O</span><span>OpenGuide</span>
     </a>
-    <span class="status"><i></i> Projet open source</span>
+    <span class="status"><i></i> Version bêta</span>
   </header>
 
   <main>
@@ -24,14 +23,8 @@
       <h1>Le numérique,<br><span>à la portée de tous.</span></h1>
       <p class="intro">
         Comprendre, apprendre, créer et avancer.
-        OpenGuide construit un espace numérique intelligent,
-        ouvert et accessible à chacun.
+        Un espace numérique intelligent, ouvert et accessible à chacun.
       </p>
-      <div class="notice">
-        <strong>Première version en construction</strong><br>
-        Cette page est une première interface.
-        L’assistant IA n’est pas encore connecté.
-      </div>
     </section>
 
     <section class="workspace" aria-labelledby="assistant-title">
@@ -39,38 +32,49 @@
         <div>
           <div class="eyebrow">OPEN GUIDE AI</div>
           <h2 id="assistant-title">Que souhaitez-vous accomplir ?</h2>
+          <p class="subheading">Posez une question, explorez une idée ou demandez de l’aide.</p>
         </div>
-        <span class="soon">Bientôt disponible</span>
+        <span class="model-tag"><i></i> Assistant IA · Bêta</span>
       </div>
 
-      <div class="prompt-wrap">
-        <label for="prompt">Votre demande</label>
-        <textarea id="prompt" rows="3"
-          placeholder="Décrivez ce que vous aimeriez comprendre ou réaliser…"
-          disabled></textarea>
+      <div id="chat-log" class="chat-log" role="log" aria-live="polite" aria-relevant="additions text">
+        <article class="message assistant-message">
+          <div class="avatar" aria-hidden="true">O</div>
+          <div class="message-content">
+            <div class="message-author">OpenGuide</div>
+            <p>Bonjour ! Je suis OpenGuide. Que pouvons-nous accomplir ensemble aujourd’hui ?</p>
+          </div>
+        </article>
+      </div>
+
+      <form id="chat-form" class="prompt-wrap">
+        <label for="prompt">Votre message</label>
+        <textarea id="prompt" name="message" rows="3" maxlength="4000"
+          placeholder="Écrivez votre question ici…" required></textarea>
         <div class="prompt-foot">
-          <span>Connexion IA en préparation</span>
-          <button type="button" disabled>Envoyer ↗</button>
+          <span id="form-hint">Entrée pour envoyer · Maj + Entrée pour aller à la ligne</span>
+          <button id="send-button" type="submit"><span>Envoyer</span><span aria-hidden="true">↗</span></button>
         </div>
-      </div>
+      </form>
+      <p id="chat-status" class="chat-status" role="status">Les réponses sont générées par un modèle IA hébergé sur Cloudflare.</p>
+    </section>
 
-      <div class="modules">
-        <article>
-          <span>✦</span>
-          <h3>Studio</h3>
-          <p>Créer des documents et des contenus.</p>
-        </article>
-        <article>
-          <span>⌘</span>
-          <h3>Workspace</h3>
-          <p>Organiser ses projets et ses idées.</p>
-        </article>
-        <article>
-          <span>◎</span>
-          <h3>Learn</h3>
-          <p>Apprendre à son rythme.</p>
-        </article>
-      </div>
+    <section class="modules" aria-label="Les espaces OpenGuide">
+      <article>
+        <span aria-hidden="true">✦</span>
+        <h3>Studio</h3>
+        <p>Créer des documents et des contenus.</p>
+      </article>
+      <article>
+        <span aria-hidden="true">⌘</span>
+        <h3>Workspace</h3>
+        <p>Organiser ses projets et ses idées.</p>
+      </article>
+      <article>
+        <span aria-hidden="true">◎</span>
+        <h3>Learn</h3>
+        <p>Apprendre à son rythme.</p>
+      </article>
     </section>
   </main>
 
@@ -80,4 +84,3 @@
   </footer>
 </body>
 </html>
-

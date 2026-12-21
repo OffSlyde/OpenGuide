@@ -384,6 +384,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const start=bodyInput.selectionStart,end=bodyInput.selectionEnd;
     const fullText=bodyInput.value;
     const selected=fullText.slice(start,end);
+    const context=selected.trim()?selected:fullText;
+    if(context.length>3500){aiEditDescription.textContent="Pour cette action, sélectionne un passage de 3 500 caractères maximum afin de conserver une réponse fiable. Aucun texte n’a été modifié.";aiEditPanel.hidden=false;return;}
     if(!selected.trim()){aiEditDescription.textContent="Aucun passage sélectionné : la modification portera sur tout le document."; }
     const custom=document.querySelector("#custom-ai-edit")?.value.trim()||"";
     if(kind==="custom"&&!custom){aiEditDescription.textContent="Saisis une instruction personnalisée.";aiEditPanel.hidden=false;return;}
@@ -392,8 +394,7 @@ document.addEventListener("DOMContentLoaded", () => {
     aiEditDescription.textContent="L’IA prépare une proposition…";aiEditPanel.hidden=false;aiEditResult.value="";
     const instructions={rewrite:"Reformule le passage pour le rendre plus clair et professionnel, sans changer le sens.",correct:"Corrige l’orthographe, la grammaire et la ponctuation sans modifier le fond.",expand:"Développe le passage de façon utile sans inventer de faits. Marque les informations manquantes entre crochets.",shorten:"Raccourcis le passage en conservant toutes les informations importantes.",custom};
     try{
-      const context=selected.trim()?selected:fullText;
-      const res=await fetch("https://openguide-api.7dwmf9z454.workers.dev/api/chat",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:[{role:"user",content:"Tu es un éditeur professionnel. Applique strictement cette consigne : "+instructions[kind]+". Renvoie uniquement le texte modifié, sans introduction, commentaire ni guillemets. Ne crée aucun fait, nom, chiffre, date ou référence absent du texte.\n\nTexte à modifier :\n"+context.slice(0,12000)}]})});
+      const res=await fetch("https://openguide-api.7dwmf9z454.workers.dev/api/chat",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:[{role:"user",content:"Tu es un éditeur professionnel. Applique strictement cette consigne : "+instructions[kind]+". Renvoie uniquement le texte modifié, sans introduction, commentaire ni guillemets. Ne crée aucun fait, nom, chiffre, date ou référence absent du texte.\n\nTexte à modifier :\n"+context}]})});
       const data=await res.json();if(!res.ok)throw new Error(data.error||"La demande a échoué.");
       pendingAiEdit={start,end,original:context,whole:!selected.trim(),source:fullText};
       aiEditResult.value=(data.answer||"").trim();if(!aiEditResult.value)throw new Error("Aucune proposition reçue.");

@@ -193,8 +193,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if(currentPdfUrl){URL.revokeObjectURL(currentPdfUrl);currentPdfUrl=null;}
     if(pdfPreview){pdfPreview.hidden=true;pdfPreview.removeAttribute("src");}
     bodyInput.hidden=false;
-    activeId=id;titleInput.disabled=false;bodyInput.disabled=false;saveButton.disabled=false;if(askDocumentAI)askDocumentAI.disabled=false;if(exportButton)exportButton.disabled=false;if(printButton)printButton.disabled=false;if(deleteButton){deleteButton.disabled=false;deleteButton.textContent="Supprimer";}
-    titleInput.value=doc.title;bodyInput.value=doc.body;if(projectSelect){projectSelect.disabled=false;projectSelect.value=doc.projectId||"";}editorStatus.textContent="Dernière modification : "+dateLabel(doc.updatedAt);
+    activeId=id;titleInput.disabled=false;bodyInput.disabled=false;formatButtons.forEach(button=>button.disabled=false);if(previewButton)previewButton.disabled=false;saveButton.disabled=false;if(askDocumentAI)askDocumentAI.disabled=false;if(exportButton)exportButton.disabled=false;if(printButton)printButton.disabled=false;if(deleteButton){deleteButton.disabled=false;deleteButton.textContent="Supprimer";}
+    titleInput.value=doc.title;bodyInput.value=doc.body;previewMode=false;if(documentPreview){documentPreview.hidden=true;documentPreview.replaceChildren();}bodyInput.hidden=false;if(previewButton)previewButton.textContent="Aperçu";if(projectSelect){projectSelect.disabled=false;projectSelect.value=doc.projectId||"";}editorStatus.textContent="Dernière modification : "+dateLabel(doc.updatedAt);
     renderDocuments();
   }
   function saveCurrentDocument(showMessage=true) {
@@ -298,7 +298,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if(!window.confirm("Supprimer définitivement le document « "+(doc.title||"Sans titre")+" » de cet appareil ?"))return;
     documents=documents.filter(item=>item.id!==activeId);activeId=null;
     if(persistDocuments()){
-      titleInput.value="";bodyInput.value="";titleInput.disabled=true;bodyInput.disabled=true;if(projectSelect){projectSelect.value="";projectSelect.disabled=true;}
+      titleInput.value="";bodyInput.value="";titleInput.disabled=true;bodyInput.disabled=true;formatButtons.forEach(button=>button.disabled=true);if(previewButton)previewButton.disabled=true;if(projectSelect){projectSelect.value="";projectSelect.disabled=true;}
       saveButton.disabled=true;if(askDocumentAI)askDocumentAI.disabled=true;
       if(exportButton)exportButton.disabled=true;if(printButton)printButton.disabled=true;if(deleteButton)deleteButton.disabled=true;
       editorStatus.textContent="Aucun document ouvert";renderDocuments();notify("Document supprimé.");
@@ -319,7 +319,54 @@ document.addEventListener("DOMContentLoaded", () => {
   documentProjectFilter?.addEventListener("change",renderDocuments);
   projectSelect?.addEventListener("change",scheduleDocumentSave);
   titleInput?.addEventListener("input",scheduleDocumentSave);
-  bodyInput?.addEventListener("input",scheduleDocumentSave);
+  const formatButtons=[...document.querySelectorAll("[data-md]")];
+  const previewButton=document.querySelector("#preview-document");
+  const documentPreview=document.querySelector("#document-preview");
+  let previewMode=false;
+  function insertMarkdown(before,after="",placeholder="Texte"){
+    if(!bodyInput||bodyInput.disabled)return;
+    const start=bodyInput.selectionStart,end=bodyInput.selectionEnd;
+    const selected=bodyInput.value.slice(start,end)||placeholder;
+    bodyInput.setRangeText(before+selected+after,start,end,"select");
+    bodyInput.focus();scheduleDocumentSave();
+  }
+  function markdownPreview(source){
+    const escape=value=>value.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    const lines=escape(source).split("\n"),out=[];
+    let list=null;
+    const closeList=()=>{if(list){out.push(list==="ul"?"</ul>":"</ol>");list=null;}};
+    for(const line of lines){
+      const trimmed=line.trim();
+      if(!trimmed){closeList();continue;}
+      const heading=trimmed.match(/^(#{1,3})\s+(.+)$/);
+      const bullet=trimmed.match(/^[-*]\s+(.+)$/);
+      const numbered=trimmed.match(/^\d+[.)]\s+(.+)$/);
+      if(heading){closeList();const level=heading[1].length;out.push("<h"+level+">"+heading[2]+"</h"+level+">");continue;}
+      if(bullet||numbered){const type=bullet?"ul":"ol";if(list!==type){closeList();out.push(type==="ul"?"<ul>":"<ol>");list=type;}out.push("<li>"+(bullet?bullet[1]:numbered[1])+"</li>");continue;}
+      closeList();
+      if(/^\|.*\|$/.test(trimmed)){out.push("<p class=\"preview-table-row\">"+trimmed.slice(1,-1).split("|").map(cell=>"<span>"+cell.trim()+"</span>").join("")+"</p>");continue;}
+      const value=trimmed.replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/\*(.+?)\*/g,"<em>$1</em>").replace(/`([^`]+)`/g,"<code>$1</code>");
+      out.push("<p>"+value+"</p>");
+    }
+    closeList();return out.join("");
+  }
+  formatButtons.forEach(button=>button.addEventListener("click",()=>{
+    const mode=button.dataset.md;
+    if(mode==="bold")insertMarkdown("**","**","Texte en gras");
+    if(mode==="italic")insertMarkdown("*","*","Texte en italique");
+    if(mode==="heading")insertMarkdown("## ","","Titre");
+    if(mode==="list")insertMarkdown("- ","","Élément de liste");
+    if(mode==="numbered")insertMarkdown("1. ","","Élément numéroté");
+    if(mode==="table")insertMarkdown("| Colonne 1 | Colonne 2 |\n| --- | --- |\n| Valeur | Valeur |","","");
+  }));
+  previewButton?.addEventListener("click",()=>{
+    if(!activeId)return;
+    previewMode=!previewMode;
+    if(previewMode){documentPreview.innerHTML=markdownPreview(bodyInput.value);documentPreview.hidden=false;bodyInput.hidden=true;previewButton.textContent="Revenir à l’édition";}
+    else{documentPreview.hidden=true;bodyInput.hidden=false;previewButton.textContent="Aperçu";}
+  });
+  bodyInput?.addEventListener("input",()=>{if(previewMode){previewMode=false;documentPreview.hidden=true;bodyInput.hidden=false;previewButton.textContent="Aperçu";}scheduleDocumentSave();});
+
   window.addEventListener("pagehide",()=>{if(documentSaveTimer){clearTimeout(documentSaveTimer);documentSaveTimer=null;saveCurrentDocument(false);}});
   renderDocuments();
 

@@ -216,6 +216,34 @@ document.addEventListener("DOMContentLoaded", () => {
     documents.push(doc);activeId=doc.id;persistDocuments();renderDocuments();openDocument(doc.id);titleInput.focus();titleInput.select();navigate("documents");
   });
   saveButton?.addEventListener("click",()=>{if(documentSaveTimer){clearTimeout(documentSaveTimer);documentSaveTimer=null;}saveCurrentDocument(true);});
+  const draftPrompt=document.querySelector("#ai-draft-prompt");
+  const generateDraftButton=document.querySelector("#generate-document");
+  const draftStatus=document.querySelector("#ai-draft-status");
+  generateDraftButton?.addEventListener("click",async()=>{
+    const prompt=(draftPrompt?.value||"").trim();
+    if(prompt.length<10){draftStatus.textContent="Décris un peu plus précisément le document souhaité.";return;}
+    generateDraftButton.disabled=true;draftStatus.textContent="OpenGuide prépare ton brouillon…";
+    try{
+      const answer=await fetch("https://openguide-api.7dwmf9z454.workers.dev/api/chat",{
+        method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({messages:[
+          {role:"user",content:"Tu es le rédacteur professionnel d’OpenGuide. Prépare un brouillon de document directement exploitable, en français, avec un titre clair, des sections structurées et des listes ou tableaux Markdown si utiles. N’invente jamais de noms, dates, chiffres, références légales, résultats ou faits absents de la demande. Pour toute information manquante, laisse un champ explicite entre crochets, par exemple [À compléter]. Distingue les faits des hypothèses. Ne prétends pas qu’un document est juridiquement, comptablement ou techniquement validé. Demande : "+prompt}
+        ]})
+      });
+      const data=await answer.json();
+      if(!answer.ok)throw new Error(data.error||"La génération a échoué.");
+      if(typeof data.answer!=="string"||!data.answer.trim())throw new Error("La réponse de l’IA est vide.");
+      const generated=data.answer.trim();
+      const firstLine=generated.split("\n").find(line=>line.trim())||"Document généré par OpenGuide";
+      const title=firstLine.replace(/^#+\s*/,"").replace(/^\*\*/,"").replace(/\*\*$/,"").slice(0,120)||"Document généré par OpenGuide";
+      const doc={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),title,body:generated,updatedAt:Date.now()};
+      documents.push(doc);activeId=doc.id;persistDocuments();renderDocuments();openDocument(doc.id);navigate("documents");
+      draftStatus.textContent="Brouillon créé. Relis et vérifie les informations avant de l’utiliser.";
+      draftPrompt.value="";
+    }catch(error){draftStatus.textContent=error.message||"Impossible de générer le document. Réessaie.";}
+    finally{generateDraftButton.disabled=false;}
+  });
+
   const templatePanel=document.querySelector("#template-panel");
   const templateToggle=document.querySelector("#toggle-templates");
   function closeTemplatePanel(){if(templatePanel)templatePanel.hidden=true;if(templateToggle)templateToggle.setAttribute("aria-expanded","false");}

@@ -467,6 +467,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const authSubmit=document.querySelector("#auth-submit");
   const authHelp=document.querySelector("#auth-password-help");
   const authTitle=document.querySelector("#auth-title");
+  const authIntro=document.querySelector("#auth-intro");
   const authTabs=[...document.querySelectorAll("[data-auth-mode]")];
   const profileName=document.querySelector(".profile strong");
   const profileMeta=document.querySelector(".profile small");
@@ -483,6 +484,7 @@ document.addEventListener("DOMContentLoaded", () => {
     authPassword.autocomplete=mode==="login"?"current-password":"new-password";
     authHelp.textContent=mode==="login"?"Connectez-vous pour retrouver votre espace.":"12 caractères minimum. Utilisez un mot de passe unique.";
     authTitle.textContent=mode==="login"?"Retrouvez votre espace de travail.":"Créez votre espace professionnel.";
+    if(authIntro)authIntro.textContent=mode==="login"?"Connectez-vous pour retrouver vos projets et documents sur tous vos appareils.":"Créez votre compte pour sauvegarder vos projets et retrouver vos documents sur tous vos appareils.";
     setAuthMessage("");
   }
   authTabs.forEach(tab=>tab.addEventListener("click",()=>setAuthMode(tab.dataset.authMode)));
@@ -497,7 +499,7 @@ document.addEventListener("DOMContentLoaded", () => {
   async function apiRequest(path,options={}){
     const response=await fetch(AUTH_URL+path,{...options,credentials:"include",headers:{"Content-Type":"application/json",...(options.headers||{})}});
     const data=await response.json().catch(()=>({}));
-    if(!response.ok)throw new Error(data.error||"Erreur de connexion ("+response.status+").");
+    if(!response.ok){const error=new Error(data.error||"Erreur de connexion ("+response.status+").");error.status=response.status;throw error;}
     return data;
   }
   async function syncWorkspace(){
@@ -555,7 +557,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const data=await apiRequest("/auth/me",{method:"GET",headers:{}});
       if(data.user)await activateAccount(data.user);
       else authGate.hidden=false;
-    }catch{authGate.hidden=false;setAuthMessage("Impossible de vérifier la session. Réessayez.",true);}
+    }catch(error){authGate.hidden=false;if(error.status===401){setAuthMessage("");}else{setAuthMessage("Impossible de vérifier la session. Vérifiez votre connexion puis réessayez.",true);}}
   })();
 
   console.info("OpenGuide workspace prototype loaded.");

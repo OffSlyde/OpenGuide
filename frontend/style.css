@@ -24,3 +24,17 @@
 
 /* État de sauvegarde du document */
 .editor-status{transition:color .18s ease}.editor-status.saved{color:#8ed6b0}.editor-status.saving{color:#e7bd7d}.editor-status.save-error{color:#ff9b9b}
+
+/* Authentification et espace de compte */
+.auth-gate{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:22px;background:radial-gradient(ellipse at 50% 0%,#243b5d 0,transparent 55%),#0b1020;overflow:auto}
+.auth-gate[hidden]{display:none}
+.auth-card{width:min(100%,440px);padding:30px;border:1px solid #354969;border-radius:18px;background:#111b2b;box-shadow:0 25px 80px #0007}
+.auth-brand{margin-bottom:28px}.auth-card h1{font:700 clamp(25px,5vw,32px)/1.2 var(--display);letter-spacing:-1px;margin:9px 0}.auth-intro{font-size:13px;line-height:1.6;color:#9aaac0;margin:8px 0 22px}
+.auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;background:#0b1422;border-radius:9px;margin-bottom:20px}
+.auth-tab{padding:9px;border:1px solid transparent;border-radius:7px;background:transparent;color:#9aaac0;font-size:12px}.auth-tab.active{background:#243753;border-color:#3d5576;color:#edf4ff}
+.auth-form{display:grid;gap:8px}.auth-form label{margin-top:5px;color:#c5d2e5;font-size:11px;font-weight:700}
+.auth-form input{width:100%;padding:12px;border:1px solid #354964;border-radius:8px;background:#0d1625;color:#f2f6fc;font:13px var(--font);outline:none}.auth-form input:focus{border-color:#9ab7f1}
+.auth-help,.auth-privacy{font-size:10px;line-height:1.55;color:#7f91aa;margin:0}.auth-submit{width:100%;justify-content:space-between;margin-top:8px;padding:12px 14px;cursor:pointer}.auth-submit:disabled{opacity:.55;cursor:wait}
+.auth-status{min-height:18px;font-size:11px;color:#8ed6b0;margin:4px 0}.auth-status.error{color:#ff9b9b}.auth-privacy{border-top:1px solid #ffffff12;padding-top:14px;margin-top:14px}
+.profile{min-width:0}.profile>div:nth-child(2){min-width:0;overflow:hidden}.profile strong,.profile small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.profile-logout{margin-left:auto;border:1px solid #3b506c;border-radius:6px;padding:6px 8px;background:#1a2b43;color:#c7d7f4;font-size:9px}
+@media(max-width:480px){.auth-card{padding:23px 19px}.auth-gate{padding:14px}}

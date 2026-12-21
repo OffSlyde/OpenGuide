@@ -127,6 +127,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const deleteButton = document.querySelector("#delete-document");
   const editorStatus = document.querySelector("#editor-status");
   const projectSelect = document.querySelector("#document-project");
+  const documentSearch = document.querySelector("#document-search");
+  const documentProjectFilter = document.querySelector("#document-filter-project");
   const recent = document.querySelector("#recent-documents");
   let documents = readDocuments();
   let activeId = null;
@@ -144,14 +146,21 @@ document.addEventListener("DOMContentLoaded", () => {
     catch { return ""; }
   }
   function renderDocuments() {
-    count.textContent = documents.length + (documents.length > 1 ? " éléments" : " élément");
+    const query=(documentSearch?.value||"").trim().toLocaleLowerCase("fr");
+    const projectFilter=documentProjectFilter?.value||"";
+    const visibleDocuments=[...documents].filter(doc=>{
+      const matchesText=!query||(doc.title||"").toLocaleLowerCase("fr").includes(query)||(doc.body||"").toLocaleLowerCase("fr").includes(query);
+      const matchesProject=!projectFilter||(projectFilter==="__none"?!doc.projectId:doc.projectId===projectFilter);
+      return matchesText&&matchesProject;
+    }).sort((a,b)=>b.updatedAt-a.updatedAt);
+    count.textContent = visibleDocuments.length + " / " + documents.length + (documents.length > 1 ? " documents" : " document");
     list.replaceChildren();
-    if (!documents.length) {
+    if (!visibleDocuments.length) {
       const empty = document.createElement("div"); empty.className="empty-state";
-      empty.innerHTML="<span>▤</span><strong>Votre espace est vide</strong><small>Créez un document pour commencer.</small>";
+      empty.innerHTML=documents.length?"<span>⌕</span><strong>Aucun résultat</strong><small>Modifiez votre recherche ou le filtre de projet.</small>":"<span>▤</span><strong>Votre espace est vide</strong><small>Créez un document pour commencer.</small>";
       list.appendChild(empty);
     } else {
-      [...documents].sort((a,b)=>b.updatedAt-a.updatedAt).forEach(doc=>{
+      visibleDocuments.forEach(doc=>{
         const button=document.createElement("button");button.className="doc-item"+(doc.id===activeId?" active":"");
         const icon=document.createElement("span");icon.textContent="▤";
         const text=document.createElement("div");
@@ -296,6 +305,8 @@ document.addEventListener("DOMContentLoaded", () => {
     input.focus();
     notify("Document transmis dans le champ de l’assistant. Vérifiez le contenu avant l’envoi.");
   });
+  documentSearch?.addEventListener("input",renderDocuments);
+  documentProjectFilter?.addEventListener("change",renderDocuments);
   projectSelect?.addEventListener("change",()=>{if(activeId)saveCurrentDocument(false);});
   titleInput?.addEventListener("input",()=>{if(activeId)saveCurrentDocument(false);});
   bodyInput?.addEventListener("input",()=>{if(activeId)saveCurrentDocument(false);});
@@ -314,6 +325,14 @@ document.addEventListener("DOMContentLoaded", () => {
     catch{notify("Stockage local indisponible : le projet n’a pas pu être sauvegardé.");return false;}
   }
   function renderProjectOptions(){
+    if(documentProjectFilter){
+      const selectedFilter=documentProjectFilter.value;
+      documentProjectFilter.replaceChildren();
+      const all=document.createElement("option");all.value="";all.textContent="Tous les projets";documentProjectFilter.appendChild(all);
+      const noneFilter=document.createElement("option");noneFilter.value="__none";noneFilter.textContent="Sans projet";documentProjectFilter.appendChild(noneFilter);
+      [...projects].sort((a,b)=>a.name.localeCompare(b.name,"fr")).forEach(project=>{const option=document.createElement("option");option.value=project.id;option.textContent=project.name;documentProjectFilter.appendChild(option);});
+      documentProjectFilter.value=[...documentProjectFilter.options].some(option=>option.value===selectedFilter)?selectedFilter:"";
+    }
     if(!projectSelect)return;
     const selected=projectSelect.value;
     projectSelect.replaceChildren();

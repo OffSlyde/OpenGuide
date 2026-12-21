@@ -118,6 +118,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const count = document.querySelector("#document-count");
   const saveButton = document.querySelector("#save-document");
   const askDocumentAI = document.querySelector("#ask-document-ai");
+  const importInput = document.querySelector("#import-document");
+  const exportButton = document.querySelector("#export-document");
+  const printButton = document.querySelector("#print-document");
+  const deleteButton = document.querySelector("#delete-document");
   const editorStatus = document.querySelector("#editor-status");
   const recent = document.querySelector("#recent-documents");
   let documents = readDocuments();
@@ -171,7 +175,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   function openDocument(id) {
     const doc=documents.find(item=>item.id===id);if(!doc)return;
-    activeId=id;titleInput.disabled=false;bodyInput.disabled=false;saveButton.disabled=false;if(askDocumentAI)askDocumentAI.disabled=false;
+    activeId=id;titleInput.disabled=false;bodyInput.disabled=false;saveButton.disabled=false;if(askDocumentAI)askDocumentAI.disabled=false;if(exportButton)exportButton.disabled=false;if(printButton)printButton.disabled=false;if(deleteButton)deleteButton.disabled=false;
     titleInput.value=doc.title;bodyInput.value=doc.body;editorStatus.textContent="Dernière modification : "+dateLabel(doc.updatedAt);
     renderDocuments();
   }
@@ -186,6 +190,46 @@ document.addEventListener("DOMContentLoaded", () => {
     documents.push(doc);activeId=doc.id;persistDocuments();renderDocuments();openDocument(doc.id);titleInput.focus();titleInput.select();navigate("documents");
   });
   saveButton?.addEventListener("click",()=>saveCurrentDocument(true));
+  importInput?.addEventListener("change",async()=>{
+    const file=importInput.files?.[0];if(!file)return;
+    const extension=file.name.split(".").pop().toLowerCase();
+    if(!["txt","md","markdown"].includes(extension)){notify("Format non pris en charge.");importInput.value="";return;}
+    if(file.size>2*1024*1024){notify("Fichier trop volumineux (maximum 2 Mo).");importInput.value="";return;}
+    try{
+      const content=await file.text();
+      const doc={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),title:file.name.replace(/\.(txt|md|markdown)$/i,"").slice(0,120)||"Document importé",body:content,updatedAt:Date.now()};
+      documents.push(doc);
+      if(persistDocuments()){renderDocuments();openDocument(doc.id);notify("Document importé.");}
+    }catch{notify("Impossible de lire ce fichier.");}
+    importInput.value="";
+  });
+  exportButton?.addEventListener("click",()=>{
+    if(!activeId)return;
+    saveCurrentDocument(false);
+    const title=titleInput.value.trim()||"document";
+    const blob=new Blob([title+"\n"+"=".repeat(Math.min(title.length,80))+"\n\n"+bodyInput.value],{type:"text/plain;charset=utf-8"});
+    const url=URL.createObjectURL(blob);const link=document.createElement("a");
+    link.href=url;link.download=title.replace(/[^a-z0-9-_ ]/gi,"").trim().replace(/\s+/g,"-")+".txt";
+    document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+    notify("Export texte préparé.");
+  });
+  printButton?.addEventListener("click",()=>{
+    if(!activeId)return;
+    saveCurrentDocument(false);
+    window.print();
+  });
+  deleteButton?.addEventListener("click",()=>{
+    if(!activeId)return;
+    const doc=documents.find(item=>item.id===activeId);if(!doc)return;
+    if(!window.confirm("Supprimer définitivement le document « "+(doc.title||"Sans titre")+" » de cet appareil ?"))return;
+    documents=documents.filter(item=>item.id!==activeId);activeId=null;
+    if(persistDocuments()){
+      titleInput.value="";bodyInput.value="";titleInput.disabled=true;bodyInput.disabled=true;
+      saveButton.disabled=true;if(askDocumentAI)askDocumentAI.disabled=true;
+      if(exportButton)exportButton.disabled=true;if(printButton)printButton.disabled=true;if(deleteButton)deleteButton.disabled=true;
+      editorStatus.textContent="Aucun document ouvert";renderDocuments();notify("Document supprimé.");
+    }
+  });
   askDocumentAI?.addEventListener("click",()=>{
     if(!activeId||!input)return;
     saveCurrentDocument(false);

@@ -355,7 +355,13 @@ document.addEventListener("DOMContentLoaded", () => {
       const icon=document.createElement("span");icon.className="project-symbol";icon.textContent="◫";
       const title=document.createElement("strong");title.textContent=project.name;
       const desc=document.createElement("p");desc.textContent=project.description||"Aucune description pour le moment.";
-      const date=document.createElement("small");date.textContent="Créé le "+dateLabel(project.createdAt);
+      const projectDocuments=documents.filter(doc=>doc.projectId===project.id);
+      const date=document.createElement("small");date.textContent=projectDocuments.length+" document"+(projectDocuments.length>1?"s":"")+" · Créé le "+dateLabel(project.createdAt);
+      const actions=document.createElement("div");actions.className="project-card-actions";
+      const openDocs=document.createElement("button");openDocs.type="button";openDocs.className="project-open";openDocs.textContent="Voir les documents";
+      openDocs.addEventListener("click",()=>{if(documentProjectFilter){documentProjectFilter.value=project.id;renderDocuments();}navigate("documents");});
+      const createDoc=document.createElement("button");createDoc.type="button";createDoc.className="project-create";createDoc.textContent="＋ Nouveau document";
+      createDoc.addEventListener("click",()=>{const doc={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),title:"Nouveau document",body:"",projectId:project.id,projectName:project.name,updatedAt:Date.now()};documents.push(doc);if(persistDocuments()){renderDocuments();openDocument(doc.id);navigate("documents");titleInput.focus();titleInput.select();notify("Document créé dans le projet "+project.name+".");}});
       const remove=document.createElement("button");remove.type="button";remove.className="project-delete";remove.textContent="Supprimer";
       remove.addEventListener("click",()=>{
         if(!window.confirm("Supprimer le projet « "+project.name+" » ?"))return;
@@ -364,7 +370,7 @@ document.addEventListener("DOMContentLoaded", () => {
         persistDocuments();
         if(saveProjects()){renderProjects();renderDocuments();if(activeId)openDocument(activeId);notify("Projet supprimé. Les documents associés restent disponibles.");}
       });
-      card.append(icon,title,desc,date,remove);projectGrid.appendChild(card);
+      actions.append(openDocs,createDoc);card.append(icon,title,desc,date,actions,remove);projectGrid.appendChild(card);
     });
   }
   document.querySelector("#new-project")?.addEventListener("click",()=>{

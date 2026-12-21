@@ -156,7 +156,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const icon=document.createElement("span");icon.textContent="▤";
         const text=document.createElement("div");
         const title=document.createElement("strong");title.textContent=doc.title||"Document sans titre";
-        const date=document.createElement("small");date.textContent=dateLabel(doc.updatedAt);
+        const date=document.createElement("small");date.textContent=dateLabel(doc.updatedAt)+(doc.projectName?" · "+doc.projectName:"");
         text.append(title,date);button.append(icon,text);
         button.addEventListener("click",()=>openDocument(doc.id));list.appendChild(button);
       });
@@ -238,6 +238,7 @@ document.addEventListener("DOMContentLoaded", () => {
         activeId=doc.id;
         titleInput.value=doc.title;titleInput.disabled=false;bodyInput.value=doc.body;bodyInput.hidden=true;bodyInput.disabled=false;
         if(pdfPreview){pdfPreview.src=currentPdfUrl;pdfPreview.hidden=false;}
+        if(projectSelect){projectSelect.disabled=false;projectSelect.value=doc.projectId||"";}
         saveButton.disabled=false;if(askDocumentAI)askDocumentAI.disabled=false;if(exportButton)exportButton.disabled=false;
         if(printButton)printButton.disabled=false;if(deleteButton){deleteButton.disabled=false;deleteButton.textContent="Fermer PDF";}
         editorStatus.textContent="PDF lu · "+pdf.numPages+" page(s) · texte extrait";

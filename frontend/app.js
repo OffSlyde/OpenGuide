@@ -201,7 +201,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if(!activeId)return;
     const doc=documents.find(item=>item.id===activeId);if(!doc)return;
     doc.title=titleInput.value.trim()||"Document sans titre";doc.body=bodyInput.value;doc.projectId=projectSelect?.value||"";doc.projectName=projects.find(project=>project.id===doc.projectId)?.name||"";doc.updatedAt=Date.now();
-    if(persistDocuments()){editorStatus.textContent="Enregistré sur cet appareil · "+new Intl.DateTimeFormat("fr-FR",{hour:"2-digit",minute:"2-digit"}).format(new Date());editorStatus.classList.remove("saving","save-error");editorStatus.classList.add("saved");renderDocuments();scheduleCloudSync();if(showMessage)notify("Brouillon enregistré sur cet appareil.");}
+    if(persistDocuments()){editorStatus.textContent=cloudReady?"Enregistré localement · synchronisation en cours":"Enregistré sur cet appareil · "+new Intl.DateTimeFormat("fr-FR",{hour:"2-digit",minute:"2-digit"}).format(new Date());editorStatus.classList.remove("saving","save-error");editorStatus.classList.add("saved");renderDocuments();scheduleCloudSync();if(showMessage)notify(cloudReady?"Brouillon enregistré. Synchronisation en cours…":"Brouillon enregistré sur cet appareil.");}
     else{editorStatus.textContent="Échec de sauvegarde · exportez vos données";editorStatus.classList.remove("saving","saved");editorStatus.classList.add("save-error");}
   }
   function scheduleDocumentSave(){
@@ -394,7 +394,7 @@ document.addEventListener("DOMContentLoaded", () => {
     event.preventDefault();
     const name=projectName.value.trim();if(!name)return;
     projects.push({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),name,description:projectDescription.value.trim(),createdAt:Date.now(),updatedAt:Date.now()});
-    if(saveProjects()){renderProjects();renderDocuments();projectForm.reset();projectForm.hidden=true;notify("Projet enregistré sur cet appareil.");}
+    if(saveProjects()){renderProjects();renderDocuments();projectForm.reset();projectForm.hidden=true;notify(cloudReady?"Projet enregistré. Synchronisation en cours…":"Projet enregistré sur cet appareil.");}
   });
   renderProjects();
 
@@ -513,8 +513,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if(cloudSyncTimer)clearTimeout(cloudSyncTimer);
     cloudSyncTimer=setTimeout(async()=>{
       cloudSyncTimer=null;
-      try{await syncWorkspace();}
-      catch(error){notify("Synchronisation non effectuée : "+error.message);}
+      try{await syncWorkspace();if(editorStatus&&activeId){editorStatus.textContent="Synchronisé avec votre compte · "+new Intl.DateTimeFormat("fr-FR",{hour:"2-digit",minute:"2-digit"}).format(new Date());editorStatus.classList.remove("saving","save-error");editorStatus.classList.add("saved");}}
+      catch(error){if(editorStatus&&activeId){editorStatus.textContent="Synchronisation en échec · vos données restent sur cet appareil";editorStatus.classList.remove("saving","saved");editorStatus.classList.add("save-error");}notify("Synchronisation non effectuée : "+error.message);}
     },1200);
   }
   async function activateAccount(user){

@@ -201,7 +201,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if(!activeId)return;
     const doc=documents.find(item=>item.id===activeId);if(!doc)return;
     doc.title=titleInput.value.trim()||"Document sans titre";doc.body=bodyInput.value;doc.projectId=projectSelect?.value||"";doc.projectName=projects.find(project=>project.id===doc.projectId)?.name||"";doc.updatedAt=Date.now();
-    if(persistDocuments()){editorStatus.textContent="Enregistré sur cet appareil · "+new Intl.DateTimeFormat("fr-FR",{hour:"2-digit",minute:"2-digit"}).format(new Date());editorStatus.classList.remove("saving","save-error");editorStatus.classList.add("saved");renderDocuments();if(showMessage)notify("Brouillon enregistré sur cet appareil.");}
+    if(persistDocuments()){editorStatus.textContent="Enregistré sur cet appareil · "+new Intl.DateTimeFormat("fr-FR",{hour:"2-digit",minute:"2-digit"}).format(new Date());editorStatus.classList.remove("saving","save-error");editorStatus.classList.add("saved");renderDocuments();scheduleCloudSync();if(showMessage)notify("Brouillon enregistré sur cet appareil.");}
     else{editorStatus.textContent="Échec de sauvegarde · exportez vos données";editorStatus.classList.remove("saving","saved");editorStatus.classList.add("save-error");}
   }
   function scheduleDocumentSave(){
@@ -332,7 +332,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let projects=[];
   try{const saved=JSON.parse(localStorage.getItem(PROJECT_KEY)||"[]");projects=Array.isArray(saved)?saved:[];}catch{projects=[];}
   function saveProjects(){
-    try{localStorage.setItem(PROJECT_KEY,JSON.stringify(projects));return true;}
+    try{localStorage.setItem(PROJECT_KEY,JSON.stringify(projects));scheduleCloudSync();return true;}
     catch{notify("Stockage local indisponible : le projet n’a pas pu être sauvegardé.");return false;}
   }
   function renderProjectOptions(){
@@ -455,6 +455,107 @@ document.addEventListener("DOMContentLoaded", () => {
     }catch(error){setBackupStatus(error.message||"Impossible de lire cette sauvegarde.",true);}
     finally{importBackupInput.value="";}
   });
+
+
+  // Compte utilisateur et synchronisation multi-appareils.
+  const AUTH_URL="https://openguide-api.7dwmf9z454.workers.dev/api";
+  const authGate=document.querySelector("#auth-gate");
+  const authForm=document.querySelector("#auth-form");
+  const authEmail=document.querySelector("#auth-email");
+  const authPassword=document.querySelector("#auth-password");
+  const authStatus=document.querySelector("#auth-status");
+  const authSubmit=document.querySelector("#auth-submit");
+  const authHelp=document.querySelector("#auth-password-help");
+  const authTitle=document.querySelector("#auth-title");
+  const authTabs=[...document.querySelectorAll("[data-auth-mode]")];
+  const profileName=document.querySelector(".profile strong");
+  const profileMeta=document.querySelector(".profile small");
+  const profile=document.querySelector(".profile");
+  let authMode="login",accountUser=null,cloudReady=false,cloudSyncTimer=null;
+  const logoutButton=document.createElement("button");
+  logoutButton.type="button";logoutButton.className="profile-logout";logoutButton.textContent="Déconnexion";logoutButton.hidden=true;
+  profile?.appendChild(logoutButton);
+  function setAuthMessage(message,isError=false){authStatus.textContent=message;authStatus.classList.toggle("error",isError);}
+  function setAuthMode(mode){
+    authMode=mode;
+    authTabs.forEach(tab=>tab.classList.toggle("active",tab.dataset.authMode===mode));
+    authSubmit.innerHTML=mode==="login"?'Se connecter <span>↗</span>':'Créer mon compte <span>↗</span>';
+    authPassword.autocomplete=mode==="login"?"current-password":"new-password";
+    authHelp.textContent=mode==="login"?"Connectez-vous pour retrouver votre espace.":"12 caractères minimum. Utilisez un mot de passe unique.";
+    authTitle.textContent=mode==="login"?"Retrouvez votre espace de travail.":"Créez votre espace professionnel.";
+    setAuthMessage("");
+  }
+  authTabs.forEach(tab=>tab.addEventListener("click",()=>setAuthMode(tab.dataset.authMode)));
+  function asTime(value){if(typeof value==="number")return value;const parsed=Date.parse(value);return Number.isFinite(parsed)?parsed:Date.now();}
+  function normalizeProject(p){return {...p,createdAt:asTime(p.createdAt||p.created_at),updatedAt:asTime(p.updatedAt||p.updated_at)};}
+  function normalizeDocument(d){return {...d,createdAt:asTime(d.createdAt||d.created_at),updatedAt:asTime(d.updatedAt||d.updated_at),projectName:d.projectName||""};}
+  function mergeByFreshness(remote,local,key){
+    const map=new Map();
+    [...remote,...local].forEach(item=>{const previous=map.get(item.id);if(!previous||asTime(item.updatedAt)>=asTime(previous.updatedAt))map.set(item.id,item);});
+    return [...map.values()];
+  }
+  async function apiRequest(path,options={}){
+    const response=await fetch(AUTH_URL+path,{...options,credentials:"include",headers:{"Content-Type":"application/json",...(options.headers||{})}});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(data.error||"Erreur de connexion ("+response.status+").");
+    return data;
+  }
+  async function syncWorkspace(){
+    if(!cloudReady||!accountUser)return;
+    const payload={projects,documents:documents.map(d=>({id:d.id,projectId:d.projectId||"",title:d.title||"Document sans titre",body:d.body||"",createdAt:d.createdAt||d.updatedAt,updatedAt:d.updatedAt||Date.now()}))};
+    const result=await apiRequest("/workspace/sync",{method:"PUT",body:JSON.stringify(payload)});
+    return result;
+  }
+  function scheduleCloudSync(){
+    if(!cloudReady||!accountUser)return;
+    if(cloudSyncTimer)clearTimeout(cloudSyncTimer);
+    cloudSyncTimer=setTimeout(async()=>{
+      cloudSyncTimer=null;
+      try{await syncWorkspace();if(backupStatus){} }
+      catch(error){notify("Synchronisation non effectuée : "+error.message);}
+    },1200);
+  }
+  async function activateAccount(user){
+    accountUser=user;
+    profileName.textContent=user.email;
+    profileMeta.textContent="Compte connecté";
+    logoutButton.hidden=false;
+    setAuthMessage("Chargement de votre espace…");
+    const remote=await apiRequest("/workspace");
+    const serverProjects=(remote.projects||[]).map(normalizeProject);
+    const serverDocuments=(remote.documents||[]).map(normalizeDocument);
+    const localProjects=projects.map(normalizeProject);
+    const localDocuments=documents.map(normalizeDocument);
+    projects=mergeByFreshness(serverProjects,localProjects,"id");
+    documents=mergeByFreshness(serverDocuments,localDocuments,"id");
+    localStorage.setItem(PROJECT_KEY,JSON.stringify(projects));
+    localStorage.setItem(DOC_KEY,JSON.stringify(documents));
+    renderProjects();renderDocuments();
+    cloudReady=true;
+    await syncWorkspace();
+    authGate.hidden=true;
+    notify("Espace synchronisé. Vous êtes connecté.");
+  }
+  authForm?.addEventListener("submit",async event=>{
+    event.preventDefault();
+    authSubmit.disabled=true;setAuthMessage(authMode==="login"?"Connexion…":"Création du compte…");
+    try{
+      const data=await apiRequest(authMode==="login"?"/auth/login":"/auth/register",{method:"POST",body:JSON.stringify({email:authEmail.value,password:authPassword.value})});
+      await activateAccount(data.user);
+    }catch(error){setAuthMessage(error.message,true);}
+    finally{authSubmit.disabled=false;}
+  });
+  logoutButton.addEventListener("click",async()=>{
+    try{await apiRequest("/auth/logout",{method:"POST",body:"{}"});}catch{}
+    cloudReady=false;accountUser=null;authGate.hidden=false;profileName.textContent="Mon espace";profileMeta.textContent="Session locale";logoutButton.hidden=true;setAuthMode("login");notify("Vous êtes déconnecté.");
+  });
+  (async()=>{
+    try{
+      const data=await apiRequest("/auth/me",{method:"GET",headers:{}});
+      if(data.user)await activateAccount(data.user);
+      else authGate.hidden=false;
+    }catch{authGate.hidden=false;setAuthMessage("Impossible de vérifier la session. Réessayez.",true);}
+  })();
 
   console.info("OpenGuide workspace prototype loaded.");
 });

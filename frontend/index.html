@@ -15,7 +15,24 @@
   <script src="./app.js" defer></script>
 </head>
 <body>
-  <div class="app-shell">
+  <section id="auth-gate" class="auth-gate" aria-labelledby="auth-title">
+    <div class="auth-card">
+      <a class="brand auth-brand" href="#" aria-label="OpenGuide"><span class="brand-mark">O</span><span>OpenGuide</span></a>
+      <div class="eyebrow">VOTRE ESPACE PROFESSIONNEL</div>
+      <h1 id="auth-title">Retrouvez votre espace de travail.</h1>
+      <p class="auth-intro">Connectez-vous pour retrouver vos projets et documents sur tous vos appareils.</p>
+      <div class="auth-tabs"><button type="button" class="auth-tab active" data-auth-mode="login">Connexion</button><button type="button" class="auth-tab" data-auth-mode="register">Créer un compte</button></div>
+      <form id="auth-form" class="auth-form">
+        <label for="auth-email">Adresse e-mail</label><input id="auth-email" type="email" autocomplete="email" maxlength="254" required placeholder="vous@exemple.fr">
+        <label for="auth-password">Mot de passe</label><input id="auth-password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required placeholder="12 caractères minimum">
+        <p id="auth-password-help" class="auth-help">Utilisez au moins 12 caractères.</p>
+        <button id="auth-submit" class="primary-button auth-submit" type="submit">Se connecter <span>↗</span></button>
+        <p id="auth-status" class="auth-status" role="status"></p>
+      </form>
+      <p class="auth-privacy">Vos données sont stockées dans une base située dans l’Union européenne. Ne réutilisez pas un mot de passe déjà utilisé sur un autre service.</p>
+    </div>
+  </section>
+  <div class="app-shell" id="app-shell">
     <aside class="sidebar" id="sidebar">
       <a class="brand" href="#overview" aria-label="OpenGuide accueil"><span class="brand-mark">O</span><span>OpenGuide</span></a>
       <div class="workspace-label">ESPACE DE TRAVAIL</div>

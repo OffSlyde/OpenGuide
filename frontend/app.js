@@ -368,6 +368,57 @@ document.addEventListener("DOMContentLoaded", () => {
   documentProjectFilter?.addEventListener("change",renderDocuments);
   projectSelect?.addEventListener("change",scheduleDocumentSave);
   titleInput?.addEventListener("input",scheduleDocumentSave);
+
+  const aiEditPanel=document.querySelector("#ai-edit-panel");
+  const aiEditResult=document.querySelector("#ai-edit-result");
+  const aiEditDescription=document.querySelector("#ai-edit-description");
+  const rejectAiEdit=document.querySelector("#reject-ai-edit");
+  const acceptAiEdit=document.querySelector("#accept-ai-edit");
+  let pendingAiEdit=null;
+  const selectionEditButtons=document.createElement("div");
+  selectionEditButtons.className="ai-edit-toolbar";
+  selectionEditButtons.innerHTML='<span>Améliorer :</span><button type="button" data-ai-edit="rewrite">Reformuler</button><button type="button" data-ai-edit="correct">Corriger</button><button type="button" data-ai-edit="expand">Développer</button><button type="button" data-ai-edit="shorten">Raccourcir</button><input id="custom-ai-edit" type="text" maxlength="500" placeholder="Instruction personnalisée…"><button type="button" data-ai-edit="custom">Appliquer</button>';
+  bodyInput?.insertAdjacentElement("afterend",selectionEditButtons);
+  async function requestDocumentEdit(kind){
+    if(!activeId||bodyInput.disabled)return;
+    const start=bodyInput.selectionStart,end=bodyInput.selectionEnd;
+    const fullText=bodyInput.value;
+    const selected=fullText.slice(start,end);
+    if(!selected.trim()){aiEditDescription.textContent="Aucun passage sélectionné : la modification portera sur tout le document."; }
+    const custom=document.querySelector("#custom-ai-edit")?.value.trim()||"";
+    if(kind==="custom"&&!custom){aiEditDescription.textContent="Saisis une instruction personnalisée.";aiEditPanel.hidden=false;return;}
+    saveCurrentDocument(false);
+    selectionEditButtons.querySelectorAll("button").forEach(b=>b.disabled=true);
+    aiEditDescription.textContent="L’IA prépare une proposition…";aiEditPanel.hidden=false;aiEditResult.value="";
+    const instructions={rewrite:"Reformule le passage pour le rendre plus clair et professionnel, sans changer le sens.",correct:"Corrige l’orthographe, la grammaire et la ponctuation sans modifier le fond.",expand:"Développe le passage de façon utile sans inventer de faits. Marque les informations manquantes entre crochets.",shorten:"Raccourcis le passage en conservant toutes les informations importantes.",custom};
+    try{
+      const context=selected.trim()?selected:fullText;
+      const res=await fetch("https://openguide-api.7dwmf9z454.workers.dev/api/chat",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:[{role:"user",content:"Tu es un éditeur professionnel. Applique strictement cette consigne : "+instructions[kind]+". Renvoie uniquement le texte modifié, sans introduction, commentaire ni guillemets. Ne crée aucun fait, nom, chiffre, date ou référence absent du texte.\n\nTexte à modifier :\n"+context.slice(0,12000)}]})});
+      const data=await res.json();if(!res.ok)throw new Error(data.error||"La demande a échoué.");
+      pendingAiEdit={start,end,original:context,whole:!selected.trim(),source:fullText};
+      aiEditResult.value=(data.answer||"").trim();if(!aiEditResult.value)throw new Error("Aucune proposition reçue.");
+      aiEditDescription.textContent=selected.trim()?"Vérifie la proposition ci-dessous. Elle remplacera uniquement le passage sélectionné.":"Vérifie la proposition ci-dessous. Elle remplacera le contenu complet du document.";
+      aiEditPanel.hidden=false;aiEditResult.focus();
+    }catch(error){aiEditDescription.textContent=error.message||"Impossible de contacter l’IA.";pendingAiEdit=null;}
+    finally{selectionEditButtons.querySelectorAll("button").forEach(b=>b.disabled=false);}
+  }
+  selectionEditButtons.querySelectorAll("[data-ai-edit]").forEach(button=>button.addEventListener("click",()=>requestDocumentEdit(button.dataset.aiEdit)));
+  rejectAiEdit?.addEventListener("click",()=>{pendingAiEdit=null;aiEditPanel.hidden=true;aiEditResult.value="";});
+  acceptAiEdit?.addEventListener("click",()=>{
+    if(!pendingAiEdit)return;
+    const proposal=aiEditResult.value;
+    if(!proposal.trim()){aiEditDescription.textContent="La proposition est vide.";return;}
+    if(pendingAiEdit.whole){
+      if(bodyInput.value!==pendingAiEdit.source){aiEditDescription.textContent="Le document a changé depuis la demande. Génère une nouvelle proposition pour éviter d’écraser tes modifications.";return;}
+      bodyInput.value=proposal;
+    }else{
+      const current=bodyInput.value.slice(pendingAiEdit.start,pendingAiEdit.end);
+      if(current!==pendingAiEdit.original){aiEditDescription.textContent="Le passage a changé depuis la demande. Génère une nouvelle proposition.";return;}
+      bodyInput.setRangeText(proposal,pendingAiEdit.start,pendingAiEdit.end,"select");
+    }
+    pendingAiEdit=null;aiEditPanel.hidden=true;scheduleDocumentSave();notify("Modification acceptée et enregistrée.");
+  });
+
   const formatButtons=[...document.querySelectorAll("[data-md]")];
   const previewButton=document.querySelector("#preview-document");
   const documentPreview=document.querySelector("#document-preview");

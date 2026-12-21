@@ -1,6 +1,7 @@
 /* OpenGuide — prototype de l'espace de travail */
 const API_URL = "https://openguide-api.7dwmf9z454.workers.dev/api/chat";
 const MAX_HISTORY = 12;
+if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 const DOC_KEY = "openguide.documents.v1";
 let toastTimer;
 
@@ -200,15 +201,35 @@ document.addEventListener("DOMContentLoaded", () => {
     const extension=file.name.split(".").pop().toLowerCase();
     if(extension==="pdf"){
       if(file.size>15*1024*1024){notify("PDF trop volumineux (maximum 15 Mo).");importInput.value="";return;}
-      if(currentPdfUrl)URL.revokeObjectURL(currentPdfUrl);
-      currentPdfUrl=URL.createObjectURL(file);
-      activeId=null;
-      titleInput.value=file.name;titleInput.disabled=true;bodyInput.value="";bodyInput.hidden=true;bodyInput.disabled=true;
-      if(pdfPreview){pdfPreview.src=currentPdfUrl;pdfPreview.hidden=false;}
-      saveButton.disabled=true;if(askDocumentAI)askDocumentAI.disabled=true;if(exportButton)exportButton.disabled=true;
-      if(printButton)printButton.disabled=false;if(deleteButton){deleteButton.disabled=false;deleteButton.textContent="Fermer PDF";}
-      editorStatus.textContent="Aperçu PDF temporaire · non enregistré";
-      renderDocuments();notify("PDF ouvert. Il ne sera pas conservé après fermeture ou actualisation.");importInput.value="";return;
+      if(!window.pdfjsLib){notify("Le lecteur PDF n’a pas pu être chargé. Vérifiez votre connexion.");importInput.value="";return;}
+      try{
+        notify("Lecture du PDF en cours…");
+        const bytes=await file.arrayBuffer();
+        const pdf=await window.pdfjsLib.getDocument({data:bytes}).promise;
+        if(pdf.numPages>150)throw new Error("Ce PDF dépasse la limite de 150 pages.");
+        let extracted=[];
+        for(let pageNumber=1;pageNumber<=pdf.numPages;pageNumber++){
+          const page=await pdf.getPage(pageNumber);
+          const content=await page.getTextContent();
+          const line=content.items.map(item=>item.str||"").join(" ").replace(/\\s+/g," ").trim();
+          if(line)extracted.push("Page "+pageNumber+"\\n"+line);
+        }
+        const textContent=extracted.join("\\n\\n");
+        if(!textContent.trim())throw new Error("Aucun texte détecté. Ce PDF est peut-être un scan ou une image.");
+        const doc={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),title:file.name.replace(/\\.pdf$/i,"").slice(0,120)||"PDF importé",body:"[Texte extrait automatiquement du PDF : "+pdf.numPages+" page(s). Vérifiez la fidélité de l’extraction.]\\n\\n"+textContent,updatedAt:Date.now()};
+        documents.push(doc);
+        if(!persistDocuments()){documents=documents.filter(item=>item.id!==doc.id);importInput.value="";return;}
+        if(currentPdfUrl)URL.revokeObjectURL(currentPdfUrl);
+        currentPdfUrl=URL.createObjectURL(file);
+        activeId=doc.id;
+        titleInput.value=doc.title;titleInput.disabled=false;bodyInput.value=doc.body;bodyInput.hidden=true;bodyInput.disabled=false;
+        if(pdfPreview){pdfPreview.src=currentPdfUrl;pdfPreview.hidden=false;}
+        saveButton.disabled=false;if(askDocumentAI)askDocumentAI.disabled=false;if(exportButton)exportButton.disabled=false;
+        if(printButton)printButton.disabled=false;if(deleteButton){deleteButton.disabled=false;deleteButton.textContent="Fermer PDF";}
+        editorStatus.textContent="PDF lu · "+pdf.numPages+" page(s) · texte extrait";
+        renderDocuments();notify("PDF importé : texte extrait et enregistré localement.");
+      }catch(error){notify(error.message||"Impossible de lire ce PDF.");}
+      importInput.value="";return;
     }
     if(!["txt","md","markdown"].includes(extension)){notify("Format non pris en charge.");importInput.value="";return;}
     if(file.size>2*1024*1024){notify("Fichier trop volumineux (maximum 2 Mo).");importInput.value="";return;}
@@ -237,7 +258,7 @@ document.addEventListener("DOMContentLoaded", () => {
     window.print();
   });
   deleteButton?.addEventListener("click",()=>{
-    if(currentPdfUrl){URL.revokeObjectURL(currentPdfUrl);currentPdfUrl=null;pdfPreview.hidden=true;pdfPreview.removeAttribute("src");titleInput.value="";titleInput.disabled=true;bodyInput.hidden=false;bodyInput.value="";bodyInput.disabled=true;printButton.disabled=true;deleteButton.textContent="Supprimer";editorStatus.textContent="Aucun document ouvert";notify("Aperçu PDF fermé.");return;}
+    if(currentPdfUrl){URL.revokeObjectURL(currentPdfUrl);currentPdfUrl=null;pdfPreview.hidden=true;pdfPreview.removeAttribute("src");bodyInput.hidden=false;deleteButton.textContent="Supprimer";if(activeId){bodyInput.hidden=false;editorStatus.textContent="Texte extrait disponible dans le document et pour l’assistant.";notify("Aperçu PDF fermé. Le texte extrait reste enregistré.");}else{titleInput.value="";titleInput.disabled=true;bodyInput.value="";bodyInput.disabled=true;printButton.disabled=true;editorStatus.textContent="Aucun document ouvert";notify("Aperçu PDF fermé.");}return;}
     if(!activeId)return;
     const doc=documents.find(item=>item.id===activeId);if(!doc)return;
     if(!window.confirm("Supprimer définitivement le document « "+(doc.title||"Sans titre")+" » de cet appareil ?"))return;

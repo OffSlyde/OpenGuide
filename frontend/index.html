@@ -66,7 +66,13 @@
 
         <section class="view" id="view-projects">
           <div class="page-title title-actions"><div><div class="eyebrow">ORGANISATION</div><h1>Projets</h1><p class="lead">Un espace pour organiser les travaux que vous souhaitez faire avancer.</p></div><button class="primary-button" id="new-project">＋ Nouveau projet</button></div>
+          <form id="project-form" class="surface project-form" hidden>
+            <label for="project-name">Nom du projet</label><input id="project-name" maxlength="100" placeholder="Ex. Réorganisation de l’atelier" required>
+            <label for="project-description">Description (facultative)</label><textarea id="project-description" rows="3" maxlength="500" placeholder="Quel est l’objectif de ce projet ?"></textarea>
+            <div class="project-form-actions"><button type="button" class="secondary-button" id="cancel-project">Annuler</button><button type="submit" class="primary-button">Créer le projet</button></div>
+          </form>
           <div id="project-grid" class="project-grid"><div class="surface empty-state"><span>◫</span><strong>Aucun projet créé</strong><small>Votre espace projets est prêt à accueillir vos premiers travaux.</small></div></div>
+          <p class="disclaimer">Les projets sont actuellement enregistrés dans le navigateur de cet appareil. La synchronisation entre appareils viendra avec les comptes utilisateurs.</p>
         </section>
 
         <section class="view" id="view-analytics">

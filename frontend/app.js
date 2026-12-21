@@ -199,6 +199,19 @@ document.addEventListener("DOMContentLoaded", () => {
   importInput?.addEventListener("change",async()=>{
     const file=importInput.files?.[0];if(!file)return;
     const extension=file.name.split(".").pop().toLowerCase();
+    if(extension==="docx"){
+      if(file.size>10*1024*1024){notify("Document Word trop volumineux (maximum 10 Mo).");importInput.value="";return;}
+      if(!window.mammoth){notify("Le lecteur Word n’a pas pu être chargé. Vérifiez votre connexion.");importInput.value="";return;}
+      try{
+        const result=await window.mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()});
+        const content=result.value.trim();
+        if(!content)throw new Error("Aucun texte exploitable trouvé dans ce document Word.");
+        const doc={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),title:file.name.replace(/\.docx$/i,"").slice(0,120)||"Document Word",body:"[Texte extrait automatiquement d’un fichier Word. La mise en page et les tableaux peuvent nécessiter une vérification.]\n\n"+content,updatedAt:Date.now()};
+        documents.push(doc);
+        if(persistDocuments()){renderDocuments();openDocument(doc.id);notify("Document Word importé : texte extrait.");}
+      }catch(error){notify(error.message||"Impossible de lire ce document Word.");}
+      importInput.value="";return;
+    }
     if(extension==="pdf"){
       if(file.size>15*1024*1024){notify("PDF trop volumineux (maximum 15 Mo).");importInput.value="";return;}
       if(!window.pdfjsLib){notify("Le lecteur PDF n’a pas pu être chargé. Vérifiez votre connexion.");importInput.value="";return;}

@@ -21,3 +21,6 @@
 .project-card-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}.project-card-actions button{border:1px solid #354b68;border-radius:7px;padding:7px 9px;background:#1a2a41;color:#cbdaf2;font-size:10px}.project-card-actions .project-create{background:#263a58;border-color:#526f9b;color:#e5efff}.project-card .project-delete{display:block}
 
 .backup-actions{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 12px}.backup-actions .import-label{display:inline-flex;align-items:center;justify-content:center;cursor:pointer}.backup-note{font-size:12px;color:#8f9db3;line-height:1.6;margin-top:12px}.backup-status{min-height:18px;color:#8ed6b0;font-size:13px;margin-top:12px}.backup-status.error{color:#ff9b9b}.settings-secondary{margin-top:16px}
+
+/* État de sauvegarde du document */
+.editor-status{transition:color .18s ease}.editor-status.saved{color:#8ed6b0}.editor-status.saving{color:#e7bd7d}.editor-status.save-error{color:#ff9b9b}

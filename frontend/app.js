@@ -201,20 +201,53 @@ document.addEventListener("DOMContentLoaded", () => {
   bodyInput?.addEventListener("input",()=>{if(activeId)saveCurrentDocument(false);});
   renderDocuments();
 
-  // Projets : cartes de démonstration, sans stockage serveur.
+  // Projets : sauvegarde locale, indépendante de la session.
+  const PROJECT_KEY="openguide.projects.v1";
   const projectGrid=document.querySelector("#project-grid");
+  const projectForm=document.querySelector("#project-form");
+  const projectName=document.querySelector("#project-name");
+  const projectDescription=document.querySelector("#project-description");
+  let projects=[];
+  try{const saved=JSON.parse(localStorage.getItem(PROJECT_KEY)||"[]");projects=Array.isArray(saved)?saved:[];}catch{projects=[];}
+  function saveProjects(){
+    try{localStorage.setItem(PROJECT_KEY,JSON.stringify(projects));return true;}
+    catch{notify("Stockage local indisponible : le projet n’a pas pu être sauvegardé.");return false;}
+  }
+  function renderProjects(){
+    projectGrid.replaceChildren();
+    if(!projects.length){
+      const empty=document.createElement("div");empty.className="surface empty-state";
+      empty.innerHTML="<span>◫</span><strong>Aucun projet créé</strong><small>Votre espace projets est prêt à accueillir vos premiers travaux.</small>";
+      projectGrid.appendChild(empty);return;
+    }
+    [...projects].sort((a,b)=>b.updatedAt-a.updatedAt).forEach(project=>{
+      const card=document.createElement("article");card.className="surface project-card";
+      const icon=document.createElement("span");icon.className="project-symbol";icon.textContent="◫";
+      const title=document.createElement("strong");title.textContent=project.name;
+      const desc=document.createElement("p");desc.textContent=project.description||"Aucune description pour le moment.";
+      const date=document.createElement("small");date.textContent="Créé le "+dateLabel(project.createdAt);
+      const remove=document.createElement("button");remove.type="button";remove.className="project-delete";remove.textContent="Supprimer";
+      remove.addEventListener("click",()=>{
+        if(!window.confirm("Supprimer le projet « "+project.name+" » ?"))return;
+        projects=projects.filter(item=>item.id!==project.id);
+        if(saveProjects()){renderProjects();notify("Projet supprimé.");}
+      });
+      card.append(icon,title,desc,date,remove);projectGrid.appendChild(card);
+    });
+  }
   document.querySelector("#new-project")?.addEventListener("click",()=>{
-    const name=window.prompt("Quel est le nom de votre projet ?");
-    if(!name||!name.trim())return;
-    const card=document.createElement("article");card.className="surface project-card";
-    const icon=document.createElement("span");icon.className="project-symbol";icon.textContent="◫";
-    const title=document.createElement("strong");title.textContent=name.trim();
-    const desc=document.createElement("p");desc.textContent="Projet créé dans cette session de démonstration.";
-    const state=document.createElement("small");state.textContent="À organiser";
-    card.append(icon,title,desc,state);
-    const empty=projectGrid.querySelector(".empty-state");if(empty)empty.remove();
-    projectGrid.prepend(card);notify("Projet ajouté à votre espace.");
+    projectForm.hidden=false;projectName.focus();
   });
+  document.querySelector("#cancel-project")?.addEventListener("click",()=>{
+    projectForm.reset();projectForm.hidden=true;
+  });
+  projectForm?.addEventListener("submit",event=>{
+    event.preventDefault();
+    const name=projectName.value.trim();if(!name)return;
+    projects.push({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),name,description:projectDescription.value.trim(),createdAt:Date.now(),updatedAt:Date.now()});
+    if(saveProjects()){renderProjects();projectForm.reset();projectForm.hidden=true;notify("Projet enregistré sur cet appareil.");}
+  });
+  renderProjects();
 
   console.info("OpenGuide workspace prototype loaded.");
 });

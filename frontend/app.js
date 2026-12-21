@@ -117,6 +117,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const list = document.querySelector("#document-list");
   const count = document.querySelector("#document-count");
   const saveButton = document.querySelector("#save-document");
+  const askDocumentAI = document.querySelector("#ask-document-ai");
   const editorStatus = document.querySelector("#editor-status");
   const recent = document.querySelector("#recent-documents");
   let documents = readDocuments();
@@ -170,7 +171,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   function openDocument(id) {
     const doc=documents.find(item=>item.id===id);if(!doc)return;
-    activeId=id;titleInput.disabled=false;bodyInput.disabled=false;saveButton.disabled=false;
+    activeId=id;titleInput.disabled=false;bodyInput.disabled=false;saveButton.disabled=false;if(askDocumentAI)askDocumentAI.disabled=false;
     titleInput.value=doc.title;bodyInput.value=doc.body;editorStatus.textContent="Dernière modification : "+dateLabel(doc.updatedAt);
     renderDocuments();
   }
@@ -185,6 +186,17 @@ document.addEventListener("DOMContentLoaded", () => {
     documents.push(doc);activeId=doc.id;persistDocuments();renderDocuments();openDocument(doc.id);titleInput.focus();titleInput.select();navigate("documents");
   });
   saveButton?.addEventListener("click",()=>saveCurrentDocument(true));
+  askDocumentAI?.addEventListener("click",()=>{
+    if(!activeId||!input)return;
+    saveCurrentDocument(false);
+    const title=titleInput.value.trim()||"Document sans titre";
+    const content=bodyInput.value.trim();
+    const excerpt=content.length>8000?content.slice(0,8000)+"\n[Contenu tronqué pour cette demande]":content;
+    navigate("assistant");
+    input.value="Je travaille sur le document suivant : \""+title+"\".\n\nVoici son contenu :\n---\n"+(excerpt||"[Document vide]")+"\n---\n\nAide-moi à améliorer ce document. Commence par analyser son objectif, sa structure, sa clarté et les éventuelles informations manquantes. Propose des améliorations concrètes sans inventer de faits. Ne modifie pas le document automatiquement : présente-moi tes propositions pour validation.";
+    input.focus();
+    notify("Document transmis dans le champ de l’assistant. Vérifiez le contenu avant l’envoi.");
+  });
   titleInput?.addEventListener("input",()=>{if(activeId)saveCurrentDocument(false);});
   bodyInput?.addEventListener("input",()=>{if(activeId)saveCurrentDocument(false);});
   renderDocuments();

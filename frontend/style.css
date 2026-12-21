@@ -13,3 +13,5 @@
 
 .pdf-preview{display:block;width:100%;height:68vh;min-height:420px;margin-top:12px;border:1px solid #30445f;border-radius:8px;background:#fff}.pdf-preview[hidden]{display:none}@media(max-width:760px){.pdf-preview{height:65vh;min-height:360px}}
 @media print{.pdf-preview{display:none!important}}
+
+.editor-context{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.project-assignment{display:flex;align-items:center;gap:7px;color:#91a0b6;font-size:10px}.project-assignment select{max-width:190px;padding:6px 26px 6px 9px;border:1px solid #354964;border-radius:7px;background:#0d1625;color:#dce7f8;font:10px var(--font)}.project-assignment select:disabled{opacity:.45}@media(max-width:760px){.editor-context{width:100%;justify-content:space-between}.project-assignment select{max-width:160px}}

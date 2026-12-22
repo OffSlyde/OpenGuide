@@ -703,6 +703,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const authEmail=document.querySelector("#auth-email");
   const authPassword=document.querySelector("#auth-password");
   const authStatus=document.querySelector("#auth-status");
+  const authResend=document.querySelector("#auth-resend-verification");
   const authSubmit=document.querySelector("#auth-submit");
   const authHelp=document.querySelector("#auth-password-help");
   const authTitle=document.querySelector("#auth-title");
@@ -768,16 +769,37 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function setAuthMode(mode){
     authMode=mode;
+    if(authResend)authResend.hidden=true;
     authTabs.forEach(tab=>tab.classList.toggle("active",tab.dataset.authMode===mode));
     authSubmit.innerHTML=mode==="login"?'Se connecter <span>↗</span>':'Créer mon compte <span>↗</span>';
     authPassword.autocomplete=mode==="login"?"current-password":"new-password";
     if(registerFields){registerFields.hidden=mode!=="register";[authFirstName,authLastName,authDisplayName].forEach(input=>{if(input)input.required=mode==="register";});}
-    authHelp.textContent=mode==="login"?"Connectez-vous pour retrouver votre espace.":"12 caractères minimum. Utilisez un mot de passe unique.";
+    if(authHelp)authHelp.hidden=mode!=="register";
     authTitle.textContent=mode==="login"?"Retrouvez votre espace de travail.":"Créez votre espace professionnel.";
     if(authIntro)authIntro.textContent=mode==="login"?"Connectez-vous pour retrouver vos projets et documents sur tous vos appareils.":"Créez votre compte pour sauvegarder vos projets et retrouver vos documents sur tous vos appareils.";
     setAuthMessage("");
   }
   authTabs.forEach(tab=>tab.addEventListener("click",()=>setAuthMode(tab.dataset.authMode)));
+  function passwordRuleState(value){
+    return {
+      length:value.length>=12&&value.length<=128,
+      upper:/[A-Z]/.test(value),
+      lower:/[a-z]/.test(value),
+      number:/[0-9]/.test(value),
+      special:/[^A-Za-z0-9\s]/.test(value)
+    };
+  }
+  function updatePasswordRules(){
+    const state=passwordRuleState(authPassword?.value||"");
+    document.querySelectorAll("[data-password-rule]").forEach(item=>{
+      const valid=!!state[item.dataset.passwordRule];
+      item.classList.toggle("is-valid",valid);
+      item.setAttribute("aria-label",(valid?"Validé : ":"À compléter : ")+item.textContent);
+    });
+  }
+  authPassword?.addEventListener("input",updatePasswordRules);
+  updatePasswordRules();
+
   authFirstName?.addEventListener("input",()=>{if(authDisplayName&&!authDisplayName.dataset.edited)authDisplayName.value=[authFirstName.value,authLastName?.value].filter(Boolean).join(" ");});
   authLastName?.addEventListener("input",()=>{if(authDisplayName&&!authDisplayName.dataset.edited)authDisplayName.value=[authFirstName?.value,authLastName.value].filter(Boolean).join(" ");});
   authDisplayName?.addEventListener("input",()=>{authDisplayName.dataset.edited="1";});
@@ -792,7 +814,7 @@ document.addEventListener("DOMContentLoaded", () => {
   async function apiRequest(path,options={}){
     const response=await fetch(AUTH_URL+path,{...options,credentials:"include",headers:{"Content-Type":"application/json",...(options.headers||{})}});
     const data=await response.json().catch(()=>({}));
-    if(!response.ok){const error=new Error(data.error||"Erreur de connexion ("+response.status+").");error.status=response.status;throw error;}
+    if(!response.ok){const error=new Error(data.error||"Erreur de connexion ("+response.status+").");error.status=response.status;error.code=data.code;throw error;}
     return data;
   }
 
@@ -985,13 +1007,24 @@ document.addEventListener("DOMContentLoaded", () => {
     await loadOrganization();
     notify("Espace synchronisé. Vous êtes connecté.");
   }
+  const verificationParams=new URLSearchParams(window.location.search);
+  if(verificationParams.get("verification")==="success"){authGate.hidden=false;setAuthMode("login");setAuthMessage("Adresse e-mail confirmée. Tu peux maintenant te connecter.");}
+  else if(verificationParams.get("verification")==="invalid"){authGate.hidden=false;setAuthMode("login");setAuthMessage("Ce lien est invalide, expiré ou déjà utilisé. Tu peux demander un nouveau lien.",true);}
+  authResend?.addEventListener("click",async()=>{
+    authResend.disabled=true;
+    try{const result=await apiRequest("/auth/resend-verification",{method:"POST",body:JSON.stringify({email:authEmail.value})});setAuthMessage(result.message||"Si un compte en attente correspond à cette adresse, un nouveau lien sera envoyé.");}
+    catch(error){setAuthMessage(error.message||"Impossible de renvoyer le lien.",true);}
+    finally{authResend.disabled=false;}
+  });
   authForm?.addEventListener("submit",async event=>{
     event.preventDefault();
-    authSubmit.disabled=true;setAuthMessage(authMode==="login"?"Connexion…":"Création du compte…");
+    authSubmit.disabled=true;if(authResend)authResend.hidden=true;
+    setAuthMessage(authMode==="login"?"Connexion…":"Création du compte…");
     try{
       const data=await apiRequest(authMode==="login"?"/auth/login":"/auth/register",{method:"POST",body:JSON.stringify(authMode==="login"?{email:authEmail.value,password:authPassword.value}:{email:authEmail.value,password:authPassword.value,firstName:authFirstName.value,lastName:authLastName.value,displayName:authDisplayName.value,profession:authProfession.value})});
+      if(data.verificationRequired){setAuthMessage(data.message||"Consulte ta boîte mail pour confirmer ton adresse.");if(authResend)authResend.hidden=false;return;}
       await activateAccount(data.user);
-    }catch(error){setAuthMessage(error.message,true);}
+    }catch(error){setAuthMessage(error.message,true);if(error.code==="EMAIL_VERIFICATION_REQUIRED"&&authResend)authResend.hidden=false;}
     finally{authSubmit.disabled=false;}
   });
   logoutButton.addEventListener("click",async()=>{

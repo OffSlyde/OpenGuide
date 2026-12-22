@@ -3,7 +3,7 @@ name: OpenGuide browser smoke tests
 
 on:
   push:
-    branches: [main, feat/mission-recovery-runtime]
+    branches: [main, feat/mission-recovery-runtime, feat/account-security]
     paths:
       - "backend/**"
       - "migrations/**"

@@ -1,170 +1,90 @@
-[ARCHITECTURE.md](https://github.com/user-attachments/files/36650247/ARCHITECTURE.md)
-# OpenGuide — Technical Architecture
+# Technical Architecture
 
-**Version:** 1.0  
-**Status:** Initial target architecture; implementation details must be validated during deployment.
+**Status:** Transitional architecture. See [INTELLIGENCE-CORE.md](./INTELLIGENCE-CORE.md) for the detailed target design.
 
-## 1. Architecture goals
+## 1. Verified current implementation
 
-- Work from an iPhone using browser-based development tools.
-- Keep initial infrastructure spending at 0 €/month.
-- Keep provider credentials out of the frontend.
-- Separate UI, application logic, and AI providers.
-- Make it possible to replace a model provider without rewriting the product.
-- Keep the core source code portable and documented.
+The repository currently contains:
+- A static frontend in `frontend/`.
+- An API Worker in `backend/worker.js`.
+- A Cloudflare D1 binding exposed as `env.DB`.
+- A Cloudflare Workers AI binding exposed as `env.AI`.
+- Existing authentication, profile, organization, project/document workspace and synchronization routes.
+- Rate-limit bindings for authentication and chat.
+- Playwright smoke tests and a GitHub Actions workflow.
 
-## 2. Proposed initial stack
+The current intelligence endpoint is `POST /api/chat`. It validates an authenticated request, forwards a short conversation history to one configured Cloudflare AI model, and returns a text response. This is the compatibility baseline, not the target architecture.
 
-| Layer | Initial choice | Responsibility |
-|---|---|---|
-| Source control | GitHub | Source, issues, review, documentation |
-| Frontend hosting | Cloudflare Pages | Static web application |
-| API/backend | Cloudflare Workers | API routes, validation, quotas, orchestration |
-| Initial AI runtime | Cloudflare Workers AI | Hosted inference within available quota |
-| Future relational storage | Cloudflare D1 or another portable database | Accounts and structured data |
-| Future file storage | Cloudflare R2 or compatible object storage | User files, subject to privacy design |
+## 2. Target architecture
 
-This is a proposal, not a guarantee of permanent free service. Verify current provider quotas, terms, data processing, and regional availability before production use.
+The product is mission-first. A mission is a practical goal that the system plans, executes through registered tools, verifies and turns into a usable deliverable.
 
-## 3. High-level request flow
+Core components:
+1. **Mission API and orchestrator** — intake, planning, state transitions, retries, cancellation and result composition.
+2. **Provider adapters** — interchangeable model providers behind one internal contract.
+3. **Tool registry** — server-owned, typed and permissioned capabilities.
+4. **Skills registry** — versioned métier procedures, knowledge references, tool allowlists and evaluation cases.
+5. **Memory service** — scoped, permissioned user and organization context.
+6. **Verification engine** — schema, calculation, source and success-criteria checks.
+7. **Evaluation and observability** — reproducible quality, safety, cost and latency measurements.
 
-1. Browser sends a request to the OpenGuide API over HTTPS.
-2. Worker validates the request, origin, size, and input schema.
-3. Worker applies abuse protection and quota checks.
-4. OpenGuide Core selects an available AI adapter.
-5. The adapter calls the configured provider using server-side bindings/secrets.
-6. Worker normalizes the response and returns it to the frontend.
-7. Frontend displays the response and any relevant limitations.
+The model may propose plans and tool arguments. Only the server orchestrator can validate permissions and execute registered tool implementations. Never execute arbitrary model-generated code.
 
-## 4. Suggested repository structure
+## 3. Mission request flow
 
-```text
-OpenGuide/
-├── frontend/
-│   ├── index.html
-│   ├── assets/
-│   ├── styles/
-│   ├── scripts/
-│   └── locales/
-│       ├── fr.json
-│       └── en.json
-├── worker/
-│   ├── src/
-│   │   ├── index.js
-│   │   ├── routes/
-│   │   ├── services/
-│   │   ├── ai/
-│   │   └── security/
-│   └── wrangler.toml
-├── docs/
-│   ├── VISION.md
-│   ├── PRODUCT-SPEC.md
-│   ├── ARCHITECTURE.md
-│   ├── ROADMAP.md
-│   ├── SECURITY.md
-│   └── CONTRIBUTING.md
-├── tests/
-├── LICENSE
-├── README.md
-└── .gitignore
-```
+1. Authenticate the user and verify account/organization scope.
+2. Validate the mission request and check server-side entitlements.
+3. Resolve permitted context and relevant skill.
+4. Ask a provider adapter for a structured plan.
+5. Validate the plan and identify missing information.
+6. Execute approved steps through the tool registry.
+7. Verify each result against explicit criteria.
+8. Persist mission state and artifact metadata.
+9. Return the result, evidence, limitations and next actions.
 
-## 5. API design (initial)
+Consequential external actions require explicit user approval. The first implementation should use deterministic, low-risk tools only.
 
-### `POST /api/chat`
+## 4. Runtime and hosting
 
-Purpose: send a user message and receive an assistant response.
+The initial implementation should reuse the existing Cloudflare Workers and D1 infrastructure where suitable. Provider credentials and bindings remain server-side. Do not silently switch to a paid provider or promise unlimited usage.
 
-Example request:
+The audited repository does not currently contain a checked-in Wrangler deployment configuration. Record deployment settings and binding names without committing secrets. Verify current provider quotas, data processing terms, regional availability and cost before public launch. A zero-euro monthly budget is a target constraint, not a guarantee of free production capacity.
 
-```json
-{
-  "message": "Help me write a professional email",
-  "language": "en",
-  "conversation": []
-}
-```
+## 5. Data and migrations
 
-Example response:
+Existing D1 tables already support accounts, sessions, organizations, projects, documents and workspace synchronization. The repository currently tracks the workspace sync-token migration but not an initial full schema baseline.
 
-```json
-{
-  "answer": "Here is a suggested draft...",
-  "provider": "configured-provider",
-  "model": "configured-model"
-}
-```
+Before adding mission or memory tables:
+- capture and review the current production schema;
+- reconcile it with migration history;
+- prepare an additive, reversible migration plan;
+- verify tenant-scoped foreign keys and indexes;
+- test migrations against a disposable database first.
 
-Implementation requirements:
-- Validate JSON and allowed fields.
-- Enforce request body and message length limits.
-- Validate supported language values.
-- Do not trust client-supplied roles or tool instructions.
-- Apply per-IP/session abuse controls appropriate to the provider.
-- Never return secrets or internal credentials.
-- Return safe, structured error responses.
-- Avoid logging message contents by default.
+Proposed mission tables and API contracts are documented in [INTELLIGENCE-CORE.md](./INTELLIGENCE-CORE.md).
 
-## 6. AI adapter design
+## 6. Security baseline
 
-Use a provider-neutral internal contract. Provider-specific request formats must remain inside adapter modules.
+- Authentication is mandatory; guest access is not part of the target product.
+- Enforce ownership and organization membership server-side.
+- Validate all model-produced structured output before use.
+- Use an explicit allowlist of tools and strict schemas.
+- Treat files, tool results and retrieved content as untrusted.
+- Do not use eval, generated SQL, shell commands or arbitrary generated code.
+- Require confirmation for consequential external actions.
+- Minimize logs and define retention, export and deletion paths.
+- Do not train on private user content by default.
+- Never let production conversations change code, policies or tool permissions automatically.
 
-Conceptual interface:
+## 7. Commercial and brand boundaries
 
-```javascript
-async function generateResponse({
-  messages,
-  task,
-  limits
-}) {
-  // Select configured adapter and normalize its response.
-}
-```
+The future commercial brand is undecided. Avoid hard-coding the working repository name into business logic, billing logic or provider adapters. The service is planned to be paid, with a configurable trial currently proposed at seven days. The duration is not final.
 
-Do not hardcode a real provider key, model name, or paid fallback into public frontend code. Model identifiers and provider settings belong in server-side configuration.
+Prepare a server-side entitlement boundary, but defer payment integration until task value, provider cost and sustainable quotas have been measured.
 
-## 7. Security baseline
+## 8. Delivery discipline
 
-- HTTPS only.
-- Strict input validation.
-- Request size limits.
-- CORS restricted to the production origin and required development origins.
-- Rate limiting or equivalent abuse controls.
-- Secrets stored in provider-side secret bindings.
-- No secrets in Git history, source maps, frontend bundles, or logs.
-- Treat uploaded files and retrieved web content as untrusted.
-- Protect against prompt injection and unsafe tool execution.
-- Require user confirmation for consequential external actions.
-- Document data retention and deletion.
-
-CORS is not authentication and is not sufficient abuse protection by itself.
-
-## 8. Guest mode and future accounts
-
-MVP:
-- No mandatory account.
-- Session context may be held in browser memory or local storage only after clearly explaining the implications.
-- No sensitive long-term data should be stored in an unprotected browser profile.
-
-Future:
-- Introduce accounts only with a documented authentication, authorization, deletion, backup, and privacy design.
-- Keep account functionality optional.
-- Ensure users can export their work.
-
-## 9. Portability
-
-Avoid coupling product logic to a single provider:
-- Keep AI adapters isolated.
-- Keep provider-specific environment variables documented.
-- Avoid relying on proprietary data formats.
-- Keep deployment configuration and migration notes in the repository.
-- Review vendor lock-in before adding persistent storage or workflows.
-
-## 10. Operational safeguards
-
-- Start with conservative quotas.
-- Fail closed when a provider quota is exhausted.
-- Never silently switch to a paid provider.
-- Show a clear temporary-unavailability message.
-- Monitor aggregate usage without collecting unnecessary personal content.
-- Re-check provider terms and quotas before public launch.
+- Keep changes in isolated branches and reviewable pull requests.
+- Preserve existing authentication, workspace, organization and document flows.
+- Add tests for authorization, tenant isolation, malformed plans, tool failures, retries, cancellation and verification.
+- Do not merge or deploy without explicit review and validation.

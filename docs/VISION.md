@@ -1,81 +1,74 @@
-[VISION.md](https://github.com/user-attachments/files/36650053/VISION.md)
-# OpenGuide — Vision
+# Product Vision
 
-**Tagline:** Technology without barriers.  
-**Version:** 1.0  
-**Status:** Foundational project document
+**Status:** Foundational direction. Commercial brand name remains undecided.
 
 ## Mission
 
-OpenGuide is an open digital ecosystem that helps people understand, learn, create, organize, and accomplish tasks through one accessible platform.
-
-Its purpose is to reduce the barriers that prevent people from benefiting from digital tools: cost, complexity, fragmented services, language, and lack of technical confidence.
+Build a professional artificial intelligence that helps people and organizations accomplish real work across different trades and office roles. It should understand a goal, plan the work, use authorized tools, verify results and produce useful deliverables.
 
 ## Product vision
 
-OpenGuide is not just a chatbot or a directory of AI models. It is a coherent entry point to useful digital capabilities. People should be able to describe what they want to accomplish without needing to know which application, model, or technical workflow is required.
+This is not a chatbot with extra buttons. The primary product experience is completing a **mission**. Conversation is one way to express a need; the system's value is the work it can reliably complete.
 
-OpenGuide should guide users toward practical outcomes while keeping them informed and in control.
+A user should be able to request a practical outcome without knowing which model, application, document template or technical workflow is required.
 
 ## Product principles
 
-1. **Accessibility first:** simple language, mobile-first design, multilingual support, and usable paths for beginners.
-2. **Useful outcomes:** prioritize completed tasks and usable deliverables over novelty or feature count.
-3. **Open core:** keep the platform's core code open source; document any hosted or third-party components that remain separate.
-4. **User control:** no external action with meaningful consequences without appropriate user authorization.
-5. **Privacy by design:** collect as little data as possible and explain how data is handled.
-6. **Honesty:** distinguish generated content, verified information, assumptions, and actions actually completed.
-7. **Sustainable free access:** keep essential access free where feasible, disclose quotas, and never imply unlimited AI capacity when resources are limited.
-8. **Interoperability:** avoid unnecessary dependence on one model, provider, or hosting platform.
+1. **Outcomes over conversations:** measure useful work completed, not message volume.
+2. **Professional reliability:** separate known facts, assumptions, generated content and verified results.
+3. **Execution with control:** use tools through explicit permissions; request approval for consequential actions.
+4. **Domain competence:** develop versioned skills grounded in procedures, knowledge and measurable tests.
+5. **Continuous, governed improvement:** use feedback and task outcomes to improve evaluations and reviewed skill releases, never uncontrolled self-modification.
+6. **Privacy by design:** isolate accounts and organizations; minimize retention and give users control over their data.
+7. **Interoperability:** keep model providers, tools, storage and commercial identity replaceable.
+8. **Accessible experience:** make complex capabilities approachable through guided, mobile-first workflows.
+9. **Sustainable service:** understand infrastructure and model cost per completed mission before promising quotas or prices.
 
-## Intended audiences
+## Intended use cases
 
-- People who are not confident with digital tools.
-- Students and lifelong learners.
-- Job seekers and employees.
-- Freelancers, small businesses, and associations.
-- Creators and developers.
-- Anyone who wants help completing a practical task.
+- Mechanics: component identification, clear technical diagrams and structured diagnostic assistance.
+- Secretarial and administrative assistance: correspondence, document preparation, meeting minutes, scheduling, follow-ups and file organization.
+- General administration and user services: preparing files, summaries and procedural checklists.
+- Accounting: calculations, data analysis and preparation of reviewable documents.
+- BTP and field work: interpreting project information, quantities and operational documents.
 
-## Product ecosystem
+These are candidate domains. Each skill must begin with a narrow, testable problem and a clear quality standard.
 
-- **OpenGuide AI:** central assistant, reasoning, document understanding, and tool selection.
-- **OpenGuide Studio:** writing and creation of practical outputs.
-- **OpenGuide Workspace:** projects, tasks, documents, and continuity.
-- **OpenGuide Learn:** explanations, learning paths, and exercises.
-- **OpenGuide Connect:** integrations and authorized external actions.
-- **OpenGuide Community:** documentation, contributions, translations, and extensions.
+## Product architecture
 
-These are product areas, not six separate applications. They should share a consistent experience and, with user consent, relevant context.
+- **Intelligence Core:** mission planning, orchestration, execution and verification.
+- **Skills:** versioned métier knowledge and procedures.
+- **Tools:** secure capabilities for calculations, documents, analysis and authorized integrations.
+- **Memory:** scoped user, mission and organization context.
+- **Workspace:** projects, documents, artifacts and mission continuity.
+- **Evaluation:** tests and controlled releases that improve reliability.
 
-## Access and funding decisions
+These capabilities should form one coherent product rather than disconnected applications.
 
-- Guest access is available for core functionality.
-- Accounts are optional and introduced when secure persistence and synchronization are ready.
-- The core platform is open source.
-- Hosted services and third-party integrations may remain separate, but their role and limitations must be documented.
-- Funding is based on voluntary donations and contributions.
-- Donations do not unlock essential features or give donors preferential treatment.
-- No automatic paid upgrade or hidden billing.
+## Access and business model
+
+- An account is required; there is no guest mode.
+- The service is planned as a paid product.
+- A seven-day trial is being considered; the final duration and terms are not yet fixed.
+- Pricing, plans and quotas must be based on measured task value and operating cost.
+- The commercial name, logo and brand identity will be chosen later and must remain replaceable in the codebase.
+
+## Trust and safety
+
+- Do not claim a task is complete until its success criteria have been checked.
+- Do not claim an external action occurred without confirmation from the external system.
+- Keep a human approval step for consequential actions.
+- Do not train on private user content by default.
+- Never allow live conversations to rewrite production code or permissions automatically.
 
 ## Definition of success
 
-The primary product measure is **useful tasks completed with OpenGuide**.
+The primary measure is **missions completed successfully with verified, useful deliverables**.
 
 Supporting measures include:
-- Task completion rate.
-- User-reported time saved.
-- Repeat usage.
-- Beginner success rate.
-- Accessibility feedback.
-- Reliability and response quality.
-- Infrastructure cost per active user.
-- Community contributions.
-
-## Non-goals for the first release
-
-- Building every ecosystem module at once.
-- Promising unlimited free AI usage.
-- Replacing every specialist application.
-- Performing sensitive external actions without confirmation.
-- Requiring an account before users can try the product.
+- mission success and verification pass rates;
+- user corrections and repeat failure patterns;
+- time to a useful deliverable;
+- reliability and recovery rate;
+- cost and latency per completed mission;
+- user trust and accessibility feedback.

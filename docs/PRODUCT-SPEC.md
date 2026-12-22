@@ -1,141 +1,107 @@
-[PRODUCT-SPEC.md](https://github.com/user-attachments/files/36650158/PRODUCT-SPEC.md)
-# OpenGuide — Product Specification
+# Product Specification
 
-**Version:** 1.0  
-**Status:** MVP scope
+**Status:** Target product direction; detailed scope will evolve as the Core is implemented.
 
 ## 1. Product summary
 
-OpenGuide is an accessible, open digital ecosystem. The first release must prove one simple promise: a person can arrive with a practical need and leave with a useful result, without needing technical expertise.
+A professional AI service that completes practical missions. It is not designed around open-ended chat as its primary function. Users describe an outcome; the system clarifies essential information, plans, executes authorized steps, verifies results and produces deliverables.
 
-## 2. Target users and needs
+The final commercial name is undecided.
 
-| User group | Need |
-|---|---|
-| Digital beginners | Clear guidance without jargon |
-| Students and learners | Explanations, study support, and practice |
-| Job seekers | CVs, cover letters, interview preparation |
-| Employees and freelancers | Writing, analysis, and organization |
-| Associations and small organizations | Practical documents and simple workflows |
-| Developers and contributors | Open code, clear documentation, and extension points |
+## 2. Target users
 
-## 3. MVP scope
+Workers, professionals, freelancers, small businesses and organizations that need practical assistance across trades and office work. Initial candidate domains include mechanics, secretarial and administrative assistance, general administration, accounting and BTP.
 
-### Must have
+## 3. Primary product object: mission
 
-- Responsive interface designed for mobile first.
-- Guest access with no mandatory registration.
-- French and English interface.
-- AI conversation through a server-side API.
-- Clear loading, error, and quota states.
-- Conversation context during an active session.
-- Basic text generation: letters, emails, summaries, and reformulations.
-- Safe handling of user input and uploaded content, if uploads are enabled.
-- No API secrets in browser code.
-- Clear notice when content is AI-generated or not independently verified.
+A mission contains:
+- a goal and user constraints;
+- required inputs and missing information;
+- a versioned skill, when applicable;
+- a structured execution plan;
+- steps, tools and approval requirements;
+- verification criteria and evidence;
+- outputs/artifacts and a final report;
+- status, timestamps and a traceable history.
 
-### Should have
+A conversation may help create or refine a mission, but is not itself the unit of completion.
 
-- Local conversation history with a clear explanation that it may be lost when browser data is cleared.
-- Copy and export of generated content.
-- Simple guided task templates, starting with writing and understanding documents.
-- Accessible keyboard navigation and readable contrast.
-- Basic feedback mechanism.
+## 4. Core capabilities
 
-### Later releases
+### Must build
 
-- Optional accounts and cross-device synchronization.
-- Workspace projects and task tracking.
-- Document upload and extraction beyond the first supported formats.
-- Learn journeys and quizzes.
-- External integrations and authorized actions.
-- Multi-model routing.
-- Public extension directory and developer API.
+- Mandatory account authentication.
+- Mission creation and explicit lifecycle/state.
+- Structured planning and validation.
+- Server-owned registry of typed, permissioned tools.
+- Provider-neutral model adapter.
+- Deterministic output verification.
+- Structured deliverables and mission history.
+- Clear uncertainty, assumptions, errors and approval requests.
+- Tenant isolation for personal and organization data.
+- Evaluation fixtures and regression tests.
 
-## 4. Core user journeys
+### Later, after the first vertical slice
 
-### Journey A — Ask for help
+- Versioned skills for multiple métiers.
+- Scoped user and organization memory.
+- Resumable long-running missions and background execution.
+- Document and image understanding.
+- External integrations with approval and audit.
+- Controlled feedback-to-evaluation improvement loop.
+- Server-side entitlements, configurable trial and billing.
 
-1. User opens the site.
-2. User enters a request in natural language.
-3. OpenGuide identifies the task and responds.
-4. User can refine the result.
-5. User can copy or export the result.
+## 5. Mission lifecycle
 
-### Journey B — Create a document
+Initial states: draft, planning, needs_input, ready, running, awaiting_approval, verifying, completed, failed and cancelled. Transitions are validated server-side and every step has a typed status and recorded outcome.
 
-1. User chooses a creation prompt or describes the desired document.
-2. OpenGuide asks only for essential missing information.
-3. OpenGuide drafts the content.
-4. User reviews and edits it.
-5. User copies or exports it.
+## 6. First vertical slice
 
-### Journey C — Understand a document
+Choose one narrow, low-risk professional task. The first implementation must:
+1. authenticate and authorize the user;
+2. store a mission;
+3. generate and validate a structured plan;
+4. invoke at least one registered deterministic tool;
+5. verify its output;
+6. store a structured artifact;
+7. return a traceable result with limitations.
 
-1. User provides text or a supported document.
-2. OpenGuide summarizes it in plain language.
-3. OpenGuide distinguishes what the document says from its interpretation.
-4. OpenGuide identifies uncertainties and suggests next steps.
-5. User remains responsible for decisions and external submissions.
+Do not start with consequential external actions or arbitrary code execution.
 
-## 5. UX requirements
+## 7. UX
 
-- The main action is immediately obvious.
-- Avoid technical jargon in user-facing screens.
-- Support small screens and touch interactions.
-- Provide visible feedback during long-running operations.
-- Never imply an action succeeded unless the service confirms success.
-- Keep essential functionality usable without an account.
-- Explain guest-mode data limitations before users rely on persistence.
+- The main action is “accomplish a task” rather than “start chatting”.
+- Show mission progress, current step, required inputs and deliverables.
+- Ask only for essential missing information.
+- Make approvals and irreversible actions explicit.
+- Keep advanced details accessible without overwhelming beginners.
+- Design mobile-first and provide clear recovery when a mission fails.
 
-## 6. Accessibility requirements
+## 8. Privacy and security
 
-Target WCAG 2.2 AA as the design goal, subject to testing:
-- Semantic structure and accessible labels.
-- Keyboard operability.
-- Visible focus states.
-- Sufficient contrast.
-- Text resizing and responsive layouts.
-- Clear error messages.
-- Avoid color as the only way to communicate status.
-- Plain-language interface copy.
+- Account required; no guest access.
+- Enforce user and organization access on every server route.
+- Treat model plans, uploaded files and tool outputs as untrusted.
+- Never execute generated code or generated SQL.
+- Keep sensitive actions behind confirmation and permission checks.
+- Define retention, export and deletion before expanding memory.
+- Do not train on private user content by default.
+- Do not let production feedback modify model behavior without review and tests.
 
-## 7. Privacy and trust requirements
+## 9. Commercial model
 
-- Collect only data necessary for the requested function.
-- Explain third-party model processing before sensitive uploads where appropriate.
-- Do not use private user content for model training without explicit informed consent.
-- Define retention and deletion behavior before introducing accounts.
-- Provide a way to export user-created content.
-- Require confirmation for consequential external actions.
-- Treat uploaded documents and retrieved content as untrusted input.
+The service is planned as paid. A seven-day trial is under consideration, not a finalized promise. Trial duration, plan limits and billing rules must be configurable and enforced server-side. No payment integration should precede measurement of cost per successful mission and a sustainable pricing model.
 
-## 8. MVP acceptance criteria
-
-The MVP is not complete until:
-- The site loads and is usable in current iPhone Safari.
-- Guest users can start a conversation without registration.
-- The AI endpoint returns a real response.
-- French and English UI strings work.
-- Errors and quota exhaustion are presented clearly.
-- At least one useful output can be copied or exported.
-- No provider secret is exposed in frontend assets or network responses.
-- Requests are protected by input validation and basic abuse controls.
-- No paid fallback or automatic billing is enabled.
-- The deployment can be reproduced from documented steps.
-
-## 9. Product metrics
+## 10. Product metrics
 
 Primary:
-- Percentage of sessions where users report completing a useful task.
+- verified mission completion rate.
 
 Secondary:
-- Successful task completion.
-- Repeat use.
-- Time-to-first-useful-result.
-- Beginner task success.
-- Error rate and availability.
-- Cost and quota consumption per useful task.
-- User feedback and accessibility issues.
-
-Do not publish user counts, usage metrics, or impact claims unless measured and verifiable.
+- user acceptance/correction rate;
+- verification failure rate;
+- time to useful deliverable;
+- recoverable failure rate;
+- repeat use;
+- cost and latency per completed mission;
+- safety and tenant-isolation test results.

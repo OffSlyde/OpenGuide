@@ -1,3 +1,5 @@
+import { createMission, getMission, listMissions } from "./core/mission-service.mjs";
+
 const ORIGIN = "https://openguide.7dwmf9z454.workers.dev";
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const SESSION_DAYS = 30;
@@ -307,6 +309,33 @@ export default {
       const auth=await authRoute(request,env,path);if(auth)return auth;
       if(path.startsWith("/api/workspace")){const result=await workspaceRoute(request,env,path);if(result)return result;}
       if(path.startsWith("/api/organization")){const result=await organizationRoute(request,env,path);if(result)return result;}
+      if(path==="/api/missions" || path.startsWith("/api/missions/")) {
+        const user=await currentUser(request,env);
+        if(!user)return response({error:"Connexion requise pour créer et consulter des missions."},401);
+        if(request.method!=="GET" && request.method!=="POST")return response({error:"Méthode non autorisée."},405);
+        const allowed=await env.CHAT_LIMITER.limit({key:user.id});
+        if(!allowed.success)return response({error:"Tu as atteint la limite temporaire de missions. Réessaie dans une minute."},429);
+        if(path==="/api/missions" && request.method==="GET") {
+          return response({missions:await listMissions(env,user.id)});
+        }
+        if(path==="/api/missions" && request.method==="POST") {
+          const raw=await request.text();
+          if(raw.length>8000)return response({error:"Demande trop volumineuse."},413);
+          let body;try{body=JSON.parse(raw);}catch{return response({error:"Corps JSON invalide."},400);}
+          const suppliedKey=request.headers.get("Idempotency-Key");
+          if(suppliedKey && (suppliedKey.length>128 || !/^[A-Za-z0-9._:-]+$/.test(suppliedKey)))return response({error:"Clé d’idempotence invalide."},400);
+          const result=await createMission(env,user.id,body,suppliedKey||crypto.randomUUID());
+          if(!result.ok)return response({error:result.error.message,code:result.error.code},result.status);
+          return response({mission:result.mission,replayed:!!result.replayed},result.status);
+        }
+        if(request.method==="GET") {
+          const missionId=path.slice("/api/missions/".length);
+          if(!missionId || missionId.includes("/"))return response({error:"Mission introuvable."},404);
+          const mission=await getMission(env,user.id,missionId);
+          return mission?response({mission}):response({error:"Mission introuvable."},404);
+        }
+        return response({error:"Route introuvable."},404);
+      }
       if(path==="/api/chat" && request.method==="POST") {
         const user=await currentUser(request,env);
         if(!user)return response({error:"Connecte-toi pour utiliser l’assistant OpenGuide."},401);

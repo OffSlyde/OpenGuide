@@ -845,7 +845,30 @@ document.addEventListener("DOMContentLoaded", () => {
       commonWorkspace.hidden=false;document.querySelector("#common-company-name").textContent=organizationData.organization.name;
       document.querySelector("#common-members-count").textContent=(organizationData.members||[]).length+" membre(s) · "+organizationData.organization.role;
       document.querySelector("#create-company-invite").hidden=!["owner","admin"].includes(organizationData.organization.role);
-      commonMembers.replaceChildren();(organizationData.members||[]).forEach(m=>{const row=document.createElement("div");row.className="common-member-row";const avatar=document.createElement("div");avatar.className="common-author-avatar";const name=m.displayName||[m.firstName,m.lastName].filter(Boolean).join(" ")||"Membre OpenGuide";setAvatarElement(avatar,m.avatarData,name.slice(0,1).toUpperCase());const identity=document.createElement("div");identity.className="common-member-identity";const publicName=document.createElement("strong");publicName.textContent=name;const profession=document.createElement("small");profession.textContent=m.profession||"Profession non renseignée";identity.append(publicName,profession);const role=document.createElement("small");role.textContent=m.role==="owner"?"Responsable":m.role==="admin"?"Administrateur":"Membre";row.append(avatar,identity,role);commonMembers.append(row);});renderCommonFeed();renderSharedProjects();
+      commonMembers.replaceChildren();(organizationData.members||[]).forEach(m=>{
+        const row=document.createElement("div");row.className="common-member-row";
+        const avatar=document.createElement("div");avatar.className="common-author-avatar";
+        const name=m.displayName||[m.firstName,m.lastName].filter(Boolean).join(" ")||"Membre OpenGuide";
+        setAvatarElement(avatar,m.avatarData,name.slice(0,1).toUpperCase());
+        const identity=document.createElement("div");identity.className="common-member-identity";
+        const publicName=document.createElement("strong");publicName.textContent=name;
+        const profession=document.createElement("small");profession.textContent=m.profession||"Profession non renseignée";
+        identity.append(publicName,profession);row.append(avatar,identity);
+        const role=document.createElement("small");role.className="common-member-role";
+        role.textContent=m.role==="owner"?"Responsable":m.role==="admin"?"Modérateur":"Membre";row.append(role);
+        if(organizationData.organization.role==="owner" && m.role!=="owner"){
+          const controls=document.createElement("div");controls.className="common-member-controls";
+          const select=document.createElement("select");select.setAttribute("aria-label","Rôle de "+name);
+          [["member","Membre"],["admin","Modérateur"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;select.append(option);});
+          select.value=m.role==="admin"?"admin":"member";
+          const save=document.createElement("button");save.type="button";save.className="text-button";save.textContent="Appliquer";
+          save.addEventListener("click",async()=>{save.disabled=true;try{await apiRequest("/organization/members/"+encodeURIComponent(m.id)+"/role",{method:"PUT",body:JSON.stringify({role:select.value})});await loadOrganization();notify("Rôle mis à jour.");}catch(error){notify(error.message);save.disabled=false;}});
+          const remove=document.createElement("button");remove.type="button";remove.className="text-button member-remove";remove.textContent="Retirer";
+          remove.addEventListener("click",async()=>{if(!window.confirm("Retirer "+name+" de cet espace commun ? Cette personne perdra immédiatement son accès."))return;remove.disabled=true;try{await apiRequest("/organization/members/"+encodeURIComponent(m.id),{method:"DELETE"});await loadOrganization();notify("Membre retiré de l’espace.");}catch(error){notify(error.message);remove.disabled=false;}});
+          controls.append(select,save,remove);row.append(controls);
+        }
+        commonMembers.append(row);
+      });renderCommonFeed();renderSharedProjects();
     }catch(e){commonLoading.hidden=false;commonLoading.textContent=e.message||"Erreur de chargement.";}
   }
   document.querySelector("#shared-project-form")?.addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget;const button=e.currentTarget.querySelector("button");button.disabled=true;try{await apiRequest("/organization/projects",{method:"POST",body:JSON.stringify({name:document.querySelector("#shared-project-name").value,description:document.querySelector("#shared-project-description").value})});form.reset();await loadOrganization();notify("Projet partagé créé.");}catch(error){notify(error.message);}finally{button.disabled=false;}});

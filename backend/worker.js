@@ -52,7 +52,7 @@ async function sendVerificationEmail(env,email,token) {
   if(!result.ok) throw new Error("Échec du fournisseur e-mail : "+result.status);
 }
 async function authRoute(request,env,path,url) {
-  if((path==="/api/auth/register" || path==="/api/auth/login" || path==="/api/auth/resend-verification") && request.method==="POST") {
+  if((path==="/api/auth/register" || path==="/api/auth/login" || path==="/api/auth/resend-verification" || path==="/api/auth/mfa/verify" || path==="/api/auth/mfa/enroll/confirm" || path==="/api/auth/mfa/disable") && request.method==="POST") {
     const ip=request.headers.get("CF-Connecting-IP")||"unknown";
     const allowed=await env.AUTH_LIMITER.limit({key:ip+":"+path});
     if(!allowed.success)return response({error:"Trop de tentatives. Attends une minute avant de réessayer."},429);
@@ -139,7 +139,8 @@ async function authRoute(request,env,path,url) {
     if(step===null)return response({error:"Code invalide ou expiré."},400);
     const codes=generateRecoveryCodes(),now=new Date().toISOString();
     await env.DB.prepare("UPDATE users SET totp_enabled_at=?,totp_last_step=? WHERE id=? AND totp_enabled_at IS NULL").bind(now,step,user.id).run();
-    await env.DB.batch(codes.map(code=>env.DB.prepare("INSERT INTO mfa_recovery_codes (id,user_id,code_hash,created_at) VALUES (?,?,?,?)").bind(crypto.randomUUID(),user.id,hashRecoveryCode(code),now)));
+    const recoveryHashes=await Promise.all(codes.map(hashRecoveryCode));
+    await env.DB.batch(codes.map((code,index)=>env.DB.prepare("INSERT INTO mfa_recovery_codes (id,user_id,code_hash,created_at) VALUES (?,?,?,?)").bind(crypto.randomUUID(),user.id,recoveryHashes[index],now)));
     return response({enabled:true,recoveryCodes:codes},200);
   }
   if(path==="/api/auth/mfa/disable" && request.method==="POST") {

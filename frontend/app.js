@@ -800,11 +800,36 @@ document.addEventListener("DOMContentLoaded", () => {
   const commonFeed=document.querySelector("#common-feed"),commonMembers=document.querySelector("#common-members");
   const invitePanel=document.querySelector("#common-invite-panel"),inviteValue=document.querySelector("#common-invite-value"),inviteStatus=document.querySelector("#common-invite-status");
   let organizationData=null;
+  async function loadCompanyInvites(){
+    const list=document.querySelector("#company-invite-list");if(!list)return;
+    try{
+      const data=await apiRequest("/organization/invites");list.replaceChildren();
+      const labels={active:"Active",expired:"Expirée",exhausted:"Utilisations épuisées",revoked:"Révoquée"};
+      (data.invites||[]).forEach(invite=>{
+        const row=document.createElement("article");row.className="company-invite-row";
+        const info=document.createElement("div");info.className="company-invite-info";
+        const state=document.createElement("strong");state.textContent=labels[invite.status]||invite.status;
+        const meta=document.createElement("small");meta.textContent="Créée par "+invite.createdByName+" · "+new Intl.DateTimeFormat("fr-FR",{dateStyle:"medium"}).format(new Date(invite.createdAt));
+        const usage=document.createElement("small");usage.textContent=invite.uses+" / "+invite.maxUses+" utilisation(s) · Expire le "+new Intl.DateTimeFormat("fr-FR",{dateStyle:"medium"}).format(new Date(invite.expiresAt));
+        info.append(state,meta,usage);row.append(info);
+        if(invite.status==="active"){
+          const revoke=document.createElement("button");revoke.type="button";revoke.className="text-button member-remove";revoke.textContent="Révoquer";
+          revoke.addEventListener("click",async()=>{if(!window.confirm("Révoquer cette invitation ? Le code ne permettra plus de rejoindre l’entreprise."))return;revoke.disabled=true;try{await apiRequest("/organization/invites/"+encodeURIComponent(invite.id),{method:"DELETE"});await loadCompanyInvites();await loadOrganizationActivityOnly();notify("Invitation révoquée.");}catch(error){notify(error.message);revoke.disabled=false;}});
+          row.append(revoke);
+        }
+        list.append(row);
+      });
+      if(!(data.invites||[]).length){const empty=document.createElement("p");empty.className="company-invite-empty";empty.textContent="Aucune invitation créée pour le moment.";list.append(empty);}
+    }catch(error){list.textContent=error.message||"Impossible de charger les invitations.";}
+  }
+  async function loadOrganizationActivityOnly(){
+    try{const data=await apiRequest("/organization/activity");renderOrganizationActivity(data.activities||[]);}catch{}
+  }
   function renderOrganizationActivity(activities){
     const list=document.querySelector("#common-activity-list"),empty=document.querySelector("#common-activity-empty");
     if(!list||!empty)return;list.replaceChildren();
     if(!activities?.length){empty.hidden=false;return;}empty.hidden=true;
-    const labels={role_changed:"a modifié un rôle",member_removed:"a retiré un membre",invite_created:"a créé une invitation",member_joined:"a rejoint l’espace",project_created:"a créé un projet",project_deleted:"a supprimé un projet",document_shared:"a partagé un document",post_created:"a publié un travail",post_deleted:"a supprimé une publication",comment_created:"a ajouté un commentaire"};
+    const labels={invite_revoked:"a révoqué une invitation",role_changed:"a modifié un rôle",member_removed:"a retiré un membre",invite_created:"a créé une invitation",member_joined:"a rejoint l’espace",project_created:"a créé un projet",project_deleted:"a supprimé un projet",document_shared:"a partagé un document",post_created:"a publié un travail",post_deleted:"a supprimé une publication",comment_created:"a ajouté un commentaire"};
     activities.forEach(activity=>{
       const row=document.createElement("article");row.className="common-activity-item";
       const dot=document.createElement("span");dot.className="common-activity-dot";dot.setAttribute("aria-hidden","true");
@@ -859,7 +884,7 @@ document.addEventListener("DOMContentLoaded", () => {
     try{organizationData=await apiRequest("/organization");commonLoading.hidden=true;if(!organizationData.organization){commonNoOrg.hidden=false;return;}
       commonWorkspace.hidden=false;document.querySelector("#common-company-name").textContent=organizationData.organization.name;const activityData=await apiRequest("/organization/activity");renderOrganizationActivity(activityData.activities||[]);
       const roleLabel=organizationData.organization.role==="owner"?"Responsable":organizationData.organization.role==="admin"?"Administrateur":organizationData.organization.role==="moderator"?"Modérateur":"Membre";document.querySelector("#common-members-count").textContent=(organizationData.members||[]).length+" membre(s) · Votre rôle : "+roleLabel;
-      document.querySelector("#create-company-invite").hidden=!["owner","admin"].includes(organizationData.organization.role);document.querySelector("#delete-company-space").hidden=organizationData.organization.role!=="owner";
+      document.querySelector("#create-company-invite").hidden=!["owner","admin"].includes(organizationData.organization.role);document.querySelector("#delete-company-space").hidden=organizationData.organization.role!=="owner";if(["owner","admin"].includes(organizationData.organization.role)){document.querySelector("#common-invite-panel").hidden=false;await loadCompanyInvites();}else{document.querySelector("#common-invite-panel").hidden=true;}
       commonMembers.replaceChildren();(organizationData.members||[]).forEach(m=>{
         const row=document.createElement("div");row.className="common-member-row";
         const avatar=document.createElement("div");avatar.className="common-author-avatar";
@@ -886,7 +911,7 @@ document.addEventListener("DOMContentLoaded", () => {
           }
           if(canRemove){
             const remove=document.createElement("button");remove.type="button";remove.className="text-button member-remove";remove.textContent="Retirer";
-            remove.addEventListener("click",async()=>{if(!window.confirm("Retirer "+name+" de cet espace commun ? Cette personne perdra immédiatement son accès."))return;remove.disabled=true;try{await apiRequest("/organization/members/"+encodeURIComponent(m.id),{method:"DELETE"});await loadOrganization();notify("Membre retiré de l’espace.");}catch(error){notify(error.message);remove.disabled=false;}});
+            remove.addEventListener("click",async()=>{if(!window.confirm("Retirer "+name+" de cet espace commun ? Cette personne perdra immédiatement l’accès aux projets, documents, publications et membres de l’entreprise."))return;remove.disabled=true;try{await apiRequest("/organization/members/"+encodeURIComponent(m.id),{method:"DELETE"});await loadOrganization();notify("Membre retiré de l’espace.");}catch(error){notify(error.message);remove.disabled=false;}});
             controls.append(remove);
           }
           row.append(controls);
@@ -902,7 +927,8 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelector("#copy-current-to-shared")?.addEventListener("click",()=>{if(!activeId){document.querySelector("#shared-document-status").textContent="Ouvre un document personnel avant de l’insérer.";return;}saveCurrentDocument(false);const doc=documents.find(x=>x.id===activeId);document.querySelector("#shared-document-title").value=doc.title;document.querySelector("#shared-document-body").value=doc.body;document.querySelector("#shared-document-status").textContent="Vérifie le contenu : il sera partagé avec toute l’entreprise après validation.";});
   document.querySelector("#company-create-form")?.addEventListener("submit",async e=>{e.preventDefault();const b=e.currentTarget.querySelector("button");b.disabled=true;try{await apiRequest("/organization/create",{method:"POST",body:JSON.stringify({name:document.querySelector("#company-name").value})});await loadOrganization();notify("Espace commun créé.");}catch(x){notify(x.message);}finally{b.disabled=false;}});
   document.querySelector("#company-join-form")?.addEventListener("submit",async e=>{e.preventDefault();const b=e.currentTarget.querySelector("button");b.disabled=true;try{await apiRequest("/organization/join",{method:"POST",body:JSON.stringify({inviteCode:document.querySelector("#company-invite-code").value})});await loadOrganization();notify("Entreprise rejointe.");}catch(x){notify(x.message);}finally{b.disabled=false;}});
-  document.querySelector("#create-company-invite")?.addEventListener("click",async()=>{try{const d=await apiRequest("/organization/invite",{method:"POST",body:"{}"});inviteValue.textContent=d.inviteCode;inviteStatus.textContent="Valable jusqu’au "+new Intl.DateTimeFormat("fr-FR",{dateStyle:"medium"}).format(new Date(d.expiresAt));invitePanel.hidden=false;}catch(e){notify(e.message);}});
+  document.querySelector("#create-company-invite")?.addEventListener("click",async()=>{try{const d=await apiRequest("/organization/invite",{method:"POST",body:"{}"});inviteValue.textContent=d.inviteCode;inviteStatus.textContent="Valable jusqu’au "+new Intl.DateTimeFormat("fr-FR",{dateStyle:"medium"}).format(new Date(d.expiresAt));invitePanel.hidden=false;await loadCompanyInvites();}catch(e){notify(e.message);}});
+  document.querySelector("#refresh-company-invites")?.addEventListener("click",loadCompanyInvites);
   document.querySelector("#copy-company-invite")?.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(inviteValue.textContent);inviteStatus.textContent="Code copié.";}catch{inviteStatus.textContent="Sélectionne le code pour le copier.";const r=document.createRange();r.selectNodeContents(inviteValue);const s=window.getSelection();s.removeAllRanges();s.addRange(r);}});
   document.querySelector("#refresh-common")?.addEventListener("click",loadOrganization);
   document.querySelector("#refresh-common-activity")?.addEventListener("click",loadOrganization);

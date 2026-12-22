@@ -1,4 +1,5 @@
 name: OpenGuide browser smoke tests
+# Keep the recovery feature branch in the smoke-test push matrix while PRs are stacked.
 
 on:
   push:

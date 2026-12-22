@@ -249,7 +249,7 @@ test("resume endpoint recovers an abandoned mission without rerunning verified s
     const missionId = (await json(created)).mission.id;
     const stale = new Date(Date.now() - 180000).toISOString();
     db.raw.prepare("UPDATE missions SET status='running',updated_at=? WHERE id=?").run(stale, missionId);
-    db.raw.prepare("UPDATE mission_steps SET status='running',output_json=NULL,verification_json=NULL,completed_at=NULL,updated_at=? WHERE mission_id=? AND step_order=2").run(stale, missionId);
+    db.raw.prepare("UPDATE mission_steps SET status='running',output_json=NULL,verification_json=NULL,completed_at=NULL,attempt_count=1,updated_at=? WHERE mission_id=? AND step_order=2").run(stale, missionId);
     const firstBefore = db.raw.prepare("SELECT output_json,attempt_count FROM mission_steps WHERE mission_id=? AND step_order=1").get(missionId);
     const resumed = await worker.fetch(apiRequest("/api/missions/" + missionId + "/resume", { method: "POST", token }), env);
     assert.equal(resumed.status, 200);
@@ -261,11 +261,34 @@ test("resume endpoint recovers an abandoned mission without rerunning verified s
     const secondAfter = db.raw.prepare("SELECT attempt_count FROM mission_steps WHERE mission_id=? AND step_order=2").get(missionId);
     assert.equal(firstAfter.output_json, firstBefore.output_json);
     assert.equal(firstAfter.attempt_count, firstBefore.attempt_count);
-    assert.equal(secondAfter.attempt_count, 1);
+    assert.equal(secondAfter.attempt_count, 2);
     const missionRow = db.raw.prepare("SELECT lease_token,lease_expires_at,recovery_count FROM missions WHERE id=?").get(missionId);
     assert.equal(missionRow.lease_token, null);
     assert.equal(missionRow.lease_expires_at, null);
     assert.equal(missionRow.recovery_count, 1);
+  } finally { db.close(); }
+});
+
+
+test("concurrent recovery requests cannot both acquire the same mission lease", async () => {
+  const db = new SQLiteD1(), token = "session-concurrent-recovery";
+  await addUser(db, "user-concurrent", token);
+  const plan = createMissionPlan("Calculer 7 + 8", { operation: "add", left: 7, right: 8 });
+  const env = environment(db, async () => ({ response: JSON.stringify(plan) }));
+  try {
+    const created = await worker.fetch(apiRequest("/api/missions", {
+      method: "POST", token, key: "concurrent-recovery", body: { task: "Calcule 7 plus 8" }
+    }), env);
+    const missionId = (await json(created)).mission.id;
+    db.raw.prepare("UPDATE missions SET status='running',updated_at=? WHERE id=?")
+      .run(new Date(Date.now() - 180000).toISOString(), missionId);
+    const request = () => worker.fetch(apiRequest("/api/missions/" + missionId + "/resume", { method: "POST", token }), env);
+    const results = await Promise.all([request(), request()]);
+    assert.deepEqual(results.map(result => result.status).sort(), [200, 409]);
+    const row = db.raw.prepare("SELECT status,recovery_count,lease_token FROM missions WHERE id=?").get(missionId);
+    assert.equal(row.status, "completed");
+    assert.equal(row.recovery_count, 1);
+    assert.equal(row.lease_token, null);
   } finally { db.close(); }
 });
 

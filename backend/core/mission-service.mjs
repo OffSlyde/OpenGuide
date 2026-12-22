@@ -66,7 +66,7 @@ export async function createMission(env, userId, body, idempotencyKey) {
     await env.DB.batch([
       env.DB.prepare("UPDATE mission_steps SET status='completed',output_json=?,verification_json=?,completed_at=?,updated_at=? WHERE id=? AND mission_id=? AND status='running'")
         .bind(JSON.stringify(output),JSON.stringify(verification),finishedAt,finishedAt,stepId,missionId),
-      env.DB.prepare("UPDATE missions SET status='completed',result_json=?,verification_json=?,completed_at=?,updated_at=? WHERE id=? AND user_id=? AND status='running'")
+      env.DB.prepare("UPDATE missions SET status='completed',result_json=?,verification_json=?,completed_at=?,updated_at=? WHERE id=? AND user_id=? AND status='verifying'")
         .bind(JSON.stringify(output),JSON.stringify(verification),finishedAt,finishedAt,missionId,userId),
       env.DB.prepare("INSERT INTO mission_events (id,mission_id,event_type,from_status,to_status,details_json,created_at) VALUES (?,?, 'mission_verified','verifying','completed',?,?)")
         .bind(crypto.randomUUID(),missionId,JSON.stringify({toolId:"math.calculate",verificationCode:verification.code}),finishedAt)

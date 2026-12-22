@@ -219,7 +219,7 @@ Do not train on private user content by default. Do not let production conversat
 
 ## 9. Persistence and data model
 
-Before adding migrations, capture and review the current production D1 schema. Do not assume that a missing migration means a table is absent.
+A read-only catalog audit of the live D1 database is documented in [D1-SCHEMA-AUDIT.md](./D1-SCHEMA-AUDIT.md): it found 14 application tables plus the internal `_cf_KV` table, with no `d1_migrations` ledger. Do not assume that a missing migration means a table is absent. The catalog audit is not yet a reproducible initial schema baseline.
 
 Proposed additive tables (names are provisional):
 - `missions`: owner, optional organization, status, goal summary, skill/version, timestamps and schema version.

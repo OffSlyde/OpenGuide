@@ -1019,7 +1019,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const missionDetailSubtitle=document.querySelector("#mission-detail-subtitle");
   let selectedMissionId=null;
   const missionStatusLabels={planning:"Préparation",running:"Exécution",verifying:"Vérification",completed:"Terminée",failed:"Échec",awaiting_input:"En attente d’informations",awaiting_approval:"En attente d’approbation",cancelled:"Annulée"};
-  const missionOperationLabels={add:"Addition",subtract:"Soustraction",multiply:"Multiplication",divide:"Division"};
   function missionElement(tag,className,text){
     const node=document.createElement(tag);
     if(className)node.className=className;
@@ -1050,7 +1049,12 @@ document.addEventListener("DOMContentLoaded", () => {
         const row=missionElement("div","mission-step");
         row.append(missionElement("span","mission-step-number",String(index+1)),missionElement("div","mission-step-copy"));
         const copy=row.querySelector(".mission-step-copy");
-        copy.append(missionElement("strong","",step.toolId==="math.calculate"?"Calculer le résultat":"Étape "+(index+1)),missionElement("small","",step.verification||"Étape contrôlée par le moteur."));
+        copy.append(missionElement("strong","",step.toolId==="math.calculate"?"Calculer le résultat":"Étape "+(index+1)));
+        if(step.input&&typeof step.input.left==="number"&&typeof step.input.right==="number"){
+          const symbols={add:"+",subtract:"−",multiply:"×",divide:"÷"};
+          copy.append(missionElement("small","",new Intl.NumberFormat("fr-FR").format(step.input.left)+" "+(symbols[step.input.operation]||"·")+" "+new Intl.NumberFormat("fr-FR").format(step.input.right)));
+        }
+        copy.append(missionElement("small","",step.verification||"Étape contrôlée par le moteur."));
         plan.append(row);
       });
       missionDetail.append(plan);

@@ -48,7 +48,7 @@ class FakeD1 {
         if (this.missions.some(x=>x.user_id===a[1]&&x.idempotency_key===a[2])) throw new Error("UNIQUE constraint failed");
         this.missions.push({id:a[0],user_id:a[1],idempotency_key:a[2],title:a[3],goal:a[4],status:"planning",tool_id:a[5],input_json:a[6],plan_json:a[7],created_at:a[8],updated_at:a[9]});
       } else if (sql.startsWith("INSERT INTO mission_steps")) {
-        this.steps.push({id:a[0],mission_id:a[1],step_order:1,tool_id:a[2],status:"pending",input_json:a[3],created_at:a[4],updated_at:a[5]});
+        this.steps.push({id:a[0],mission_id:a[1],step_order:a[2],tool_id:a[3],status:"pending",input_json:a[4],created_at:a[5],updated_at:a[6]});
       } else if (sql.startsWith("INSERT INTO mission_events")) {
         this.events.push({id:a[0],mission_id:a[1],event_type:sql.match(/'([^']+)'/)?.[1]||"event",from_status:sql.includes("NULL")?null:(sql.match(/,'([^']+)','([^']+)'/)||[])[1],to_status:null,details_json:a[a.length-2],created_at:a[a.length-1]});
       } else if (sql.startsWith("UPDATE missions SET status='running'")) {
@@ -56,7 +56,7 @@ class FakeD1 {
       } else if (sql.startsWith("UPDATE missions SET status='verifying'")) {
         const x=this.missions.find(x=>x.id===a[1]); if(x){x.status="verifying";x.updated_at=a[0];}
       } else if (sql.startsWith("UPDATE mission_steps SET status='running'")) {
-        const x=this.steps.find(x=>x.id===a[2]); if(x){x.status="running";x.started_at=a[0];x.updated_at=a[1];}
+        const x=this.steps.find(x=>x.id===a[3]); if(x){x.status="running";x.input_json=a[0];x.started_at=a[1];x.updated_at=a[2];}
       } else if (sql.startsWith("UPDATE mission_steps SET status='completed'")) {
         const x=this.steps.find(x=>x.id===a[4]); if(x){x.status="completed";x.output_json=a[0];x.verification_json=a[1];x.completed_at=a[2];}
       } else if (sql.startsWith("UPDATE missions SET status='completed'")) {
@@ -125,4 +125,19 @@ test("provider failures return a service-unavailable result without persistence"
   assert.equal(result.ok,false);
   assert.equal(result.status,503);
   assert.equal(db.missions.length,0);
+});
+
+test("executes a dependent two-step plan and persists both verified outputs", async () => {
+  const db=new FakeD1(), task="Calcule (10 + 5) puis multiplie par 2";
+  const plan={version:1,objective:"Calcul composé",strategy:"Deux calculs ordonnés",steps:[
+    {id:"step-1",order:1,toolId:"math.calculate",input:{operation:"add",left:10,right:5},expectedOutput:{value:"number"},verification:"Recalculer"},
+    {id:"step-2",order:2,toolId:"math.calculate",input:{operation:"multiply",left:{fromStep:"step-1"},right:2},expectedOutput:{value:"number"},verification:"Recalculer"}
+  ]};
+  const result=await createMissionFromTask({DB:db},"user-1",task,"multi-key",providerFor(plan));
+  assert.equal(result.ok,true);
+  assert.equal(result.mission.status,"completed");
+  assert.deepEqual(result.mission.result,{value:30});
+  assert.equal(result.mission.steps.length,2);
+  assert.deepEqual(result.mission.steps.map(x=>x.status),["completed","completed"]);
+  assert.deepEqual(result.mission.steps[1].input,{operation:"multiply",left:15,right:2});
 });

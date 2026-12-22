@@ -11,8 +11,8 @@ const SYSTEM_PROMPT = [
   "Do not include markdown fences, explanations, or text outside the JSON object.",
   "Return exactly this JSON shape:",
   '{"version":1,"objective":"...","strategy":"...","steps":[{"id":"step-1","order":1,"toolId":"math.calculate","input":{"operation":"add|subtract|multiply|divide","left":1,"right":2},"expectedOutput":{"value":"number"},"verification":"..."}]}',
-  "The current runtime supports exactly one arithmetic step.",
-  "If the task cannot be represented by one valid arithmetic step, do not invent a different tool. Return a JSON object with an empty steps array.",
+  "The runtime supports 1 to 10 sequential arithmetic steps.",
+  "For later steps, an operand may refer to a prior step by providing a fromStep object containing only the earlier step ID. References must point backwards; reject unknown or future steps. Use no other tools.",
   "All numbers must be finite and within -1000000 to 1000000. Never divide by zero."
 ].join("\n");
 
@@ -48,7 +48,6 @@ export async function generateMissionPlan(provider, task) {
 
   const validated = validateMissionPlan(proposed);
   if (!validated.ok) return fail(validated.code);
-  if (validated.value.steps.length !== 1) return fail("UNSUPPORTED_PLAN_COMPLEXITY");
 
   return {
     ok: true,

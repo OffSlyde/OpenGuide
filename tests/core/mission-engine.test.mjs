@@ -78,3 +78,32 @@ test("rejects malformed, oversized, duplicate or reordered plans", () => {
   const reordered = {...base,steps:[{...base.steps[0],order:2}]};
   assert.equal(validateMissionPlan(reordered).code, "INVALID_STEP_ORDER");
 });
+
+test("validates backward-only step references and resolves verified outputs", async () => {
+  const plan = {
+    version:1, objective:"Calculer un total composé", strategy:"Calcul séquentiel sûr",
+    steps:[
+      {id:"step-1",order:1,toolId:"math.calculate",input:{operation:"add",left:10,right:5},expectedOutput:{value:"number"},verification:"Recalculer"},
+      {id:"step-2",order:2,toolId:"math.calculate",input:{operation:"multiply",left:{fromStep:"step-1"},right:2},expectedOutput:{value:"number"},verification:"Recalculer"}
+    ]
+  };
+  assert.equal(validateMissionPlan(plan).ok,true);
+  const completed = new Map([["step-1",{output:{value:15},verification:{passed:true}}]]);
+  const resolved = (await import("../../backend/core/mission-engine.mjs")).resolveMissionStepInput(plan.steps[1],completed);
+  assert.deepEqual(resolved,{operation:"multiply",left:15,right:2});
+});
+
+test("rejects unknown, forward and malformed references", () => {
+  const base = createMissionPlan("Calcul de contrôle",{operation:"add",left:2,right:3});
+  const second = {...base.steps[0],id:"step-2",order:2,input:{operation:"add",left:{fromStep:"step-1"},right:1}};
+  assert.equal(validateMissionPlan({...base,steps:[base.steps[0],{...second,input:{...second.input,left:{fromStep:"missing"}}}]}).code,"INVALID_STEP_REFERENCE");
+  assert.equal(validateMissionPlan({...base,steps:[{...base.steps[0],input:{operation:"add",left:{fromStep:"step-2"},right:1}},second]}).code,"INVALID_STEP_REFERENCE");
+  assert.equal(validateMissionPlan({...base,steps:[{...base.steps[0],input:{operation:"add",left:{fromStep:"step-1",extra:true},right:1}}]}).code,"INVALID_STEP_INPUT");
+});
+
+test("cannot resolve a reference until its predecessor has passed verification", async () => {
+  const {resolveMissionStepInput}=await import("../../backend/core/mission-engine.mjs");
+  const step={input:{operation:"add",left:{fromStep:"step-1"},right:1}};
+  assert.throws(()=>resolveMissionStepInput(step,new Map()),/STEP_REFERENCE_NOT_VERIFIED/);
+  assert.throws(()=>resolveMissionStepInput(step,new Map([["step-1",{output:{value:2},verification:{passed:false}}]])),/STEP_REFERENCE_NOT_VERIFIED/);
+});

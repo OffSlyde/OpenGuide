@@ -2,26 +2,29 @@
 
 > **Working name only.** The final commercial product name and brand will be chosen later.
 
-This repository contains the current web application and the early backend foundation for a professional AI service. The product direction is **mission-first**: understand a practical goal, plan the work, execute authorized tools, verify the result and produce a useful deliverable. It is not intended to remain a chatbot with extra buttons.
+OpenGuide is being developed as a mission-first professional AI system. Its goal is to help people complete real work: understand a task, plan it, use authorized tools, verify results and produce a useful deliverable. The long-term product is broader than the current prototype.
 
 ## Current implementation
 
-- Responsive web frontend in `frontend/`.
-- Cloudflare Worker API in `backend/worker.js`.
-- D1-backed accounts, sessions, profiles, organizations, projects, documents and workspace synchronization.
-- Cloudflare Workers AI integration through the server-side `env.AI` binding.
-- Authentication and chat rate-limit bindings.
-- Playwright smoke tests in `tests/` and GitHub Actions workflow in `.github/workflows/`.
+- Responsive frontend with required user accounts and authenticated workspace.
+- Cloudflare Worker API with D1-backed accounts, sessions, profiles, organizations, projects, documents and workspace synchronization.
+- Existing conversational assistant through `POST /api/chat`.
+- First mission runtime through `POST /api/missions`, `GET /api/missions` and `GET /api/missions/:id`.
+- Server-owned tool registry currently exposes only `math.calculate`.
+- Natural-language mission planning, strict plan validation, one-step arithmetic execution, independent result verification and mission history.
+- Missions workspace in the frontend, including plan, result, verification state and recent history.
+- Rate limiting, authenticated access and per-user mission isolation.
 
-The current AI endpoint, `POST /api/chat`, is still a conversational model call. The mission orchestrator, typed tool registry, skills runtime, verification engine and controlled improvement loop are target capabilities and are not yet implemented.
+**Important limitation:** the current mission runtime supports one simple arithmetic operation only. Unsupported professional tasks are rejected. The deployed Missions workspace is a technical vertical slice, not yet a general professional assistant or a completed métier skill.
+
+The public Compétences métiers page includes a planned **Secrétariat & assistance administrative** domain. This is a roadmap preview only; the secretarial skill is not yet implemented.
 
 ## Product direction
 
 - Account required; no guest mode.
-- Paid service planned.
-- A seven-day trial is being considered, but its duration and terms are not final.
+- Paid hosted service planned; a seven-day trial is being considered but is not final.
 - Commercial brand name is intentionally undecided.
-- The model provider and product identity must remain replaceable.
+- Model provider and product identity must remain replaceable.
 - Feedback may improve reviewed evaluations and skill releases; no uncontrolled production self-modification.
 - Consequential actions require appropriate permissions and user approval.
 
@@ -35,27 +38,48 @@ The current AI endpoint, `POST /api/chat`, is still a conversational model call.
 - [Intelligence Core design](docs/INTELLIGENCE-CORE.md)
 - [Roadmap](docs/ROADMAP.md)
 - [ADR 0001 — Mission-first Core](docs/decisions/0001-mission-first-core.md)
+- [Missions API](docs/MISSIONS-API.md)
+- [Mission planner](docs/MISSION-PLANNER.md)
+- [Provider contract](docs/PROVIDER-CONTRACT.md)
 
 ## Development and validation
 
-The repository includes Playwright smoke tests:
+Install dependencies and browser engines:
 
 ```bash
 npm install
-npx playwright install --with-deps chromium
+npx playwright install --with-deps chromium webkit
+```
+
+Run the core and Worker integration suites:
+
+```bash
+npm run test:core
+```
+
+Run desktop and mobile browser smoke tests:
+
+```bash
 npm run test:e2e
 ```
 
-The tests target the deployed frontend by default. Set `OPENGUIDE_URL` to a test deployment when appropriate. Do not run account-creation or destructive tests against production data.
+The Worker integration tests use a disposable in-memory SQLite database and a mocked Workers AI binding. They are not a live Cloudflare Worker + hosted D1 integration test. Production smoke tests and real iPhone Safari acceptance remain outstanding.
 
-The audited repository does not yet include a checked-in Wrangler deployment configuration or a complete initial D1 schema baseline. Verify Cloudflare bindings and reconcile the live D1 schema before attempting local backend deployment or new database migrations. Never commit secrets.
+## Production and data migrations
+
+- Production uses Cloudflare Workers and a D1 database in the EU.
+- Mission schema migration `0003_mission_runtime.sql` has been applied to production after a full D1 export.
+- The `d1_migrations` bookkeeping table records the previously applied workspace-sync migration and the mission runtime migration.
+- The original pre-existing D1 schema still needs a complete, checked-in baseline migration.
+- The repository does not yet contain a complete Wrangler deployment configuration. Verify Worker bindings and the live schema before changing deployment infrastructure.
+- Never commit secrets or run destructive tests against production data.
 
 ## Release discipline
 
 - Work in feature branches and reviewable pull requests.
-- Do not merge or deploy without explicit review and appropriate tests.
-- No production database migration without a verified schema, backup/rollback plan and approval.
-- Do not claim features are available until implemented and tested.
+- Do not claim a feature is available until it is deployed and tested.
+- No production database migration without a verified schema and backup.
+- Keep a rollback path for Worker releases and document data migration consequences.
 - Verify provider quotas, data processing terms and infrastructure cost before launch. A zero-euro monthly target is not a guarantee of free production capacity.
 
 ## License

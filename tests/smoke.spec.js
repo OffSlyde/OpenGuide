@@ -11,6 +11,22 @@ test("l'espace de connexion OpenGuide se charge", async ({ page }) => {
     }
   });
 
+  await page.route("https://openguide-api.7dwmf9z454.workers.dev/api/auth/me", async route => {
+    const origin = route.request().headers().origin || "http://127.0.0.1:4173";
+    const cors = {
+      "Access-Control-Allow-Origin": origin,
+      "Access-Control-Allow-Credentials": "true",
+      "Access-Control-Allow-Methods": "GET, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type",
+      "Vary": "Origin"
+    };
+    if (route.request().method() === "OPTIONS") {
+      await route.fulfill({ status: 204, headers: cors });
+    } else {
+      await route.fulfill({ status: 401, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify({ error: "Connexion requise." }) });
+    }
+  });
+
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(page).toHaveTitle(/OpenGuide/i);
   await expect(page.locator("#auth-gate")).toBeVisible();

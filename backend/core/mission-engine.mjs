@@ -68,6 +68,34 @@ const toolRegistry = Object.freeze({
   })
 });
 
+/**
+ * Validate model-produced or persisted plans as untrusted data.
+ * This function never executes a tool; it only accepts registered IDs and validated inputs.
+ */
+export function validateMissionPlan(plan) {
+  const fail = code => ({ ok: false, code });
+  if (!plan || typeof plan !== "object" || Array.isArray(plan)) return fail("INVALID_PLAN");
+  if (plan.version !== 1) return fail("UNSUPPORTED_PLAN_VERSION");
+  if (typeof plan.objective !== "string" || plan.objective.trim().length < 3 || plan.objective.length > 120) return fail("INVALID_PLAN_OBJECTIVE");
+  if (typeof plan.strategy !== "string" || !plan.strategy.trim() || plan.strategy.length > 1000) return fail("INVALID_PLAN_STRATEGY");
+  if (!Array.isArray(plan.steps) || plan.steps.length < 1 || plan.steps.length > 10) return fail("INVALID_PLAN_STEPS");
+  const ids = new Set();
+  for (let index = 0; index < plan.steps.length; index += 1) {
+    const step = plan.steps[index];
+    if (!step || typeof step !== "object" || Array.isArray(step)) return fail("INVALID_PLAN_STEP");
+    if (typeof step.id !== "string" || !/^[A-Za-z0-9._:-]{1,128}$/.test(step.id) || ids.has(step.id)) return fail("INVALID_STEP_ID");
+    ids.add(step.id);
+    if (step.order !== index + 1) return fail("INVALID_STEP_ORDER");
+    if (typeof step.toolId !== "string" || !Object.hasOwn(toolRegistry, step.toolId)) return fail("TOOL_NOT_ALLOWED");
+    const validatedInput = validateMissionRequest({ title: "Plan valide", input: step.input });
+    if (!validatedInput.ok) return fail(validatedInput.code);
+    if (!step.expectedOutput || typeof step.expectedOutput !== "object" ||
+        Object.keys(step.expectedOutput).length !== 1 || step.expectedOutput.value !== "number") return fail("INVALID_EXPECTED_OUTPUT");
+    if (typeof step.verification !== "string" || !step.verification.trim() || step.verification.length > 1000) return fail("INVALID_STEP_VERIFICATION");
+  }
+  return { ok: true, value: plan };
+}
+
 export function executeRegisteredTool(toolId, input) {
   const tool = toolRegistry[toolId];
   if (!tool) throw new Error("TOOL_NOT_ALLOWED");

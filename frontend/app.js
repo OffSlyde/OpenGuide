@@ -528,8 +528,22 @@ document.addEventListener("DOMContentLoaded", () => {
   // Projets : sauvegarde locale, indépendante de la session.
   const PROJECT_KEY="openguide.projects.v1";
   const DELETION_KEY="openguide.deletions.v1";
+  const WORKSPACE_OWNER_KEY="openguide.workspace.owner.v1";
   let workspaceDeletions=[];
   try{const saved=JSON.parse(localStorage.getItem(DELETION_KEY)||"[]");workspaceDeletions=Array.isArray(saved)?saved:[];}catch{workspaceDeletions=[];}
+  function clearLocalWorkspaceCache(){
+    localStorage.removeItem(DOC_KEY);
+    localStorage.removeItem(PROJECT_KEY);
+    localStorage.removeItem(DELETION_KEY);
+    documents=[];
+    projects=[];
+    workspaceDeletions=[];
+    activeId=null;
+    if(titleInput)titleInput.value="";
+    if(bodyInput)bodyInput.value="";
+    renderDocuments();
+    renderProjects();
+  }
   function saveDeletions(){localStorage.setItem(DELETION_KEY,JSON.stringify(workspaceDeletions));}
   function markDeleted(itemType,itemId){if(!workspaceDeletions.some(x=>x.itemType===itemType&&x.itemId===itemId)){workspaceDeletions.push({itemType,itemId,deletedAt:Date.now()});saveDeletions();}}
   function applyDeletions(ps,ds,xs){const pids=new Set(xs.filter(x=>x.itemType==="project").map(x=>x.itemId)),dids=new Set(xs.filter(x=>x.itemType==="document").map(x=>x.itemId));return{projects:ps.filter(x=>!pids.has(x.id)),documents:ds.filter(x=>!dids.has(x.id)).map(x=>pids.has(x.projectId)?{...x,projectId:"",projectName:""}:x)};}
@@ -815,6 +829,11 @@ document.addEventListener("DOMContentLoaded", () => {
     workspaceRevision=Number.isInteger(remote.revision)?remote.revision:0;
     const serverProjects=(remote.projects||[]).map(normalizeProject);
     const serverDocuments=(remote.documents||[]).map(normalizeDocument);
+    const cachedOwner=localStorage.getItem(WORKSPACE_OWNER_KEY);
+    if(cachedOwner&&cachedOwner!==user.id){
+      clearLocalWorkspaceCache();
+      notify("Cache local d’un autre compte isolé.");
+    }
     const localProjects=projects.map(normalizeProject);
     const localDocuments=documents.map(normalizeDocument);
     const combined=new Map();
@@ -826,6 +845,7 @@ document.addEventListener("DOMContentLoaded", () => {
     saveDeletions();
     localStorage.setItem(PROJECT_KEY,JSON.stringify(projects));
     localStorage.setItem(DOC_KEY,JSON.stringify(documents));
+    localStorage.setItem(WORKSPACE_OWNER_KEY,user.id);
     renderProjects();renderDocuments();
     cloudReady=true;
     await syncWorkspace();

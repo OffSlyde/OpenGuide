@@ -39,6 +39,7 @@ test("refuse les entrées invalides et les divisions par zéro", () => {
 
 test("refuse les outils non enregistrés", () => {
   assert.throws(() => executeRegisteredTool("system.shell", {command:"whoami"}), /TOOL_NOT_ALLOWED/);
+  assert.throws(() => executeRegisteredTool("__proto__", {}), /TOOL_NOT_ALLOWED/);
 });
 
 test("vérifie indépendamment le résultat et détecte une sortie altérée", () => {
@@ -66,6 +67,8 @@ test("rejects unknown tools and unsafe step inputs in untrusted plans", () => {
 test("rejects malformed, oversized, duplicate or reordered plans", () => {
   const base = createMissionPlan("Calcul de contrôle", {operation:"add",left:2,right:3});
   assert.equal(validateMissionPlan({...base,version:2}).code, "UNSUPPORTED_PLAN_VERSION");
+  assert.equal(validateMissionPlan({...base,unexpected:"field"}).code, "INVALID_PLAN_FIELDS");
+  assert.equal(validateMissionPlan({...base,steps:[{...base.steps[0],unexpected:"field"}]}).code, "INVALID_STEP_FIELDS");
   assert.equal(validateMissionPlan({...base,steps:[]}).code, "INVALID_PLAN_STEPS");
   assert.equal(validateMissionPlan({...base,steps:[{...base.steps[0],id:"bad id"}]}).code, "INVALID_STEP_ID");
   assert.equal(validateMissionPlan({...base,steps:[{...base.steps[0],expectedOutput:{value:"number",extra:true}}]}).code, "INVALID_EXPECTED_OUTPUT");

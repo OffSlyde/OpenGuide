@@ -1018,6 +1018,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const missionDetailStatus=document.querySelector("#mission-detail-status");
   const missionDetailSubtitle=document.querySelector("#mission-detail-subtitle");
   let selectedMissionId=null;
+  let pendingMissionRequest=null;
   const missionStatusLabels={planning:"Préparation",running:"Exécution",verifying:"Vérification",completed:"Terminée",failed:"Échec",awaiting_input:"En attente d’informations",awaiting_approval:"En attente d’approbation",cancelled:"Annulée"};
   function missionElement(tag,className,text){
     const node=document.createElement(tag);
@@ -1121,8 +1122,12 @@ document.addEventListener("DOMContentLoaded", () => {
     missionSubmit.disabled=true;
     missionFeedback.textContent="Le moteur prépare le plan, exécute l’outil autorisé et vérifie le résultat…";
     try{
-      const key=window.crypto?.randomUUID?window.crypto.randomUUID():"mission-"+Date.now()+"-"+Math.random().toString(36).slice(2);
-      const data=await apiRequest("/missions",{method:"POST",headers:{"Idempotency-Key":key},body:JSON.stringify({task})});
+      if(!pendingMissionRequest||pendingMissionRequest.task!==task){
+        const key=window.crypto?.randomUUID?window.crypto.randomUUID():"mission-"+Date.now()+"-"+Math.random().toString(36).slice(2);
+        pendingMissionRequest={task,key};
+      }
+      const data=await apiRequest("/missions",{method:"POST",headers:{"Idempotency-Key":pendingMissionRequest.key},body:JSON.stringify({task})});
+      pendingMissionRequest=null;
       renderMissionDetail(data.mission);
       missionFeedback.textContent=data.replayed?"Mission déjà enregistrée : résultat précédent rechargé.":"Mission terminée. Le résultat et son contrôle sont affichés.";
       await loadMissionHistory();

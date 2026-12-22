@@ -1,0 +1,245 @@
+const ORIGIN = "https://openguide.7dwmf9z454.workers.dev";
+const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+const SESSION_DAYS = 30;
+const encoder = new TextEncoder();
+const json = (data, status=200, headers={}) => Response.json(data,{status,headers});
+const cors = { "Access-Control-Allow-Origin": ORIGIN, "Access-Control-Allow-Credentials":"true", "Access-Control-Allow-Methods":"GET, POST, PUT, OPTIONS", "Access-Control-Allow-Headers":"Content-Type", "Vary":"Origin" };
+function response(data,status=200,extra={}) { return json(data,status,{...cors,...extra}); }
+function cookie(name,value,age) { return name+"="+value+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age="+age; }
+function randomToken(bytes=32) { const b=crypto.getRandomValues(new Uint8Array(bytes)); return btoa(String.fromCharCode(...b)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""); }
+async function sha256(value) { const digest=await crypto.subtle.digest("SHA-256",encoder.encode(value)); return [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
+async function passwordHash(password,salt) {
+  const key=await crypto.subtle.importKey("raw",encoder.encode(password),"PBKDF2",false,["deriveBits"]);
+  const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:Uint8Array.from(atob(salt.replace(/-/g,"+").replace(/_/g,"/").padEnd(Math.ceil(salt.length/4)*4,"=")),c=>c.charCodeAt(0)),iterations:100000,hash:"SHA-256"},key,256);
+  return btoa(String.fromCharCode(...new Uint8Array(bits)));
+}
+async function currentUser(request,env) {
+  const token=(request.headers.get("Cookie")||"").split(";").map(v=>v.trim()).find(v=>v.startsWith("og_session="))?.slice(11);
+  if(!token)return null;
+  const hash=await sha256(token);
+  const row=await env.DB.prepare("SELECT users.id, users.email, users.created_at FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.token_hash=? AND sessions.expires_at>?").bind(hash,new Date().toISOString()).first();
+  return row||null;
+}
+async function createSession(userId,env) {
+  const token=randomToken();
+  const now=new Date();
+  const expires=new Date(now.getTime()+SESSION_DAYS*86400000).toISOString();
+  await env.DB.prepare("INSERT INTO sessions (id,user_id,token_hash,expires_at,created_at) VALUES (?,?,?,?,?)").bind(crypto.randomUUID(),userId,await sha256(token),expires,now.toISOString()).run();
+  return token;
+}
+async function authRoute(request,env,path) {
+  if((path==="/api/auth/register" || path==="/api/auth/login") && request.method==="POST") {
+    const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+    const allowed=await env.AUTH_LIMITER.limit({key:ip+":"+path});
+    if(!allowed.success)return response({error:"Trop de tentatives. Attends une minute avant de réessayer."},429);
+  }
+  if(path==="/api/auth/register" && request.method==="POST") {
+    const body=await request.json();
+    const email=String(body.email||"").trim().toLowerCase();
+    const password=String(body.password||"");
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)return response({error:"Adresse e-mail invalide."},400);
+    if(password.length<12||password.length>128)return response({error:"Le mot de passe doit contenir entre 12 et 128 caractères."},400);
+    const exists=await env.DB.prepare("SELECT id FROM users WHERE email=?").bind(email).first();
+    if(exists)return response({error:"Un compte existe déjà avec cette adresse."},409);
+    const id=crypto.randomUUID(), salt=randomToken(16), hash=await passwordHash(password,salt);
+    await env.DB.prepare("INSERT INTO users (id,email,password_hash,created_at) VALUES (?,?,?,?)").bind(id,email,salt+":"+hash,new Date().toISOString()).run();
+    const token=await createSession(id,env);
+    return response({user:{id,email}},201,{"Set-Cookie":cookie("og_session",token,SESSION_DAYS*86400)});
+  }
+  if(path==="/api/auth/login" && request.method==="POST") {
+    const body=await request.json();
+    const email=String(body.email||"").trim().toLowerCase(), password=String(body.password||"");
+    const user=await env.DB.prepare("SELECT id,email,password_hash FROM users WHERE email=?").bind(email).first();
+    if(!user)return response({error:"Adresse e-mail ou mot de passe incorrect."},401);
+    const [salt,stored]=user.password_hash.split(":");
+    const actual=await passwordHash(password,salt);
+    if(actual!==stored)return response({error:"Adresse e-mail ou mot de passe incorrect."},401);
+    const token=await createSession(user.id,env);
+    return response({user:{id:user.id,email:user.email}},200,{"Set-Cookie":cookie("og_session",token,SESSION_DAYS*86400)});
+  }
+  if(path==="/api/auth/logout" && request.method==="POST") {
+    const token=(request.headers.get("Cookie")||"").split(";").map(v=>v.trim()).find(v=>v.startsWith("og_session="))?.slice(11);
+    if(token)await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await sha256(token)).run();
+    return response({ok:true},200,{"Set-Cookie":cookie("og_session","",0)});
+  }
+  if(path==="/api/auth/me" && request.method==="GET") {
+    const user=await currentUser(request,env);
+    return user?response({user}):response({user:null},401);
+  }
+  return null;
+}
+
+async function organizationRoute(request,env,path) {
+  const user=await currentUser(request,env);
+  if(!user)return response({error:"Connexion requise."},401);
+  const membership=await env.DB.prepare("SELECT o.id,o.name,o.owner_user_id AS ownerUserId,m.role FROM organization_members m JOIN organizations o ON o.id=m.organization_id WHERE m.user_id=?").bind(user.id).first();
+  if(path==="/api/organization" && request.method==="GET") {
+    if(!membership)return response({organization:null,members:[],posts:[]});
+    const [members,posts,comments,sharedProjects,sharedDocuments]=await Promise.all([
+      env.DB.prepare("SELECT u.email,m.role,m.joined_at AS joinedAt FROM organization_members m JOIN users u ON u.id=m.user_id WHERE m.organization_id=? ORDER BY m.joined_at").bind(membership.id).all(),
+      env.DB.prepare("SELECT p.id,p.title,p.body,p.created_at AS createdAt,p.updated_at AS updatedAt,u.email AS authorEmail,p.user_id AS userId FROM shared_posts p JOIN users u ON u.id=p.user_id WHERE p.organization_id=? ORDER BY p.created_at DESC LIMIT 100").bind(membership.id).all(),
+      env.DB.prepare("SELECT c.id,c.post_id AS postId,c.body,c.created_at AS createdAt,u.email AS authorEmail,c.user_id AS userId FROM shared_comments c JOIN users u ON u.id=c.user_id WHERE c.organization_id=? ORDER BY c.created_at ASC").bind(membership.id).all(),
+      env.DB.prepare("SELECT id,name,description,created_at AS createdAt,updated_at AS updatedAt FROM shared_projects WHERE organization_id=? ORDER BY updated_at DESC").bind(membership.id).all(),
+      env.DB.prepare("SELECT d.id,d.shared_project_id AS projectId,d.title,d.body,d.created_at AS createdAt,d.updated_at AS updatedAt,u.email AS authorEmail,d.user_id AS userId FROM shared_documents d JOIN users u ON u.id=d.user_id WHERE d.organization_id=? ORDER BY d.updated_at DESC LIMIT 500").bind(membership.id).all()
+    ]);
+    const commentsByPost={};for(const comment of comments.results||[]){(commentsByPost[comment.postId] ||= []).push(comment);}
+    return response({organization:membership,members:members.results||[],posts:(posts.results||[]).map(post=>({...post,comments:commentsByPost[post.id]||[]})),sharedProjects:sharedProjects.results||[],sharedDocuments:sharedDocuments.results||[]});
+  }
+  if(path==="/api/organization/create" && request.method==="POST") {
+    if(membership)return response({error:"Ce compte appartient déjà à une entreprise."},409);
+    const body=await request.json();const name=String(body.name||"").trim();
+    if(name.length<2||name.length>80)return response({error:"Le nom de l’entreprise doit contenir entre 2 et 80 caractères."},400);
+    const id=crypto.randomUUID(),now=new Date().toISOString();
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO organizations (id,name,owner_user_id,created_at) VALUES (?,?,?,?)").bind(id,name,user.id,now),
+      env.DB.prepare("INSERT INTO organization_members (organization_id,user_id,role,joined_at) VALUES (?,?,?,?)").bind(id,user.id,"owner",now)
+    ]);
+    return response({ok:true,organization:{id,name,role:"owner"}},201);
+  }
+  if(path==="/api/organization/invite" && request.method==="POST") {
+    if(!membership||!["owner","admin"].includes(membership.role))return response({error:"Seuls les responsables peuvent créer une invitation."},403);
+    const token=randomToken(24),now=new Date(),expires=new Date(now.getTime()+7*86400000).toISOString();
+    await env.DB.prepare("INSERT INTO organization_invites (id,organization_id,token_hash,created_by,expires_at,max_uses,uses,created_at) VALUES (?,?,?,?,?,?,?,?)").bind(crypto.randomUUID(),membership.id,await sha256(token),user.id,expires,25,0,now.toISOString()).run();
+    return response({ok:true,inviteCode:token,expiresAt:expires,maxUses:25});
+  }
+  if(path==="/api/organization/join" && request.method==="POST") {
+    if(membership)return response({error:"Ce compte appartient déjà à une entreprise."},409);
+    const body=await request.json(),token=String(body.inviteCode||"").trim();
+    if(token.length<20||token.length>100)return response({error:"Code d’invitation invalide."},400);
+    const invite=await env.DB.prepare("SELECT id,organization_id AS organizationId,expires_at AS expiresAt,max_uses AS maxUses,uses FROM organization_invites WHERE token_hash=?").bind(await sha256(token)).first();
+    if(!invite||invite.expiresAt<=new Date().toISOString()||invite.uses>=invite.maxUses)return response({error:"Invitation expirée ou invalide."},400);
+    const now=new Date().toISOString();
+    const joinResults=await env.DB.batch([
+      env.DB.prepare("UPDATE organization_invites SET uses=uses+1 WHERE id=? AND uses<max_uses AND expires_at>?").bind(invite.id,now),
+      env.DB.prepare("INSERT INTO organization_members (organization_id,user_id,role,joined_at) SELECT ?,?,?,? WHERE EXISTS (SELECT 1 FROM organization_invites WHERE id=? AND uses<=max_uses AND expires_at>?)").bind(invite.organizationId,user.id,"member",now,invite.id,now)
+    ]);
+    if(!joinResults[1]?.meta?.changes)return response({error:"Invitation expirée ou déjà utilisée au maximum."},400);
+    const org=await env.DB.prepare("SELECT id,name FROM organizations WHERE id=?").bind(invite.organizationId).first();
+    return response({ok:true,organization:{...org,role:"member"}});
+  }
+  if(path==="/api/organization/projects" && request.method==="POST") {
+    if(!membership)return response({error:"Accès refusé."},403);
+    const body=await request.json(),name=String(body.name||"").trim(),description=String(body.description||"").trim();
+    if(name.length<2||name.length>100||description.length>500)return response({error:"Nom ou description invalide."},400);
+    const id=crypto.randomUUID(),now=new Date().toISOString();
+    await env.DB.prepare("INSERT INTO shared_projects (id,organization_id,name,description,created_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?)").bind(id,membership.id,name,description,user.id,now,now).run();
+    return response({ok:true,id},201);
+  }
+  if(path==="/api/organization/documents" && request.method==="POST") {
+    if(!membership)return response({error:"Accès refusé."},403);
+    const body=await request.json(),projectId=String(body.projectId||""),title=String(body.title||"").trim(),content=String(body.body||"");
+    if(!projectId||title.length<2||title.length>120||!content.trim()||content.length>200000)return response({error:"Document invalide."},400);
+    const project=await env.DB.prepare("SELECT id FROM shared_projects WHERE id=? AND organization_id=?").bind(projectId,membership.id).first();
+    if(!project)return response({error:"Projet partagé introuvable."},404);
+    const id=crypto.randomUUID(),now=new Date().toISOString();
+    await env.DB.prepare("INSERT INTO shared_documents (id,organization_id,shared_project_id,user_id,title,body,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)").bind(id,membership.id,projectId,user.id,title,content,now,now).run();
+    await env.DB.prepare("UPDATE shared_projects SET updated_at=? WHERE id=? AND organization_id=?").bind(now,projectId,membership.id).run();
+    return response({ok:true,id},201);
+  }
+  if(path.startsWith("/api/organization/projects/") && request.method==="DELETE") {
+    if(!membership)return response({error:"Accès refusé."},403);
+    if(!["owner","admin"].includes(membership.role))return response({error:"Seuls les responsables peuvent supprimer un projet partagé."},403);
+    const id=path.split("/").pop();
+    await env.DB.prepare("DELETE FROM shared_documents WHERE shared_project_id=? AND organization_id=?").bind(id,membership.id).run();
+    const result=await env.DB.prepare("DELETE FROM shared_projects WHERE id=? AND organization_id=?").bind(id,membership.id).run();
+    if(!result.meta?.changes)return response({error:"Projet introuvable."},404);
+    return response({ok:true});
+  }
+  if(path==="/api/organization/posts" && request.method==="POST") {
+    if(!membership)return response({error:"Rejoins une entreprise pour publier dans l’espace commun."},403);
+    const body=await request.json(),title=String(body.title||"").trim(),content=String(body.body||"");
+    if(title.length<2||title.length>120||!content.trim()||content.length>50000)return response({error:"Le titre ou le contenu est invalide (50 000 caractères maximum)."},400);
+    const id=crypto.randomUUID(),now=new Date().toISOString();
+    await env.DB.prepare("INSERT INTO shared_posts (id,organization_id,user_id,title,body,created_at,updated_at) VALUES (?,?,?,?,?,?,?)").bind(id,membership.id,user.id,title,content,now,now).run();
+    return response({ok:true,id},201);
+  }
+  if(path==="/api/organization/comments" && request.method==="POST") {
+    if(!membership)return response({error:"Accès refusé."},403);
+    const body=await request.json(),postId=String(body.postId||""),content=String(body.body||"").trim();
+    if(!postId||!content||content.length>3000)return response({error:"Commentaire invalide (3 000 caractères maximum)."},400);
+    const post=await env.DB.prepare("SELECT id FROM shared_posts WHERE id=? AND organization_id=?").bind(postId,membership.id).first();
+    if(!post)return response({error:"Publication introuvable."},404);
+    const id=crypto.randomUUID(),now=new Date().toISOString();
+    await env.DB.prepare("INSERT INTO shared_comments (id,post_id,organization_id,user_id,body,created_at) VALUES (?,?,?,?,?,?)").bind(id,postId,membership.id,user.id,content,now).run();
+    return response({ok:true,id},201);
+  }
+  if(path.startsWith("/api/organization/posts/") && request.method==="DELETE") {
+    if(!membership)return response({error:"Accès refusé."},403);
+    const id=path.split("/").pop();
+    const post=await env.DB.prepare("SELECT user_id AS userId FROM shared_posts WHERE id=? AND organization_id=?").bind(id,membership.id).first();
+    if(!post)return response({error:"Publication introuvable."},404);
+    if(post.userId!==user.id&&!["owner","admin"].includes(membership.role))return response({error:"Tu ne peux supprimer que tes propres publications."},403);
+    await env.DB.prepare("DELETE FROM shared_posts WHERE id=? AND organization_id=?").bind(id,membership.id).run();
+    return response({ok:true});
+  }
+  return null;
+}
+
+async function workspaceRoute(request,env,path) {
+ const user=await currentUser(request,env); if(!user)return response({error:"Connexion requise."},401);
+ if(path==="/api/workspace"&&request.method==="GET"){
+  await env.DB.prepare("INSERT OR IGNORE INTO workspace_state (user_id,revision,updated_at) VALUES (?,0,?)").bind(user.id,new Date().toISOString()).run();
+  const [p,d,state,deleted]=await Promise.all([
+   env.DB.prepare("SELECT id,name,description,created_at AS createdAt,updated_at AS updatedAt FROM projects WHERE user_id=? ORDER BY updated_at DESC").bind(user.id).all(),
+   env.DB.prepare("SELECT id,project_id AS projectId,title,body,history_json AS historyJson,created_at AS createdAt,updated_at AS updatedAt FROM documents WHERE user_id=? ORDER BY updated_at DESC").bind(user.id).all(),
+   env.DB.prepare("SELECT revision FROM workspace_state WHERE user_id=?").bind(user.id).first(),
+   env.DB.prepare("SELECT item_type AS itemType,item_id AS itemId,deleted_at AS deletedAt FROM workspace_deletions WHERE user_id=?").bind(user.id).all()
+  ]);
+  return response({projects:p.results||[],documents:d.results||[],deletions:deleted.results||[],revision:state?.revision||0});
+ }
+ if(path==="/api/workspace/sync"&&request.method==="PUT"){
+  const raw=await request.text();if(raw.length>2500000)return response({error:"Espace trop volumineux."},413);
+  let body;try{body=JSON.parse(raw);}catch{return response({error:"Données invalides."},400);}
+  if(!Array.isArray(body.projects)||!Array.isArray(body.documents)||!Array.isArray(body.deletions)||body.projects.length>500||body.documents.length>5000||body.deletions.length>5500)return response({error:"Structure de sauvegarde invalide."},400);
+  const projectIds=new Set();
+  for(const p of body.projects){if(!p||typeof p.id!=="string"||p.id.length>100||typeof p.name!=="string"||p.name.length>120||typeof(p.description||"")!=="string"||(p.description||"").length>500)return response({error:"Projet invalide."},400);projectIds.add(p.id);}
+  for(const d of body.documents){if(!d||typeof d.id!=="string"||d.id.length>100||typeof d.title!=="string"||d.title.length>120||typeof d.body!=="string"||d.body.length>2000000||(d.projectId&&!projectIds.has(d.projectId))||(d.history!==undefined&&(!Array.isArray(d.history)||d.history.length>20)))return response({error:"Document invalide."},400);}
+  const seen=new Set();for(const x of body.deletions){if(!x||!["project","document"].includes(x.itemType)||typeof x.itemId!=="string"||!x.itemId||x.itemId.length>100)return response({error:"Marqueur invalide."},400);const k=x.itemType+":"+x.itemId;if(seen.has(k))return response({error:"Marqueur en double."},400);seen.add(k);}
+  if(!Number.isInteger(body.baseRevision)||body.baseRevision<0)return response({error:"Version de synchronisation absente."},400);
+  const now=new Date().toISOString();await env.DB.prepare("INSERT OR IGNORE INTO workspace_state (user_id,revision,updated_at) VALUES (?,0,?)").bind(user.id,now).run();
+  const next=body.baseRevision+1,statements=[env.DB.prepare("UPDATE workspace_state SET revision=revision+1,updated_at=? WHERE user_id=? AND revision=?").bind(now,user.id,body.baseRevision)];
+  for(const x of body.deletions){
+   statements.push(env.DB.prepare("INSERT OR IGNORE INTO workspace_deletions (user_id,item_type,item_id,deleted_at,revision) SELECT ?,?,?,?,? WHERE EXISTS (SELECT 1 FROM workspace_state WHERE user_id=? AND revision=?)").bind(user.id,x.itemType,x.itemId,x.deletedAt||now,next,user.id,next));
+   if(x.itemType==="document")statements.push(env.DB.prepare("DELETE FROM documents WHERE id=? AND user_id=? AND EXISTS (SELECT 1 FROM workspace_state WHERE user_id=? AND revision=?)").bind(x.itemId,user.id,user.id,next));
+   else statements.push(env.DB.prepare("UPDATE documents SET project_id=NULL WHERE user_id=? AND project_id=? AND EXISTS (SELECT 1 FROM workspace_state WHERE user_id=? AND revision=?)").bind(user.id,x.itemId,user.id,next),env.DB.prepare("DELETE FROM projects WHERE id=? AND user_id=? AND EXISTS (SELECT 1 FROM workspace_state WHERE user_id=? AND revision=?)").bind(x.itemId,user.id,user.id,next));
+  }
+  for(const p of body.projects)statements.push(env.DB.prepare("INSERT INTO projects (id,user_id,name,description,created_at,updated_at) SELECT ?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM workspace_state WHERE user_id=? AND revision=?) AND NOT EXISTS (SELECT 1 FROM workspace_deletions WHERE user_id=? AND item_type='project' AND item_id=?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,description=excluded.description,updated_at=excluded.updated_at WHERE projects.user_id=excluded.user_id").bind(p.id,user.id,p.name,p.description||"",p.createdAt||now,p.updatedAt||now,user.id,next,user.id,p.id));
+  for(const d of body.documents)statements.push(env.DB.prepare("INSERT INTO documents (id,user_id,project_id,title,body,history_json,created_at,updated_at) SELECT ?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM workspace_state WHERE user_id=? AND revision=?) AND NOT EXISTS (SELECT 1 FROM workspace_deletions WHERE user_id=? AND item_type='document' AND item_id=?) ON CONFLICT(id) DO UPDATE SET project_id=excluded.project_id,title=excluded.title,body=excluded.body,history_json=excluded.history_json,updated_at=excluded.updated_at WHERE documents.user_id=excluded.user_id").bind(d.id,user.id,d.projectId||null,d.title,d.body,JSON.stringify(d.history||[]),d.createdAt||now,d.updatedAt||now,user.id,next,user.id,d.id));
+  if(statements.length>1000)return response({error:"Trop d’éléments pour une synchronisation unique."},413);
+  const results=await env.DB.batch(statements);if(!results[0]?.meta?.changes)return response({error:"Cet espace a été modifié depuis votre dernière synchronisation. Rechargez la page."},409);
+  return response({ok:true,revision:next,projects:body.projects.length,documents:body.documents.length,deletions:body.deletions.length,syncedAt:now});
+ }
+ return null;
+}
+
+export default {
+  async fetch(request,env) {
+    const origin=request.headers.get("Origin");
+    if(request.method==="OPTIONS")return origin===ORIGIN?new Response(null,{status:204,headers:cors}):new Response(null,{status:403});
+    if(origin!==ORIGIN)return json({error:"Origine non autorisée."},403);
+    const url=new URL(request.url),path=url.pathname;
+    try {
+      const auth=await authRoute(request,env,path);if(auth)return auth;
+      if(path.startsWith("/api/workspace")){const result=await workspaceRoute(request,env,path);if(result)return result;}
+      if(path.startsWith("/api/organization")){const result=await organizationRoute(request,env,path);if(result)return result;}
+      if(path==="/api/chat" && request.method==="POST") {
+        const user=await currentUser(request,env);
+        if(!user)return response({error:"Connecte-toi pour utiliser l’assistant OpenGuide."},401);
+        const allowed=await env.CHAT_LIMITER.limit({key:user.id});
+        if(!allowed.success)return response({error:"Tu as atteint la limite temporaire de messages. Réessaie dans une minute."},429);
+        if(Number(request.headers.get("Content-Length")||0)>16000)return response({error:"Demande trop volumineuse."},413);
+        const body=await request.json();
+        if(!Array.isArray(body.messages)||body.messages.length<1||body.messages.length>12)return response({error:"Historique invalide."},400);
+        const messages=body.messages.map(m=>{if(!m||!["user","assistant"].includes(m.role)||typeof m.content!=="string"||!m.content.trim()||m.content.length>4000)throw new Error("Message invalide");return {role:m.role,content:m.content.trim()};});
+        messages.unshift({role:"system",content:"Tu es OpenGuide, un assistant numérique utile, clair, respectueux et accessible. Réponds dans la langue de l'utilisateur, avec des explications structurées et honnêtes. N'invente pas de faits. Si tu ne sais pas, dis-le. Tu n'as pas accès au web ni aux comptes de l'utilisateur."});
+        const result=await env.AI.run(MODEL,{messages,max_tokens:700,temperature:0.6});
+        const answer=result?.response??result?.choices?.[0]?.message?.content;
+        if(typeof answer!=="string"||!answer.trim())throw new Error("Réponse IA vide");
+        return response({answer,model:MODEL});
+      }
+      return response({error:"Route introuvable."},404);
+    } catch(error) {
+      console.error("OpenGuide API error",error?.stack||error); return response({error:"Impossible de traiter la demande pour le moment."},500);
+    }
+  }
+};

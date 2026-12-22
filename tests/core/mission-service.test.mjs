@@ -91,7 +91,7 @@ test("same idempotency key and same task replays the original mission", async ()
   const plan=createMissionPlan("Calculer 12 × 8",{operation:"multiply",left:12,right:8});
   const env={DB:db};
   const first=await createMissionFromTask(env,"user-1",task,"same-key",providerFor(plan));
-  const replay=await createMissionFromTask(env,"user-1",task,"same-key",providerFor(plan));
+  const replay=await createMissionFromTask(env,"user-1",task,"same-key",{async generateText(){throw new Error("must not call provider for an idempotent replay");}});
   assert.equal(first.ok,true);
   assert.equal(replay.ok,true);
   assert.equal(replay.replayed,true);

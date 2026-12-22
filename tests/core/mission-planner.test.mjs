@@ -1,0 +1,60 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { generateMissionPlan } from "../../backend/core/mission-planner.mjs";
+import { createMissionPlan } from "../../backend/core/mission-engine.mjs";
+
+const validPlan = createMissionPlan("Calculer un total", {operation:"add",left:10,right:5});
+
+function providerReturning(text) {
+  let request;
+  return {
+    provider: {
+      async generateText(value) { request = value; return {text,provider:"test",model:"test-model"}; }
+    },
+    getRequest: () => request
+  };
+}
+
+test("generates and validates a structured plan through the provider contract", async () => {
+  const mock = providerReturning(JSON.stringify(validPlan));
+  const result = await generateMissionPlan(mock.provider, "Calcule 10 + 5");
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.plan, validPlan);
+  assert.equal(result.provider.id, "test");
+  assert.equal(mock.getRequest().temperature, 0);
+  assert.match(mock.getRequest().system, /Do not claim to have executed anything/);
+});
+
+test("rejects malformed JSON and markdown-wrapped output", async () => {
+  assert.equal((await generateMissionPlan(providerReturning("not json").provider, "Calcule 10 + 5")).code, "PLAN_NOT_JSON");
+  assert.equal((await generateMissionPlan(providerReturning("```json\n{}\n```").provider, "Calcule 10 + 5")).code, "PLAN_NOT_JSON");
+});
+
+test("rejects unregistered tools and invalid arithmetic proposed by the model", async () => {
+  const unknown = {...validPlan,steps:[{...validPlan.steps[0],toolId:"filesystem.write"}]};
+  const divideByZero = {...validPlan,steps:[{...validPlan.steps[0],input:{operation:"divide",left:5,right:0}}]};
+  assert.equal((await generateMissionPlan(providerReturning(JSON.stringify(unknown)).provider, "fait ceci")).code, "TOOL_NOT_ALLOWED");
+  assert.equal((await generateMissionPlan(providerReturning(JSON.stringify(divideByZero)).provider, "fait ceci")).code, "DIVISION_BY_ZERO");
+});
+
+test("rejects multi-step plans until the runtime supports them", async () => {
+  const multi = {...validPlan,steps:[validPlan.steps[0],{...validPlan.steps[0],id:"step-2",order:2}]};
+  assert.equal((await generateMissionPlan(providerReturning(JSON.stringify(multi)).provider, "fait ceci")).code, "UNSUPPORTED_PLAN_COMPLEXITY");
+});
+
+test("rejects empty, oversized and missing provider inputs", async () => {
+  assert.equal((await generateMissionPlan(null, "task")).code, "PROVIDER_REQUIRED");
+  assert.equal((await generateMissionPlan({generateText(){}}, " ")).code, "INVALID_TASK");
+  assert.equal((await generateMissionPlan({generateText(){}}, "x".repeat(3001)).code, "INVALID_TASK");
+  assert.equal((await generateMissionPlan(providerReturning("x".repeat(12001)).provider, "task")).code, "INVALID_PROVIDER_OUTPUT");
+});
+
+test("does not execute or persist a plan", async () => {
+  let called = 0;
+  const provider = { async generateText() { called += 1; return {text:JSON.stringify(validPlan)}; } };
+  const result = await generateMissionPlan(provider, "Calcule 10 + 5");
+  assert.equal(result.ok, true);
+  assert.equal(called, 1);
+  assert.equal("execute" in result, false);
+  assert.equal("missionId" in result, false);
+});

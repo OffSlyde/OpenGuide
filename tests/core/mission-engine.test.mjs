@@ -69,6 +69,7 @@ test("rejects malformed, oversized, duplicate or reordered plans", () => {
   assert.equal(validateMissionPlan({...base,version:2}).code, "UNSUPPORTED_PLAN_VERSION");
   assert.equal(validateMissionPlan({...base,unexpected:"field"}).code, "INVALID_PLAN_FIELDS");
   assert.equal(validateMissionPlan({...base,steps:[{...base.steps[0],unexpected:"field"}]}).code, "INVALID_STEP_FIELDS");
+  assert.equal(validateMissionPlan({...base,steps:[{...base.steps[0],input:{...base.steps[0].input,extra:true}}]}).code, "INVALID_STEP_INPUT_FIELDS");
   assert.equal(validateMissionPlan({...base,steps:[]}).code, "INVALID_PLAN_STEPS");
   assert.equal(validateMissionPlan({...base,steps:[{...base.steps[0],id:"bad id"}]}).code, "INVALID_STEP_ID");
   assert.equal(validateMissionPlan({...base,steps:[{...base.steps[0],expectedOutput:{value:"number",extra:true}}]}).code, "INVALID_EXPECTED_OUTPUT");

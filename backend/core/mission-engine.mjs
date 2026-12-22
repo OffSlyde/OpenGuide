@@ -75,6 +75,8 @@ const toolRegistry = Object.freeze({
 export function validateMissionPlan(plan) {
   const fail = code => ({ ok: false, code });
   if (!plan || typeof plan !== "object" || Array.isArray(plan)) return fail("INVALID_PLAN");
+  const planKeys = ["version", "objective", "strategy", "steps"];
+  if (Object.keys(plan).length !== planKeys.length || Object.keys(plan).some(key => !planKeys.includes(key))) return fail("INVALID_PLAN_FIELDS");
   if (plan.version !== 1) return fail("UNSUPPORTED_PLAN_VERSION");
   if (typeof plan.objective !== "string" || plan.objective.trim().length < 3 || plan.objective.length > 120) return fail("INVALID_PLAN_OBJECTIVE");
   if (typeof plan.strategy !== "string" || !plan.strategy.trim() || plan.strategy.length > 1000) return fail("INVALID_PLAN_STRATEGY");
@@ -83,6 +85,8 @@ export function validateMissionPlan(plan) {
   for (let index = 0; index < plan.steps.length; index += 1) {
     const step = plan.steps[index];
     if (!step || typeof step !== "object" || Array.isArray(step)) return fail("INVALID_PLAN_STEP");
+    const stepKeys = ["id", "order", "toolId", "input", "expectedOutput", "verification"];
+    if (Object.keys(step).length !== stepKeys.length || Object.keys(step).some(key => !stepKeys.includes(key))) return fail("INVALID_STEP_FIELDS");
     if (typeof step.id !== "string" || !/^[A-Za-z0-9._:-]{1,128}$/.test(step.id) || ids.has(step.id)) return fail("INVALID_STEP_ID");
     ids.add(step.id);
     if (step.order !== index + 1) return fail("INVALID_STEP_ORDER");
@@ -97,6 +101,7 @@ export function validateMissionPlan(plan) {
 }
 
 export function executeRegisteredTool(toolId, input) {
+  if (typeof toolId !== "string" || !Object.hasOwn(toolRegistry, toolId)) throw new Error("TOOL_NOT_ALLOWED");
   const tool = toolRegistry[toolId];
   if (!tool) throw new Error("TOOL_NOT_ALLOWED");
   return tool.execute(input);

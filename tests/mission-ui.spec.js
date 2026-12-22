@@ -211,6 +211,7 @@ test("le mode recherche affiche les preuves fictives, les contradictions et neut
   await page.locator("#mission-mode-research").click();
   await expect(page.locator("#research-task-form")).toBeVisible();
   await expect(page.locator(".research-demo-notice")).toContainText("sources fictives");
+  await expect(page.locator("#research-metier option")).toHaveCount(2);
   await page.locator("#research-question").fill(report.question);
   await page.locator("#research-scope").fill("DemoCar 2020");
   await page.locator("#research-submit").click();

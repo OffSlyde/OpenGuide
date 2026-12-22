@@ -1,6 +1,7 @@
 import { createMission, createMissionFromTask, getMission, listMissions } from "./core/mission-service.mjs";
 import { validatePassword } from "./core/password-policy.mjs";
 import { createVerificationToken, hashVerificationToken, isVerificationTokenUsable } from "./core/email-verification.mjs";
+import { generateTotpSecret, generateTotpCode, verifyTotpCode, encryptTotpSecret, decryptTotpSecret, hashRecoveryCode, generateRecoveryCodes } from "./core/totp.mjs";
 import { resumeMission } from "./core/mission-recovery.mjs";
 import { createResearchMission } from "./core/research-mission.mjs";
 import { createCloudflareAiProvider } from "./core/providers.mjs";
@@ -114,6 +115,60 @@ async function authRoute(request,env,path,url) {
     await env.DB.prepare("UPDATE users SET email_verified_at=?,email_verification_required=0 WHERE id=? AND email_verification_required=1").bind(now,row.userId).run();
     return Response.redirect(new URL("/?verification=success",env.APP_URL||ORIGIN).toString(),302);
   }
+  if(path==="/api/auth/mfa/enroll/start" && request.method==="POST") {
+    const user=await currentUser(request,env);if(!user)return response({error:"Connexion requise."},401);
+    if(!env.TOTP_ENCRYPTION_KEY)return response({error:"La configuration sécurisée du MFA sera finalisée avant activation."},503);
+    const secret=generateTotpSecret(),ciphertext=await encryptTotpSecret(secret,env.TOTP_ENCRYPTION_KEY);
+    await env.DB.prepare("UPDATE users SET totp_secret_ciphertext=?,totp_enabled_at=NULL,totp_last_step=-1 WHERE id=?").bind(ciphertext,user.id).run();
+    const issuer="OpenGuide",label=encodeURIComponent(issuer+":"+user.email);
+    const uri="otpauth://totp/"+label+"?secret="+secret+"&issuer="+encodeURIComponent(issuer)+"&algorithm=SHA1&digits=6&period=30";
+    return response({secret,otpauthUri:uri,manualEntryKey:secret},200);
+  }
+  if(path==="/api/auth/mfa/enroll/confirm" && request.method==="POST") {
+    const user=await currentUser(request,env);if(!user)return response({error:"Connexion requise."},401);
+    if(!env.TOTP_ENCRYPTION_KEY)return response({error:"MFA non configuré."},503);
+    const body=await request.json(),row=await env.DB.prepare("SELECT totp_secret_ciphertext AS secret,totp_enabled_at AS enabled FROM users WHERE id=?").bind(user.id).first();
+    if(!row?.secret||row.enabled)return response({error:"Aucune inscription MFA en attente."},409);
+    const secret=await decryptTotpSecret(row.secret,env.TOTP_ENCRYPTION_KEY),step=await verifyTotpCode(secret,body.code,{window:1});
+    if(step===null)return response({error:"Code invalide ou expiré."},400);
+    const codes=generateRecoveryCodes(),now=new Date().toISOString();
+    await env.DB.prepare("UPDATE users SET totp_enabled_at=?,totp_last_step=? WHERE id=? AND totp_enabled_at IS NULL").bind(now,step,user.id).run();
+    await env.DB.batch(codes.map(code=>env.DB.prepare("INSERT INTO mfa_recovery_codes (id,user_id,code_hash,created_at) VALUES (?,?,?,?)").bind(crypto.randomUUID(),user.id,hashRecoveryCode(code),now)));
+    return response({enabled:true,recoveryCodes:codes},200);
+  }
+  if(path==="/api/auth/mfa/disable" && request.method==="POST") {
+    const user=await currentUser(request,env);if(!user)return response({error:"Connexion requise."},401);
+    const body=await request.json(),row=await env.DB.prepare("SELECT password_hash,totp_secret_ciphertext AS secret,totp_last_step AS lastStep FROM users WHERE id=?").bind(user.id).first();
+    if(!row?.secret||!env.TOTP_ENCRYPTION_KEY)return response({error:"MFA non activé."},409);
+    const [salt,stored]=row.password_hash.split(":");if(await passwordHash(String(body.password||""),salt)!==stored)return response({error:"Mot de passe incorrect."},401);
+    const secret=await decryptTotpSecret(row.secret,env.TOTP_ENCRYPTION_KEY),step=await verifyTotpCode(secret,body.code,{window:1,lastStep:Number(row.lastStep)});
+    if(step===null)return response({error:"Code MFA invalide."},400);
+    await env.DB.batch([
+      env.DB.prepare("UPDATE users SET totp_secret_ciphertext=NULL,totp_enabled_at=NULL,totp_last_step=-1 WHERE id=?").bind(user.id),
+      env.DB.prepare("DELETE FROM mfa_recovery_codes WHERE user_id=?").bind(user.id)
+    ]);
+    return response({disabled:true},200);
+  }
+  if(path==="/api/auth/mfa/verify" && request.method==="POST") {
+    const body=await request.json(),challenge=String(body.challenge||"");
+    if(challenge.length<32||challenge.length>128)return response({error:"Session MFA invalide."},400);
+    const digest=await sha256(challenge),now=new Date().toISOString();
+    const row=await env.DB.prepare("SELECT c.id,c.user_id AS userId,u.email,u.totp_secret_ciphertext AS secret,u.totp_last_step AS lastStep FROM mfa_login_challenges c JOIN users u ON u.id=c.user_id WHERE c.token_hash=? AND c.used_at IS NULL AND c.expires_at>? AND u.totp_enabled_at IS NOT NULL").bind(digest,now).first();
+    if(!row||!env.TOTP_ENCRYPTION_KEY)return response({error:"Code invalide ou session MFA expirée."},401);
+    const secret=await decryptTotpSecret(row.secret,env.TOTP_ENCRYPTION_KEY);
+    let step=await verifyTotpCode(secret,body.code,{window:1,lastStep:Number(row.lastStep)});
+    if(step===null&&typeof body.recoveryCode==="string"){
+      const recoveryHash=await hashRecoveryCode(body.recoveryCode);
+      const recovery=await env.DB.prepare("SELECT id FROM mfa_recovery_codes WHERE user_id=? AND code_hash=? AND used_at IS NULL").bind(row.userId,recoveryHash).first();
+      if(recovery){const used=await env.DB.prepare("UPDATE mfa_recovery_codes SET used_at=? WHERE id=? AND used_at IS NULL").bind(now,recovery.id).run();if(used.meta?.changes)step=Number(row.lastStep)+1;}
+    }
+    if(step===null)return response({error:"Code MFA invalide."},401);
+    const claimed=await env.DB.prepare("UPDATE mfa_login_challenges SET used_at=? WHERE id=? AND used_at IS NULL AND expires_at>?").bind(now,row.id,now).run();
+    if(!claimed.meta?.changes)return response({error:"Session MFA déjà utilisée."},401);
+    if(!body.recoveryCode)await env.DB.prepare("UPDATE users SET totp_last_step=? WHERE id=? AND totp_last_step<?").bind(step,row.userId,step).run();
+    const session=await createSession(row.userId,env);
+    return response({user:{id:row.userId,email:row.email}},200,{"Set-Cookie":cookie("og_session",session,SESSION_DAYS*86400)});
+  }
   if(path==="/api/auth/login" && request.method==="POST") {
     const body=await request.json();
     const email=String(body.email||"").trim().toLowerCase(),password=String(body.password||"");
@@ -123,6 +178,8 @@ async function authRoute(request,env,path,url) {
     const actual=await passwordHash(password,salt);
     if(actual!==stored)return response({error:"Adresse e-mail ou mot de passe incorrect."},401);
     if(Number(user.email_verification_required)===1)return response({error:"Confirme ton adresse e-mail avant de te connecter.",code:"EMAIL_VERIFICATION_REQUIRED"},403);
+    const mfa=await env.DB.prepare("SELECT totp_enabled_at AS enabled FROM users WHERE id=?").bind(user.id).first();
+    if(mfa?.enabled){const challenge=randomToken(32),created=new Date(),expires=new Date(created.getTime()+5*60*1000).toISOString();await env.DB.prepare("INSERT INTO mfa_login_challenges (id,user_id,token_hash,expires_at,created_at) VALUES (?,?,?,?,?)").bind(crypto.randomUUID(),user.id,await sha256(challenge),expires,created.toISOString()).run();return response({mfaRequired:true,challenge,expiresAt:expires},202);}
     const token=await createSession(user.id,env);
     return response({user:{id:user.id,email:user.email}},200,{"Set-Cookie":cookie("og_session",token,SESSION_DAYS*86400)});
   }

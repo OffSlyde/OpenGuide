@@ -48,7 +48,6 @@ export async function generateMissionPlan(provider, task) {
 
   const validated = validateMissionPlan(proposed);
   if (!validated.ok) return fail(validated.code);
-  if (validated.value.steps.length !== 1) return fail("UNSUPPORTED_PLAN_COMPLEXITY");
 
   return {
     ok: true,

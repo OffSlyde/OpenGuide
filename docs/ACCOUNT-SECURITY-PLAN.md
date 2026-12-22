@@ -18,8 +18,10 @@
 
 ### 1. Email verification
 
+- Schema draft added as `migrations/0005_email_verification.sql`; it adds `users.email_verified_at` and a token table storing only SHA-256 digests. It is sequenced after `0004_mission_recovery.sql` on the stacked feature branch and has not been applied to any database.
+- The migration grandfather-marks existing accounts as verified at their original creation timestamp to avoid locking out current users; new registrations must explicitly set `email_verified_at = NULL`. Review this compatibility policy before rollout.
 - Select and configure a real transactional email provider compatible with Cloudflare Workers and the project's cost target.
-- Add a verification-token table with a random, high-entropy token; store only its SHA-256 hash.
+- Add the complete verification endpoints and registration/login gating around the token table.
 - Give tokens a short expiry, single-use semantics and safe resend behavior.
 - Do not issue an authenticated session or permit access to protected APIs until the email address is verified.
 - Avoid account enumeration in registration and resend responses.

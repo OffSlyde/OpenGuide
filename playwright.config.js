@@ -7,9 +7,15 @@ module.exports = defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: [["list"]],
   use: {
-    baseURL: process.env.OPENGUIDE_URL || "https://openguide.7dwmf9z454.workers.dev",
+    baseURL: "http://127.0.0.1:4173",
     trace: "retain-on-failure",
     screenshot: "only-on-failure"
+  },
+  webServer: {
+    command: "node tests/serve-frontend.mjs",
+    url: "http://127.0.0.1:4173",
+    reuseExistingServer: !process.env.CI,
+    timeout: 30000
   },
   projects: [
     { name: "desktop-chromium", use: { ...devices["Desktop Chrome"] } },

@@ -138,7 +138,8 @@ async function authRoute(request,env,path,url) {
     const secret=await decryptTotpSecret(row.secret,env.TOTP_ENCRYPTION_KEY),step=await verifyTotpCode(secret,body.code,{window:1});
     if(step===null)return response({error:"Code invalide ou expiré."},400);
     const codes=generateRecoveryCodes(),now=new Date().toISOString();
-    await env.DB.prepare("UPDATE users SET totp_enabled_at=?,totp_last_step=? WHERE id=? AND totp_enabled_at IS NULL").bind(now,step,user.id).run();
+    const enabled=await env.DB.prepare("UPDATE users SET totp_enabled_at=?,totp_last_step=? WHERE id=? AND totp_enabled_at IS NULL").bind(now,step,user.id).run();
+    if(!enabled.meta?.changes)return response({error:"Le MFA a déjà été activé. Recharge les paramètres."},409);
     const recoveryHashes=await Promise.all(codes.map(hashRecoveryCode));
     await env.DB.batch(codes.map((code,index)=>env.DB.prepare("INSERT INTO mfa_recovery_codes (id,user_id,code_hash,created_at) VALUES (?,?,?,?)").bind(crypto.randomUUID(),user.id,recoveryHashes[index],now)));
     return response({enabled:true,recoveryCodes:codes},200);

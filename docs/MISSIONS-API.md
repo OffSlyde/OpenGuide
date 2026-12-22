@@ -1,12 +1,12 @@
 # Missions API — first natural-language vertical slice
 
-This API demonstrates an authenticated mission lifecycle: accept a task, ask a text-only provider for a proposed plan, validate that plan against a server-owned tool registry, execute the registered tool, independently verify its result, and persist the mission and event history.
+This API is the first deployed mission workflow in OpenGuide. It accepts a task, asks a text-only provider for a proposed plan, validates that plan against a server-owned tool registry, executes the registered tool, independently verifies its result, and persists the mission and event history.
 
 The current scope is intentionally narrow. Only one arithmetic step using `math.calculate` is supported. This is not yet a general professional task agent.
 
-## Authentication
+## Authentication and ownership
 
-All routes require an existing OpenGuide session cookie. Guest access is not supported. Mission reads are scoped to the authenticated user.
+All routes require an existing OpenGuide session cookie. Guest access is not supported. Mission list and detail reads are scoped to the authenticated user. A mission belonging to another user is indistinguishable from a missing mission and returns HTTP 404.
 
 ## Create a mission from natural language
 
@@ -32,7 +32,7 @@ A task that cannot be represented by one supported arithmetic operation returns 
 
 ## Create a structured arithmetic mission
 
-The previous structured request remains supported:
+The structured request remains supported:
 
 ```json
 {
@@ -63,24 +63,31 @@ Returns the latest 50 missions owned by the authenticated user. This list is int
 
 `GET /api/missions/{missionId}`
 
-Returns the plan, input, result, verification, step and event history. A mission belonging to another user is indistinguishable from a missing mission and returns HTTP 404.
+Returns the plan, input, result, verification, step and event history.
 
 ## Lifecycle
 
-The initial implementation persists these transitions:
+The implemented synchronous path persists these transitions:
 
 `planning → running → verifying → completed`
 
-Runtime errors are recorded as `failed`. The schema reserves additional states for future user-input and approval workflows; those are not implemented in this slice.
+Runtime errors are recorded as `failed`. The schema reserves additional states for future user-input and approval workflows; those states are not implemented in this slice.
 
-## Deployment prerequisite
+## User interface
 
-Apply `migrations/0003_mission_runtime.sql` to a disposable or non-production test database before exercising the API. It has not been applied to the production D1 database. Do not deploy the Worker before the migration is reviewed, tested and approved.
+The authenticated Missions workspace lets a user submit a natural-language task, inspect the proposed plan and arithmetic inputs, review the result and verification status, and reopen recent mission history. It clearly states that only a single arithmetic operation is currently supported.
+
+## Production and validation status
+
+- Migration `migrations/0003_mission_runtime.sql` has been applied to the production D1 database after a full D1 export backup.
+- The API Worker mission runtime and frontend Missions workspace have been deployed.
+- The release CI passed core tests, Worker-handler integration tests using disposable in-memory SQLite, and desktop Chromium/mobile WebKit browser smoke tests.
+- These integration tests do not exercise hosted production D1. An authenticated production smoke test for create/list/detail/replay and cross-account isolation remains outstanding.
 
 ## Current limitations
 
 - Natural-language planning is provider-backed but limited to one arithmetic step.
 - Unsupported tasks are rejected; there is no fallback to arbitrary tool execution.
 - Execution is synchronous within the request.
-- No frontend mission workspace, background queue, multi-step execution, general professional skills, or human approval flow is included yet.
+- No multi-step execution, background queue, general professional skills, or human approval flow is included yet.
 - Provider errors are surfaced as a generic service-unavailable result; raw provider output is not returned to the user.

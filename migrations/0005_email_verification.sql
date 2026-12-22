@@ -1,12 +1,10 @@
 -- Email ownership verification.
 -- Apply only after 0004_mission_recovery.sql on environments using the stacked
--- mission-recovery branch. Existing accounts are grandfathered to preserve access;
--- newly registered accounts explicitly start with email_verified_at = NULL.
+-- mission-recovery branch. Existing accounts remain compatible; newly registered
+-- accounts must explicitly set email_verification_required = 1.
 ALTER TABLE users ADD COLUMN email_verified_at TEXT;
-
-UPDATE users
-SET email_verified_at = created_at
-WHERE email_verified_at IS NULL;
+ALTER TABLE users ADD COLUMN email_verification_required INTEGER NOT NULL DEFAULT 0
+  CHECK(email_verification_required IN (0, 1));
 
 CREATE TABLE email_verification_tokens (
   id TEXT PRIMARY KEY,

@@ -40,7 +40,7 @@
         <button class="nav-item active" data-view="overview"><span class="nav-icon">⌂</span><span>Vue d’ensemble</span></button>
         <button class="nav-item" data-view="assistant"><span class="nav-icon">✧</span><span>Assistant IA</span><span class="nav-beta">BÊTA</span></button>
         <button class="nav-item" data-view="documents"><span class="nav-icon">▤</span><span>Documents</span></button>
-        <button class="nav-item" data-view="projects"><span class="nav-icon">◫</span><span>Projets</span></button>
+        <button class="nav-item" data-view="projects"><span class="nav-icon">◫</span><span>Projets</span></button><button class="nav-item" data-view="common"><span class="nav-icon">◎</span><span>Commun</span></button>
         <button class="nav-item" data-view="analytics"><span class="nav-icon">▥</span><span>Analyses</span></button>
         <button class="nav-item" data-view="skills"><span class="nav-icon">✳</span><span>Compétences métiers</span></button>
       </nav>
@@ -122,7 +122,18 @@
           <p class="disclaimer">Les projets sont associés à votre compte et synchronisés entre vos appareils.</p>
         </section>
 
-        <section class="view" id="view-analytics">
+        <section class="view" id="view-common">
+<div class="page-title"><div class="eyebrow">COLLABORATION D’ÉQUIPE</div><h1>Commun</h1><p class="lead">Partagez volontairement vos travaux avec les salariés de votre entreprise.</p></div>
+<div id="common-loading" class="surface common-card"><p>Chargement…</p></div>
+<div id="common-no-org" class="common-grid" hidden>
+<section class="surface common-card"><h2>Créer l’espace de mon entreprise</h2><p>Tu seras responsable et pourras inviter tes collègues.</p><form id="company-create-form"><label for="company-name">Nom de l’entreprise</label><input id="company-name" maxlength="80" required placeholder="Nom de l’entreprise"><button class="primary-button">Créer l’espace commun</button></form></section>
+<section class="surface common-card"><h2>Rejoindre une entreprise</h2><p>Utilise le code d’invitation d’un responsable.</p><form id="company-join-form"><label for="company-invite-code">Code d’invitation</label><input id="company-invite-code" maxlength="100" required placeholder="Code d’invitation"><button class="primary-button">Rejoindre</button></form></section></div>
+<div id="common-workspace" hidden>
+<section class="surface common-card common-company-head"><div><div class="eyebrow">ESPACE DE L’ENTREPRISE</div><h2 id="common-company-name"></h2><p id="common-members-count"></p></div><button class="secondary-button" id="create-company-invite" hidden>Inviter des collègues</button></section>
+<section class="surface common-card" id="common-invite-panel" hidden><h3>Invitation</h3><p>Code valable 7 jours, jusqu’à 25 utilisations. À transmettre uniquement aux salariés concernés.</p><div class="common-invite-code"><code id="common-invite-value"></code><button class="secondary-button" id="copy-company-invite">Copier</button></div><p id="common-invite-status"></p></section>
+<div class="common-layout"><section class="surface common-card"><h2>Partager un travail</h2><p>Seuls les membres de l’entreprise pourront lire cette publication.</p><form id="common-post-form"><label for="common-post-title">Titre</label><input id="common-post-title" maxlength="120" required><label for="common-post-body">Contenu</label><textarea id="common-post-body" rows="8" maxlength="50000" required></textarea><div class="common-share-actions"><button type="button" class="secondary-button" id="share-current-document">Insérer mon document ouvert</button><button class="primary-button">Publier dans Commun</button></div></form><p id="common-post-status"></p></section>
+<section class="surface common-card"><div class="common-feed-heading"><h2>Travaux partagés</h2><button class="secondary-button" id="refresh-common">Actualiser</button></div><div id="common-feed" class="common-feed"></div></section></div>
+<section class="surface common-card"><h3>Membres</h3><div id="common-members" class="common-members"></div></section></div></section><section class="view" id="view-analytics">
           <div class="page-title"><div class="eyebrow">DONNÉES & PILOTAGE</div><h1>Analyses</h1><p class="lead">Un futur espace pour transformer vos données en informations utiles.</p></div>
           <div class="feature-banner"><span class="feature-icon">▥</span><div><strong>Les outils d’analyse arrivent progressivement.</strong><p>Import de fichiers, tableaux, calculs, graphiques et rapports seront intégrés dans les prochaines étapes.</p></div></div>
           <div class="tool-grid two-col"><article class="tool-card static-card"><span class="tool-icon blue">▦</span><strong>Tableaux de données</strong><span>Importer et organiser des données professionnelles.</span><small>À développer</small></article><article class="tool-card static-card"><span class="tool-icon green">⌁</span><strong>Graphiques & indicateurs</strong><span>Visualiser les tendances et les résultats.</span><small>À développer</small></article></div>

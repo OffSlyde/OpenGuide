@@ -3,7 +3,7 @@ const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const SESSION_DAYS = 30;
 const encoder = new TextEncoder();
 const json = (data, status=200, headers={}) => Response.json(data,{status,headers});
-const cors = { "Access-Control-Allow-Origin": ORIGIN, "Access-Control-Allow-Credentials":"true", "Access-Control-Allow-Methods":"GET, POST, PUT, OPTIONS", "Access-Control-Allow-Headers":"Content-Type", "Vary":"Origin" };
+const cors = { "Access-Control-Allow-Origin": ORIGIN, "Access-Control-Allow-Credentials":"true", "Access-Control-Allow-Methods":"GET, POST, PUT, DELETE, OPTIONS", "Access-Control-Allow-Headers":"Content-Type", "Vary":"Origin" };
 function response(data,status=200,extra={}) { return json(data,status,{...cors,...extra}); }
 function cookie(name,value,age) { return name+"="+value+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age="+age; }
 function randomToken(bytes=32) { const b=crypto.getRandomValues(new Uint8Array(bytes)); return btoa(String.fromCharCode(...b)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""); }
@@ -118,6 +118,23 @@ async function organizationRoute(request,env,path) {
       env.DB.prepare("INSERT INTO organization_members (organization_id,user_id,role,joined_at) VALUES (?,?,?,?)").bind(id,user.id,"owner",now)
     ]);
     return response({ok:true,organization:{id,name,role:"owner"}},201);
+  }
+  if(path.startsWith("/api/organization/members/") && membership?.role==="owner") {
+    const parts=path.split("/").filter(Boolean), targetId=parts[3];
+    if(!targetId||targetId===user.id)return response({error:"Tu ne peux pas modifier ton propre rôle ni te retirer de l’espace."},400);
+    const target=await env.DB.prepare("SELECT role FROM organization_members WHERE organization_id=? AND user_id=?").bind(membership.id,targetId).first();
+    if(!target)return response({error:"Membre introuvable dans cet espace."},404);
+    if(target.role==="owner")return response({error:"Le responsable ne peut pas être retiré ou rétrogradé."},403);
+    if(parts[4]==="role" && request.method==="PUT") {
+      const body=await request.json(),role=String(body.role||"");
+      if(!["admin","member"].includes(role))return response({error:"Rôle invalide."},400);
+      await env.DB.prepare("UPDATE organization_members SET role=? WHERE organization_id=? AND user_id=? AND role<>'owner'").bind(role,membership.id,targetId).run();
+      return response({ok:true,role});
+    }
+    if(parts.length===4 && request.method==="DELETE") {
+      await env.DB.prepare("DELETE FROM organization_members WHERE organization_id=? AND user_id=? AND role<>'owner'").bind(membership.id,targetId).run();
+      return response({ok:true});
+    }
   }
   if(path==="/api/organization/invite" && request.method==="POST") {
     if(!membership||!["owner","admin"].includes(membership.role))return response({error:"Seuls les responsables peuvent créer une invitation."},403);

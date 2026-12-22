@@ -30,6 +30,7 @@ The current AI endpoint, `POST /api/chat`, is still a conversational model call.
 - [Vision](docs/VISION.md)
 - [Product specification](docs/PRODUCT-SPEC.md)
 - [Technical architecture](docs/ARCHITECTURE.md)
+- [Production D1 schema audit](docs/D1-SCHEMA-AUDIT.md)
 - [Intelligence Core design](docs/INTELLIGENCE-CORE.md)
 - [Roadmap](docs/ROADMAP.md)
 - [ADR 0001 — Mission-first Core](docs/decisions/0001-mission-first-core.md)

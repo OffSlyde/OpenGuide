@@ -824,6 +824,7 @@ document.addEventListener("DOMContentLoaded", () => {
     cloudReady=false;accountUser=null;organizationData=null;authGate.hidden=false;profileName.textContent="Mon espace";profileMeta.textContent="Session locale";logoutButton.hidden=true;setAuthMode("login");notify("Vous êtes déconnecté.");
   });
   (async()=>{
+    if(directLogin){authGate.hidden=false;return;}
     try{
       const data=await apiRequest("/auth/me",{method:"GET",headers:{}});
       if(data.user)await activateAccount(data.user);

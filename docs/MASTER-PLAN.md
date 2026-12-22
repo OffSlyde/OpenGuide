@@ -120,23 +120,29 @@ This section is a factual snapshot, not a release claim.
 - Workspace synchronization with an optimistic-lock token fix deployed to production.
 - Existing chat endpoint remains a conversational model call, not the finished mission orchestrator.
 
-### Work in open pull requests
+### Merged and deployed changes
 
-| PR | Scope | Snapshot |
-|---|---|---|
-| #3 | Mobile-first navigation and UX improvements | Open draft; not merged |
-| #5 | Mission-first architecture, D1 audit and documentation | Open draft; not merged |
-| #6 | First mission runtime, planner, provider adapter, arithmetic tool and migration | Open draft; core CI reported green; not merged |
-| #8 | Worker-handler integration tests using disposable SQLite | Open draft; latest CI passed: 32 core/integration tests plus 4 browser smoke tests on desktop Chromium and mobile WebKit. The Node ES-module test configuration fix is included; not merged |
-| #9 | Mission workspace UI | Open draft; latest browser-smoke run reported green; based on PR #6 branch; not merged |
+- **PR #5 — Architecture and D1 schema audit:** merged into `main`; this document and the mission-first architecture decisions are now part of the main branch.
+- **PR #6 — Mission runtime:** merged into `main`; the first authenticated mission API, planner, provider adapter, arithmetic tool and additive schema are in the production-bound source.
+- **PR #8 and PR #9:** their integration-test and UI work was first merged into the mission development branch. The relevant changes were then ported into **PR #10**, based directly on `main`, and merged into `main`.
+- **PR #10 — Release integration:** merged into `main`; includes the Missions workspace, desktop/mobile browser tests, Worker/SQLite integration tests and the secretarial skill preview card.
+- **PR #3 — UX navigation improvements:** remains open and is not included in this production release.
 
-No mission runtime migration has been applied to production and no mission workspace has been deployed to the public site.
+### Production state — 2026-12-22
+
+- A full D1 export completed before the mission schema change.
+- Migration `0003_mission_runtime.sql` was applied to the production D1 database. It creates `missions`, `mission_steps`, `mission_events` and their indexes.
+- The `d1_migrations` bookkeeping table was initialized with the already-applied `0002_workspace_sync_token.sql` and the new `0003_mission_runtime.sql` entries. The original pre-existing schema still needs a proper baseline migration.
+- API Worker `openguide-api` version **22** is deployed at **100% traffic**, with the existing AI, D1 and rate-limit bindings preserved.
+- Frontend Worker `openguide` version **94** is deployed at **100% traffic**.
+- A live browser check confirmed that the public site now displays the Missions navigation entry and the planned “Secrétariat & assistance administrative” skill card.
+- The current CI run for PR #10 passed: 32 core/Worker integration tests and 4 desktop/mobile browser smoke tests. The integration database is disposable in-memory SQLite, not hosted Cloudflare D1.
 
 ### Current first vertical slice
 
-The first runtime supports a narrow arithmetic mission using a server-registered math.calculate tool. It can validate a model-proposed plan, execute one arithmetic step, independently verify the result and persist mission history in the proposed schema. The current CI has passed the core tests and the Worker-handler integration suite against disposable SQLite, plus desktop/mobile browser smoke tests.
+The first production mission runtime supports one narrow arithmetic operation through the server-registered `math.calculate` tool. It validates a model-proposed plan, executes the allowlisted operation, independently verifies the result and persists mission history. The deployed UI allows authenticated users to submit a natural-language arithmetic task and review the plan, result, verification and history.
 
-This is a technical proof of the mission lifecycle, not yet a professional métier skill. It has not been merged or deployed; the migration remains unapplied in production.
+This is a real deployed technical vertical slice, not yet a general professional AI or a completed métier skill. Unsupported professional tasks are intentionally rejected. Production end-to-end testing with an authenticated user and live D1 remains to be completed.
 
 ## 6. Roadmap and exit criteria
 
@@ -155,24 +161,28 @@ This is a technical proof of the mission lifecycle, not yet a professional méti
 
 - [x] Fix the Node.js ES module test configuration for the Worker integration suite.
 - [x] Obtain green CI on the current heads of PRs #6, #8 and #9.
-- [ ] Review PRs #3, #5, #6, #8 and #9 for correctness and branch dependencies.
+- [x] Review and integrate the mission runtime, Worker integration tests and Missions UI through PR #10.
+- [ ] Review and integrate the separate UX improvements in PR #3.
 - [ ] Complete authorization and tenant-isolation review.
-- [ ] Review migration 0003 against a disposable D1 database.
+- [x] Review migration 0003 in SQLite and apply it to production after a full D1 export backup.
+- [ ] Rehearse future migrations against a disposable Cloudflare D1 database.
 - [ ] Establish a reproducible migration ledger and sanitized schema baseline.
 - [ ] Test authentication, workspace sync, documents and organization permissions.
 - [ ] Perform real iPhone Safari and desktop acceptance tests.
-- [ ] Prepare backup and rollback procedures before any production change.
+- [x] Capture a full D1 export before applying migration 0003.
+- [ ] Document a repeatable backup and rollback runbook for future releases.
 
 **Exit:** reviewed, tested and reproducible foundation; no unresolved critical security or data-integrity issue.
 
 ### Phase 2 — First production mission runtime
 
-- [ ] Merge the Core and integration work in dependency order after review.
-- [ ] Apply the mission schema only after migration rehearsal, backup and approval.
-- [ ] Deploy the API runtime with monitoring and rollback.
-- [ ] Publish the mission workspace only after API compatibility is confirmed.
-- [ ] Test mission creation, list/detail, replay, failure handling and cross-account isolation in a controlled environment.
-- [ ] Document current limitations clearly in the product UI.
+- [x] Merge the Core and release integration into the production-bound main branch.
+- [x] Apply the mission schema after backup.
+- [x] Deploy API runtime version 22 with existing bindings preserved.
+- [x] Publish frontend version 94 after API compatibility and CI checks.
+- [x] Add visible arithmetic-only limitations to the Missions UI.
+- [ ] Complete authenticated production smoke tests for create/list/detail/replay and cross-account isolation.
+- [ ] Add monitoring and a documented rollback procedure for the deployed mission runtime.
 
 **Exit:** authenticated users can complete the supported arithmetic mission in the deployed product, and its behavior is observable and recoverable.
 

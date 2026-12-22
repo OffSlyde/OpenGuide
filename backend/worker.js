@@ -1,4 +1,5 @@
-import { createMission, getMission, listMissions } from "./core/mission-service.mjs";
+import { createMission, createMissionFromTask, getMission, listMissions } from "./core/mission-service.mjs";
+import { createCloudflareAiProvider } from "./core/providers.mjs";
 
 const ORIGIN = "https://openguide.7dwmf9z454.workers.dev";
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
@@ -326,7 +327,17 @@ export default {
           let body;try{body=JSON.parse(raw);}catch{return response({error:"Corps JSON invalide."},400);}
           const suppliedKey=request.headers.get("Idempotency-Key");
           if(suppliedKey && (suppliedKey.length>128 || !/^[A-Za-z0-9._:-]+$/.test(suppliedKey)))return response({error:"Clé d’idempotence invalide."},400);
-          const result=await createMission(env,user.id,body,suppliedKey||crypto.randomUUID());
+          const idempotencyKey=suppliedKey||crypto.randomUUID();
+          let result;
+          if(Object.hasOwn(body,"task")) {
+            if(Object.hasOwn(body,"title") || Object.hasOwn(body,"input") || typeof body.task!=="string") {
+              return response({error:"Pour une mission en langage naturel, envoie uniquement le champ task."},400);
+            }
+            const provider=createCloudflareAiProvider(env);
+            result=await createMissionFromTask(env,user.id,body.task,idempotencyKey,provider);
+          } else {
+            result=await createMission(env,user.id,body,idempotencyKey);
+          }
           if(!result.ok)return response({error:result.error.message,code:result.error.code},result.status);
           return response({mission:result.mission,replayed:!!result.replayed},result.status);
         }

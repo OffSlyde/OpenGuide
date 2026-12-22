@@ -133,14 +133,13 @@ async function organizationRoute(request,env,path) {
     if(target.role==="owner")return response({error:"Le responsable ne peut pas être retiré ou rétrogradé."},403);
     if(parts[4]==="role" && request.method==="PUT") {
       if(!["owner","admin"].includes(membership.role))return response({error:"Seuls le responsable et les administrateurs peuvent gérer les rôles."},403);
-      if(membership.role==="admin" && target.role==="admin")return response({error:"Un administrateur ne peut pas modifier le rôle d’un autre administrateur."},403);
       const body=await request.json(),role=String(body.role||"");
       if(!["admin","moderator","member"].includes(role))return response({error:"Rôle invalide."},400);
       await env.DB.prepare("UPDATE organization_members SET role=? WHERE organization_id=? AND user_id=? AND role<>'owner'").bind(role,membership.id,targetId).run();
       return response({ok:true,role});
     }
     if(parts.length===4 && request.method==="DELETE") {
-      const allowed=membership.role==="owner" || (membership.role==="admin" && ["moderator","member"].includes(target.role)) || (membership.role==="moderator" && target.role==="member");
+      const allowed=membership.role==="owner" || (membership.role==="admin" && ["admin","moderator","member"].includes(target.role)) || (membership.role==="moderator" && target.role==="member");
       if(!allowed)return response({error:"Tu n’as pas les droits pour retirer ce membre."},403);
       await env.DB.prepare("DELETE FROM organization_members WHERE organization_id=? AND user_id=? AND role<>'owner'").bind(membership.id,targetId).run();
       return response({ok:true});

@@ -123,8 +123,9 @@ async function authRoute(request,env,path,url) {
   if(path==="/api/auth/mfa/enroll/start" && request.method==="POST") {
     const user=await currentUser(request,env);if(!user)return response({error:"Connexion requise."},401);
     if(!env.TOTP_ENCRYPTION_KEY)return response({error:"La configuration sécurisée du MFA sera finalisée avant activation."},503);
+    const existing=await env.DB.prepare("SELECT totp_enabled_at AS enabled FROM users WHERE id=?").bind(user.id).first();if(existing?.enabled)return response({error:"Le MFA est déjà activé. Désactive-le après réauthentification avant de le reconfigurer."},409);
     const secret=generateTotpSecret(),ciphertext=await encryptTotpSecret(secret,env.TOTP_ENCRYPTION_KEY);
-    await env.DB.prepare("UPDATE users SET totp_secret_ciphertext=?,totp_enabled_at=NULL,totp_last_step=-1 WHERE id=?").bind(ciphertext,user.id).run();
+    const saved=await env.DB.prepare("UPDATE users SET totp_secret_ciphertext=?,totp_last_step=-1 WHERE id=? AND totp_enabled_at IS NULL").bind(ciphertext,user.id).run();if(!saved.meta?.changes)return response({error:"Impossible de démarrer la configuration MFA."},409);
     const issuer="OpenGuide",label=encodeURIComponent(issuer+":"+user.email);
     const uri="otpauth://totp/"+label+"?secret="+secret+"&issuer="+encodeURIComponent(issuer)+"&algorithm=SHA1&digits=6&period=30";
     return response({secret,otpauthUri:uri,manualEntryKey:secret},200);

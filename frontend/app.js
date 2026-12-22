@@ -729,7 +729,17 @@ document.addEventListener("DOMContentLoaded", () => {
   const logoutButton=document.createElement("button");
   logoutButton.type="button";logoutButton.className="profile-logout";logoutButton.textContent="Déconnexion";logoutButton.hidden=true;
   profile?.appendChild(logoutButton);
-  function setAuthMessage(message,isError=false){authStatus.textContent=message;authStatus.classList.toggle("error",isError);}
+  function setAuthMessage(message,isError=false){authStatus.textContent=message;authStatus.classList.toggle("error",isError);authStatus.classList.toggle("success",!isError&&Boolean(message));}
+  function friendlyAuthError(error){
+    if(!navigator.onLine)return "Vous semblez hors connexion. Vérifiez votre réseau puis réessayez.";
+    if(error?.status===401)return "Adresse e-mail ou mot de passe incorrect. Vérifiez vos identifiants.";
+    if(error?.status===409)return "Un compte utilise déjà cette adresse e-mail. Essayez de vous connecter.";
+    if(error?.status===429)return "Trop de tentatives en peu de temps. Patientez un instant avant de réessayer.";
+    if(error?.status>=500)return "Le service rencontre un problème temporaire. Réessayez dans quelques instants.";
+    const message=String(error?.message||"").trim();
+    if(/failed to fetch|network|fetch failed/i.test(message))return "Connexion au service impossible. Vérifiez votre réseau puis réessayez.";
+    return message||"Impossible de continuer. Vérifiez les informations saisies puis réessayez.";
+  }
 
   function avatarFallback(profile){return (profile?.displayName||profile?.firstName||"O").trim().slice(0,1).toUpperCase()||"O";}
   function setAvatarElement(element,data,fallback="O"){if(!element)return;element.textContent=data?"":fallback;element.style.backgroundImage=data?'url("'+data+'")':"none";element.classList.toggle("has-photo",!!data);}
@@ -769,9 +779,9 @@ document.addEventListener("DOMContentLoaded", () => {
     }finally{URL.revokeObjectURL(url);}
   }
   [profileDisplayName,profileProfession,profileBio].forEach(input=>input?.addEventListener("input",updatePublicProfilePreview));
-  profileAvatarFile?.addEventListener("change",async()=>{const file=profileAvatarFile.files?.[0];if(!file)return;try{profileAvatarData=await compressProfileImage(file);setAvatarElement(profilePhotoPreview,profileAvatarData,"O");updatePublicProfilePreview();if(profileStatus)profileStatus.textContent="Photo prête. Enregistre le profil pour la publier.";}catch(error){if(profileStatus)profileStatus.textContent=error.message;}finally{profileAvatarFile.value="";}});
+  profileAvatarFile?.addEventListener("change",async()=>{const file=profileAvatarFile.files?.[0];if(!file)return;try{profileAvatarData=await compressProfileImage(file);setAvatarElement(profilePhotoPreview,profileAvatarData,"O");updatePublicProfilePreview();if(profileStatus)profileStatus.textContent="Photo prête. Enregistre le profil pour la publier.";}catch(error){if(profileStatus)profileStatus.textContent=friendlyAuthError(error);}finally{profileAvatarFile.value="";}});
   removeProfilePhoto?.addEventListener("click",()=>{profileAvatarData="";setAvatarElement(profilePhotoPreview,"","O");updatePublicProfilePreview();if(profileStatus)profileStatus.textContent="Photo supprimée. Enregistre le profil pour confirmer."});
-  profileForm?.addEventListener("submit",async event=>{event.preventDefault();const button=document.querySelector("#profile-save");button.disabled=true;if(profileStatus)profileStatus.textContent="Enregistrement…";try{const result=await apiRequest("/profile",{method:"PUT",body:JSON.stringify({firstName:profileFirstName.value,lastName:profileLastName.value,displayName:profileDisplayName.value,profession:profileProfession.value,bio:profileBio.value,avatarData:profileAvatarData})});applyProfile(result.profile);if(profileStatus)profileStatus.textContent="Profil enregistré et synchronisé avec votre compte.";}catch(error){if(profileStatus)profileStatus.textContent=error.message;}finally{button.disabled=false;}});
+  profileForm?.addEventListener("submit",async event=>{event.preventDefault();const button=document.querySelector("#profile-save");button.disabled=true;if(profileStatus)profileStatus.textContent="Enregistrement de votre profil…";try{const result=await apiRequest("/profile",{method:"PUT",body:JSON.stringify({firstName:profileFirstName.value,lastName:profileLastName.value,displayName:profileDisplayName.value,profession:profileProfession.value,bio:profileBio.value,avatarData:profileAvatarData})});applyProfile(result.profile);if(profileStatus)profileStatus.textContent="Profil enregistré. Vos modifications sont synchronisées.";}catch(error){if(profileStatus)profileStatus.textContent=error.message;}finally{button.disabled=false;}});
 
   function setAuthMode(mode){
     authMode=mode;
@@ -998,7 +1008,7 @@ document.addEventListener("DOMContentLoaded", () => {
     try{
       const data=await apiRequest(authMode==="login"?"/auth/login":"/auth/register",{method:"POST",body:JSON.stringify(authMode==="login"?{email:authEmail.value,password:authPassword.value}:{email:authEmail.value,password:authPassword.value,firstName:authFirstName.value,lastName:authLastName.value,displayName:authDisplayName.value,profession:authProfession.value})});
       await activateAccount(data.user);
-    }catch(error){setAuthMessage(error.message,true);}
+    }catch(error){setAuthMessage(friendlyAuthError(error),true);}
     finally{authSubmit.disabled=false;}
   });
   logoutButton.addEventListener("click",async()=>{

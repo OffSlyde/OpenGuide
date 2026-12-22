@@ -667,6 +667,8 @@ document.addEventListener("DOMContentLoaded", () => {
   // Compte utilisateur et synchronisation multi-appareils.
   const AUTH_URL="https://openguide-api.7dwmf9z454.workers.dev/api";
   const authGate=document.querySelector("#auth-gate");
+  const directLogin=new URLSearchParams(window.location.search).get("connexion")==="1";
+  if(directLogin&&authGate){authGate.hidden=false;document.title="Connexion — OpenGuide";}
   const authForm=document.querySelector("#auth-form");
   const authEmail=document.querySelector("#auth-email");
   const authPassword=document.querySelector("#auth-password");

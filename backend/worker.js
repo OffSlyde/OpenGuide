@@ -313,8 +313,10 @@ export default {
         const user=await currentUser(request,env);
         if(!user)return response({error:"Connexion requise pour créer et consulter des missions."},401);
         if(request.method!=="GET" && request.method!=="POST")return response({error:"Méthode non autorisée."},405);
-        const allowed=await env.CHAT_LIMITER.limit({key:user.id});
-        if(!allowed.success)return response({error:"Tu as atteint la limite temporaire de missions. Réessaie dans une minute."},429);
+        if(request.method==="POST") {
+          const allowed=await env.CHAT_LIMITER.limit({key:user.id});
+          if(!allowed.success)return response({error:"Tu as atteint la limite temporaire de missions. Réessaie dans une minute."},429);
+        }
         if(path==="/api/missions" && request.method==="GET") {
           return response({missions:await listMissions(env,user.id)});
         }

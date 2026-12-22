@@ -47,11 +47,16 @@ export async function createMission(env, userId, body, idempotencyKey) {
     ]);
 
     const output = executeRegisteredTool("math.calculate",input);
+    const verifyingAt = now();
+    await env.DB.batch([
+      env.DB.prepare("UPDATE missions SET status='verifying',updated_at=? WHERE id=? AND user_id=? AND status='running'").bind(verifyingAt,missionId,userId),
+      env.DB.prepare("INSERT INTO mission_events (id,mission_id,event_type,from_status,to_status,details_json,created_at) VALUES (?,?, 'verification_started','running','verifying','{}',?)").bind(crypto.randomUUID(),missionId,verifyingAt)
+    ]);
     const verification = verifyToolResult("math.calculate",input,output);
     const finishedAt = now();
 
     if (!verification.passed) {
-      await markMissionFailed(env,userId,missionId,stepId,"VERIFICATION_FAILED",finishedAt,verification);
+      await markMissionFailed(env,userId,missionId,stepId,"VERIFICATION_FAILED",finishedAt,verification,"verifying");
       return { ok: false, status: 500, error: { code: "VERIFICATION_FAILED", message: "Le résultat n'a pas passé les contrôles." } };
     }
 
@@ -66,19 +71,19 @@ export async function createMission(env, userId, body, idempotencyKey) {
     return { ok: true, status: 201, mission: await getMission(env,userId,missionId), replayed: false };
   } catch (error) {
     const failedAt = now();
-    await markMissionFailed(env,userId,missionId,stepId,"TOOL_EXECUTION_FAILED",failedAt,{passed:false});
+    await markMissionFailed(env,userId,missionId,stepId,"TOOL_EXECUTION_FAILED",failedAt,{passed:false},"running");
     throw error;
   }
 }
 
-async function markMissionFailed(env,userId,missionId,stepId,errorCode,at,verification) {
+async function markMissionFailed(env,userId,missionId,stepId,errorCode,at,verification,fromStatus) {
   await env.DB.batch([
     env.DB.prepare("UPDATE mission_steps SET status='failed',verification_json=?,completed_at=?,updated_at=? WHERE id=? AND mission_id=? AND status IN ('pending','running')")
       .bind(JSON.stringify(verification),at,at,stepId,missionId),
     env.DB.prepare("UPDATE missions SET status='failed',error_code=?,updated_at=? WHERE id=? AND user_id=? AND status IN ('planning','running','verifying')")
       .bind(errorCode,at,missionId,userId),
-    env.DB.prepare("INSERT INTO mission_events (id,mission_id,event_type,from_status,to_status,details_json,created_at) VALUES (?,?, 'mission_failed','running','failed',?,?)")
-      .bind(crypto.randomUUID(),missionId,JSON.stringify({errorCode}),at)
+    env.DB.prepare("INSERT INTO mission_events (id,mission_id,event_type,from_status,to_status,details_json,created_at) VALUES (?,?, 'mission_failed',?,'failed',?,?)")
+      .bind(crypto.randomUUID(),missionId,fromStatus,JSON.stringify({errorCode}),at)
   ]);
 }
 

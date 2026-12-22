@@ -206,3 +206,5 @@
 @media(max-width:480px){.mission-mode-switch{grid-template-columns:1fr}.mission-mode-button{min-height:42px}.research-evidence-card{padding:9px}}
 
 .mission-task-form[hidden]{display:none}
+
+.research-source-title{color:#dce8f8;font-size:10px;line-height:1.45;overflow-wrap:anywhere}

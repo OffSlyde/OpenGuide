@@ -1,12 +1,12 @@
 # Account security implementation plan
 
-**Status:** staged plan. This branch implements the password policy and registration UI criteria, plus an isolated email-verification token primitive with unit tests. The complete email-verification flow, MFA, recovery and session management are not implemented yet.
+**Status (22 December 2026):** password policy, registration UI criteria, token primitive and the first end-to-end email-verification flow are implemented on this draft branch. The flow is not operational until a provider is configured and migrations are reviewed/applied. MFA, password recovery and session management are not implemented.
 
 ## Current baseline
 
 - Registration validates the email format and, in this branch, enforces a password length of 12–128 characters with uppercase, lowercase, a digit and a non-whitespace special character.
-- Registration currently creates the user and immediately creates a session. There is no email ownership verification step.
-- The email-verification module can generate a random 256-bit base64url token, return its SHA-256 digest for storage and calculate a 30-minute default expiry. Its helper checks expiry, prior use and digest match. It is not connected to a D1 table, route, mail provider or account activation flow.
+- New registrations now create a pending account and a hashed, single-use verification token; no session is created until the email is confirmed. Existing accounts with `email_verification_required = 0` remain compatible.
+- The email-verification module generates a random 256-bit base64url token, stores only its SHA-256 digest and applies a 30-minute expiry. Worker routes now cover registration, verification and generic resend responses; login is blocked while verification is required. The Brevo HTTP integration is implemented but requires configuration and has not sent real email.
 - Login creates a session after password verification. There is no second factor.
 - Session cookies are HttpOnly, Secure and SameSite=Lax. Session tokens are random and only their SHA-256 hashes are stored in D1. Sessions currently have a fixed 30-day expiry.
 - Password hashes currently use PBKDF2-HMAC-SHA-256 with 100,000 iterations and a per-user salt. This should be reviewed and strengthened with a compatible, migration-aware approach; do not silently invalidate existing hashes.
@@ -21,12 +21,12 @@
 - Schema draft added as `migrations/0005_email_verification.sql`; it adds `users.email_verified_at` and a token table storing only SHA-256 digests. It is sequenced after `0004_mission_recovery.sql` on the stacked feature branch and has not been applied to any database.
 - The migration grandfather-marks existing accounts as verified at their original creation timestamp to avoid locking out current users; new registrations must explicitly set `email_verified_at = NULL`. Review this compatibility policy before rollout.
 - Select and configure a real transactional email provider compatible with Cloudflare Workers and the project's cost target.
-- Add the complete verification endpoints and registration/login gating around the token table.
+- Implemented on the draft branch: verification endpoint, registration/login gating and resend endpoint around the token table.
 - Give tokens a short expiry, single-use semantics and safe resend behavior.
 - Do not issue an authenticated session or permit access to protected APIs until the email address is verified.
 - Avoid account enumeration in registration and resend responses.
 - Never return verification tokens in API responses or write them to logs.
-- Test expired, reused, malformed and cross-account tokens, plus resend throttling.
+- Integration tests cover pending registration, no session before confirmation, login gating, successful confirmation, replay rejection and provider failure cleanup. Expiry is covered by token unit tests. Additional resend throttling, cross-account and broader abuse tests remain required.
 
 ### 2. Two-factor authentication
 

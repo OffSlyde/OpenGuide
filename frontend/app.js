@@ -784,7 +784,7 @@ document.addEventListener("DOMContentLoaded", () => {
       upper:/[A-Z]/.test(value),
       lower:/[a-z]/.test(value),
       number:/[0-9]/.test(value),
-      special:/[^A-Za-z0-9\\s]/.test(value)
+      special:/[^A-Za-z0-9\s]/.test(value)
     };
   }
   function updatePasswordRules(){

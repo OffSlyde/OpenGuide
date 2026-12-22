@@ -27,6 +27,7 @@ The current AI endpoint, `POST /api/chat`, is still a conversational model call.
 
 ## Architecture and roadmap
 
+- [Master Plan](docs/MASTER-PLAN.md)
 - [Vision](docs/VISION.md)
 - [Product specification](docs/PRODUCT-SPEC.md)
 - [Technical architecture](docs/ARCHITECTURE.md)

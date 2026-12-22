@@ -35,11 +35,11 @@ test("registration creates a pending account without a session and verification 
   assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM sessions").get().n,0);
   assert.equal(db.raw.prepare("SELECT email_verification_required AS required FROM users").get().required,1);
   assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM email_verification_tokens").get().n,1);
-  assert.match(sent.textContent,/verification_token=/);
+  assert.match(sent.textContent,/\/api\/auth\/verify-email\?token=/);
   const login=await worker.fetch(req("/api/auth/login",{method:"POST",body:{email:registration.email,password:registration.password}}),e);
   assert.equal(login.status,403);
-  const verifyUrl=new URL(sent.textContent.match(/https:\/\/[^\\s]+/)[0]);
-  const token=verifyUrl.searchParams.get("verification_token");
+  const verifyUrl=new URL(sent.textContent.match(/https:\/\/\S+/)[0]);
+  const token=verifyUrl.searchParams.get("token");
   const verified=await worker.fetch(req("/api/auth/verify-email?token="+encodeURIComponent(token)),e);
   assert.equal(verified.status,302);
   assert.match(verified.headers.get("Location"),/verification=success/);

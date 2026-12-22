@@ -27,7 +27,8 @@ A user should be able to request a practical outcome without knowing which model
 ## Intended use cases
 
 - Mechanics: component identification, clear technical diagrams and structured diagnostic assistance.
-- Administration: preparing files, letters, summaries and procedural checklists.
+- Secretarial and administrative assistance: correspondence, document preparation, meeting minutes, scheduling, follow-ups and file organization.
+- General administration and user services: preparing files, summaries and procedural checklists.
 - Accounting: calculations, data analysis and preparation of reviewable documents.
 - BTP and field work: interpreting project information, quantities and operational documents.
 

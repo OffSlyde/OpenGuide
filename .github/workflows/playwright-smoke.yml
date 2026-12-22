@@ -1,0 +1,49 @@
+name: OpenGuide browser smoke tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "frontend/**"
+      - "tests/**"
+      - "playwright.config.js"
+      - "package.json"
+      - ".github/workflows/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: openguide-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Installer les dépendances
+        run: npm install
+      - name: Installer Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Tester OpenGuide sur ordinateur et mobile
+        run: npm run test:e2e
+        env:
+          CI: true
+          OPENGUIDE_URL: https://openguide.7dwmf9z454.workers.dev
+      - name: Conserver les traces en cas d'échec
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: openguide-playwright-results
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore

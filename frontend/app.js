@@ -769,6 +769,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function setAuthMode(mode){
     authMode=mode;
+    if(authResend)authResend.hidden=true;
     authTabs.forEach(tab=>tab.classList.toggle("active",tab.dataset.authMode===mode));
     authSubmit.innerHTML=mode==="login"?'Se connecter <span>↗</span>':'Créer mon compte <span>↗</span>';
     authPassword.autocomplete=mode==="login"?"current-password":"new-password";
@@ -813,7 +814,7 @@ document.addEventListener("DOMContentLoaded", () => {
   async function apiRequest(path,options={}){
     const response=await fetch(AUTH_URL+path,{...options,credentials:"include",headers:{"Content-Type":"application/json",...(options.headers||{})}});
     const data=await response.json().catch(()=>({}));
-    if(!response.ok){const error=new Error(data.error||"Erreur de connexion ("+response.status+").");error.status=response.status;throw error;}
+    if(!response.ok){const error=new Error(data.error||"Erreur de connexion ("+response.status+").");error.status=response.status;error.code=data.code;throw error;}
     return data;
   }
 

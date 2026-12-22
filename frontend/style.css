@@ -82,3 +82,12 @@
 .profile-copy strong{display:block;max-width:145px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .profile-avatar{background-size:cover;background-position:center}
 @media(max-width:640px){.auth-name-grid,.profile-fields-grid{grid-template-columns:1fr;gap:10px}.profile-form-footer{align-items:stretch;flex-direction:column}.profile-form-footer .primary-button{width:100%}.profile-photo-row{align-items:flex-start}}
+
+.register-fields[hidden]{display:none!important}
+.common-author-row{display:flex;align-items:center;gap:10px;margin:12px 0 6px}
+.common-author-avatar{width:38px;height:38px;flex:0 0 38px;border-radius:50%;display:grid;place-items:center;background:#242d45;color:#dbe4ff;font-size:13px;font-weight:700;background-size:cover;background-position:center}
+.common-author-info,.common-member-identity{display:grid;gap:3px;min-width:0}
+.common-author-info strong,.common-member-identity strong{font-size:13px}
+.common-author-info small,.common-member-identity small{font-size:11px;color:var(--muted,#94a3b8)}
+.common-member-row{display:flex;align-items:center;gap:10px}
+.common-member-row>small{margin-left:auto;white-space:nowrap}

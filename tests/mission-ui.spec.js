@@ -29,6 +29,21 @@ test("l'espace Missions exécute et affiche un résultat vérifié", async ({ pa
     steps: [],
     events: []
   };
+  await page.route("https://openguide-api.7dwmf9z454.workers.dev/api/auth/me", async route => {
+    const origin = route.request().headers().origin || "http://127.0.0.1:4173";
+    const cors = {
+      "Access-Control-Allow-Origin": origin,
+      "Access-Control-Allow-Credentials": "true",
+      "Access-Control-Allow-Methods": "GET, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type",
+      "Vary": "Origin"
+    };
+    if (route.request().method() === "OPTIONS") {
+      await route.fulfill({ status: 204, headers: cors });
+    } else {
+      await route.fulfill({ status: 401, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify({ error: "Connexion requise." }) });
+    }
+  });
   await page.route("https://openguide-api.7dwmf9z454.workers.dev/api/missions**", async route => {
     const request = route.request();
     const origin = request.headers().origin || "http://127.0.0.1:4173";
@@ -49,6 +64,7 @@ test("l'espace Missions exécute et affiche un résultat vérifié", async ({ pa
   });
 
   await page.goto("/", { waitUntil: "domcontentloaded" });
+  await expect(page.locator("#auth-gate")).toBeVisible();
   await page.locator("#auth-gate").evaluate(element => { element.hidden = true; });
   await page.locator('[data-view="missions"]').click();
   await expect(page.locator("#view-missions")).toHaveClass(/active/);

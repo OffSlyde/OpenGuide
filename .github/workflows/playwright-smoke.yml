@@ -11,6 +11,14 @@ on:
       - "playwright.config.js"
       - "package.json"
       - ".github/workflows/**"
+  pull_request:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "migrations/**"
+      - "tests/**"
+      - "package.json"
+      - ".github/workflows/**"
   workflow_dispatch:
 
 permissions:

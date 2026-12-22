@@ -157,6 +157,22 @@ async function organizationRoute(request,env,path) {
       return response({ok:true});
     }
   }
+  if(path==="/api/organization/invites" && request.method==="GET") {
+    if(!membership||!["owner","admin"].includes(membership.role))return response({error:"Accès réservé au responsable et aux administrateurs."},403);
+    const rows=await env.DB.prepare("SELECT i.id,i.expires_at AS expiresAt,i.max_uses AS maxUses,i.uses,i.created_at AS createdAt,i.revoked_at AS revokedAt,COALESCE(NULLIF(u.display_name,''),NULLIF(u.first_name,''),'Membre') AS createdByName,CASE WHEN i.revoked_at IS NOT NULL THEN 'revoked' WHEN i.expires_at<=? THEN 'expired' WHEN i.uses>=i.max_uses THEN 'exhausted' ELSE 'active' END AS status FROM organization_invites i LEFT JOIN users u ON u.id=i.created_by WHERE i.organization_id=? ORDER BY i.created_at DESC LIMIT 100").bind(new Date().toISOString(),membership.id).all();
+    return response({invites:rows.results||[]});
+  }
+  if(path.startsWith("/api/organization/invites/") && request.method==="DELETE") {
+    if(!membership||!["owner","admin"].includes(membership.role))return response({error:"Seuls le responsable et les administrateurs peuvent révoquer une invitation."},403);
+    const id=path.split("/").pop();
+    const invite=await env.DB.prepare("SELECT id,revoked_at AS revokedAt FROM organization_invites WHERE id=? AND organization_id=?").bind(id,membership.id).first();
+    if(!invite)return response({error:"Invitation introuvable."},404);
+    if(invite.revokedAt)return response({error:"Cette invitation est déjà révoquée."},409);
+    const now=new Date().toISOString();
+    await env.DB.prepare("UPDATE organization_invites SET revoked_at=? WHERE id=? AND organization_id=? AND revoked_at IS NULL").bind(now,id,membership.id).run();
+    await logOrganizationActivity(env,membership.id,user.id,"invite_revoked","invite",id,"Invitation révoquée");
+    return response({ok:true});
+  }
   if(path==="/api/organization/invite" && request.method==="POST") {
     if(!membership||!["owner","admin"].includes(membership.role))return response({error:"Seuls le responsable et les administrateurs peuvent créer une invitation."},403);
     const token=randomToken(24),now=new Date(),expires=new Date(now.getTime()+7*86400000).toISOString();
@@ -168,12 +184,12 @@ async function organizationRoute(request,env,path) {
     if(membership)return response({error:"Ce compte appartient déjà à une entreprise."},409);
     const body=await request.json(),token=String(body.inviteCode||"").trim();
     if(token.length<20||token.length>100)return response({error:"Code d’invitation invalide."},400);
-    const invite=await env.DB.prepare("SELECT id,organization_id AS organizationId,expires_at AS expiresAt,max_uses AS maxUses,uses FROM organization_invites WHERE token_hash=?").bind(await sha256(token)).first();
+    const invite=await env.DB.prepare("SELECT id,organization_id AS organizationId,expires_at AS expiresAt,max_uses AS maxUses,uses FROM organization_invites WHERE token_hash=? AND revoked_at IS NULL").bind(await sha256(token)).first();
     if(!invite||invite.expiresAt<=new Date().toISOString()||invite.uses>=invite.maxUses)return response({error:"Invitation expirée ou invalide."},400);
     const now=new Date().toISOString();
     const joinResults=await env.DB.batch([
-      env.DB.prepare("UPDATE organization_invites SET uses=uses+1 WHERE id=? AND uses<max_uses AND expires_at>?").bind(invite.id,now),
-      env.DB.prepare("INSERT INTO organization_members (organization_id,user_id,role,joined_at) SELECT ?,?,?,? WHERE EXISTS (SELECT 1 FROM organization_invites WHERE id=? AND uses<=max_uses AND expires_at>?)").bind(invite.organizationId,user.id,"member",now,invite.id,now)
+      env.DB.prepare("UPDATE organization_invites SET uses=uses+1 WHERE id=? AND uses<max_uses AND expires_at>? AND revoked_at IS NULL").bind(invite.id,now),
+      env.DB.prepare("INSERT INTO organization_members (organization_id,user_id,role,joined_at) SELECT ?,?,?,? WHERE EXISTS (SELECT 1 FROM organization_invites WHERE id=? AND uses<=max_uses AND expires_at>? AND revoked_at IS NULL)").bind(invite.organizationId,user.id,"member",now,invite.id,now)
     ]);
     if(!joinResults[1]?.meta?.changes)return response({error:"Invitation expirée ou déjà utilisée au maximum."},400);
     const org=await env.DB.prepare("SELECT id,name FROM organizations WHERE id=?").bind(invite.organizationId).first();

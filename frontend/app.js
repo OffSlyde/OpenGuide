@@ -1007,5 +1007,130 @@ document.addEventListener("DOMContentLoaded", () => {
     }catch(error){authGate.hidden=false;if(error.status===401){setAuthMessage("");}else{setAuthMessage("Impossible de vérifier la session. Vérifiez votre connexion puis réessayez.",true);}}
   })();
 
+
+  // Missions — interface du premier moteur vérifié.
+  const missionForm=document.querySelector("#mission-task-form");
+  const missionTask=document.querySelector("#mission-task");
+  const missionSubmit=document.querySelector("#mission-submit");
+  const missionFeedback=document.querySelector("#mission-feedback");
+  const missionHistory=document.querySelector("#mission-history-list");
+  const missionDetail=document.querySelector("#mission-detail");
+  const missionDetailStatus=document.querySelector("#mission-detail-status");
+  const missionDetailSubtitle=document.querySelector("#mission-detail-subtitle");
+  let selectedMissionId=null;
+  const missionStatusLabels={planning:"Préparation",running:"Exécution",verifying:"Vérification",completed:"Terminée",failed:"Échec",awaiting_input:"En attente d’informations",awaiting_approval:"En attente d’approbation",cancelled:"Annulée"};
+  function missionElement(tag,className,text){
+    const node=document.createElement(tag);
+    if(className)node.className=className;
+    if(text!==undefined)node.textContent=String(text);
+    return node;
+  }
+  function missionDate(value){
+    if(!value)return "Date inconnue";
+    const date=new Date(value);
+    return Number.isNaN(date.getTime())?"Date inconnue":new Intl.DateTimeFormat("fr-FR",{dateStyle:"medium",timeStyle:"short"}).format(date);
+  }
+  function renderMissionDetail(mission){
+    if(!missionDetail||!mission)return;
+    selectedMissionId=mission.id;
+    const label=missionStatusLabels[mission.status]||mission.status||"État inconnu";
+    missionDetailStatus.textContent=label;
+    missionDetailStatus.className="mission-status "+(mission.status==="completed"?"is-complete":mission.status==="failed"?"is-failed":"is-progress");
+    missionDetailSubtitle.textContent="Créée le "+missionDate(mission.createdAt);
+    missionDetail.replaceChildren();
+    const objective=missionElement("div","mission-objective");
+    objective.append(missionElement("span","mission-overline","OBJECTIF"),missionElement("h3","",mission.goal||mission.title||"Mission sans titre"));
+    missionDetail.append(objective);
+    if(mission.plan){
+      const plan=missionElement("section","mission-plan");
+      plan.append(missionElement("h3","","Plan proposé"),missionElement("p","mission-strategy",mission.plan.strategy||"Plan validé par le moteur."));
+      const steps=Array.isArray(mission.plan.steps)?mission.plan.steps:[];
+      steps.forEach((step,index)=>{
+        const row=missionElement("div","mission-step");
+        row.append(missionElement("span","mission-step-number",String(index+1)),missionElement("div","mission-step-copy"));
+        const copy=row.querySelector(".mission-step-copy");
+        copy.append(missionElement("strong","",step.toolId==="math.calculate"?"Calculer le résultat":"Étape "+(index+1)));
+        if(step.input&&typeof step.input.left==="number"&&typeof step.input.right==="number"){
+          const symbols={add:"+",subtract:"−",multiply:"×",divide:"÷"};
+          copy.append(missionElement("small","",new Intl.NumberFormat("fr-FR").format(step.input.left)+" "+(symbols[step.input.operation]||"·")+" "+new Intl.NumberFormat("fr-FR").format(step.input.right)));
+        }
+        copy.append(missionElement("small","",step.verification||"Étape contrôlée par le moteur."));
+        plan.append(row);
+      });
+      missionDetail.append(plan);
+    }
+    if(mission.result&&typeof mission.result.value==="number"){
+      const result=missionElement("section","mission-result-value");
+      result.append(missionElement("span","mission-overline","RÉSULTAT"),missionElement("strong","",new Intl.NumberFormat("fr-FR",{maximumFractionDigits:10}).format(mission.result.value)));
+      missionDetail.append(result);
+    }
+    if(mission.verification){
+      const verified=mission.verification.passed===true;
+      const panel=missionElement("div","mission-verification "+(verified?"verified":"not-verified"));
+      panel.append(missionElement("span","",verified?"✓":"!"),missionElement("div",""));
+      const copy=panel.querySelector("div");
+      copy.append(missionElement("strong","",verified?"Résultat vérifié":"Vérification non validée"),missionElement("small","",Array.isArray(mission.verification.checks)?mission.verification.checks.join(" · "):"Contrôle du résultat"));
+      missionDetail.append(panel);
+    }
+    if(mission.errorCode)missionDetail.append(missionElement("p","mission-error-code","Code : "+mission.errorCode));
+    missionDetail.append(missionElement("p","mission-updated","Dernière mise à jour : "+missionDate(mission.updatedAt)));
+  }
+  function renderMissionHistory(items){
+    if(!missionHistory)return;
+    missionHistory.replaceChildren();
+    if(!Array.isArray(items)||!items.length){missionHistory.append(missionElement("p","mission-history-empty","Aucune mission pour le moment. Votre historique apparaîtra ici."));return;}
+    items.forEach(item=>{
+      const button=missionElement("button","mission-history-item");
+      button.type="button";
+      button.setAttribute("aria-current",item.id===selectedMissionId?"true":"false");
+      const copy=missionElement("span","mission-history-copy");
+      copy.append(missionElement("strong","",item.title||"Mission sans titre"),missionElement("small","",missionDate(item.createdAt)));
+      button.append(copy,missionElement("span","mission-history-state "+(item.status==="completed"?"is-complete":item.status==="failed"?"is-failed":""),missionStatusLabels[item.status]||item.status||"Inconnue"));
+      button.addEventListener("click",async()=>{
+        missionHistory.querySelectorAll(".mission-history-item").forEach(row=>row.setAttribute("aria-current","false"));
+        button.setAttribute("aria-current","true");
+        try{const data=await apiRequest("/missions/"+encodeURIComponent(item.id),{method:"GET",headers:{}});renderMissionDetail(data.mission);}
+        catch(error){missionFeedback.textContent=error.message||"Impossible de charger cette mission.";}
+      });
+      missionHistory.append(button);
+    });
+  }
+  async function loadMissionHistory(){
+    if(!missionHistory)return;
+    missionHistory.replaceChildren(missionElement("p","mission-history-empty","Chargement de votre historique…"));
+    try{
+      const data=await apiRequest("/missions",{method:"GET",headers:{}});
+      renderMissionHistory(data.missions||[]);
+    }catch(error){missionHistory.replaceChildren(missionElement("p","mission-history-empty",error.message||"Impossible de charger l’historique."));}
+  }
+  async function openMissionView(){
+    if(!missionHistory)return;
+    await loadMissionHistory();
+  }
+  document.querySelectorAll('[data-mission-example]').forEach(button=>button.addEventListener("click",()=>{
+    missionTask.value=button.dataset.missionExample||"";
+    missionTask.focus();
+  }));
+  document.querySelector('[data-view="missions"]')?.addEventListener("click",openMissionView);
+  document.querySelectorAll('[data-go="missions"]').forEach(button=>button.addEventListener("click",openMissionView));
+  document.querySelector("#refresh-missions")?.addEventListener("click",loadMissionHistory);
+  missionForm?.addEventListener("submit",async event=>{
+    event.preventDefault();
+    const task=missionTask.value.trim();
+    if(!task){missionFeedback.textContent="Décris la mission avant de l’envoyer.";return;}
+    missionSubmit.disabled=true;
+    missionFeedback.textContent="Le moteur prépare le plan, exécute l’outil autorisé et vérifie le résultat…";
+    try{
+      const key=window.crypto?.randomUUID?window.crypto.randomUUID():"mission-"+Date.now()+"-"+Math.random().toString(36).slice(2);
+      const data=await apiRequest("/missions",{method:"POST",headers:{"Idempotency-Key":key},body:JSON.stringify({task})});
+      renderMissionDetail(data.mission);
+      missionFeedback.textContent=data.replayed?"Mission déjà enregistrée : résultat précédent rechargé.":"Mission terminée. Le résultat et son contrôle sont affichés.";
+      await loadMissionHistory();
+      missionTask.value="";
+    }catch(error){
+      missionFeedback.textContent=error.status===422?error.message+" Essayez une opération simple comme 125 × 8.":error.message||"Impossible d’exécuter la mission.";
+    }finally{missionSubmit.disabled=false;}
+  });
+
   console.info("OpenGuide workspace prototype loaded.");
 });

@@ -44,6 +44,7 @@
       <nav class="main-nav" aria-label="Navigation principale">
         <button class="nav-item active" data-view="overview"><span class="nav-icon">⌂</span><span>Vue d’ensemble</span></button>
         <button class="nav-item" data-view="assistant"><span class="nav-icon">✧</span><span>Assistant IA</span><span class="nav-beta">BÊTA</span></button>
+        <button class="nav-item" data-view="missions"><span class="nav-icon">▶</span><span>Missions</span><span class="nav-beta">NOUVEAU</span></button>
         <button class="nav-item" data-view="documents"><span class="nav-icon">▤</span><span>Documents</span></button>
         <button class="nav-item" data-view="projects"><span class="nav-icon">◫</span><span>Projets</span></button><button class="nav-item" data-view="common"><span class="nav-icon">◎</span><span>Commun</span></button>
         <button class="nav-item" data-view="analytics"><span class="nav-icon">▥</span><span>Analyses</span></button>
@@ -66,10 +67,10 @@
       <div class="page-content">
         <section class="view active" id="view-overview">
           <div class="welcome-row"><div><div class="eyebrow">VOTRE ESPACE PROFESSIONNEL</div><h1>Bonjour, bienvenue sur OpenGuide.</h1><p class="lead">Un seul espace pour réfléchir, créer et faire avancer votre travail.</p></div><div class="date-chip"><span class="date-icon">◷</span> Votre espace de travail</div></div>
-          <div class="hero-panel"><div class="hero-copy"><span class="hero-kicker">OPEN GUIDE INTELLIGENCE</span><h2>Faites avancer vos idées.<br><em>Concrétisez vos projets.</em></h2><p>Votre assistant intelligent vous accompagne dans vos tâches, vos documents et vos analyses.</p><button class="primary-button" data-go="assistant">Discuter avec l’assistant <span>↗</span></button></div><div class="orb-scene" aria-hidden="true"><div class="orb-ring ring-one"></div><div class="orb-ring ring-two"></div><div class="orb-core">O</div><span class="orb-star star-one">✦</span><span class="orb-star star-two">✧</span></div></div>
+          <div class="hero-panel"><div class="hero-copy"><span class="hero-kicker">OPEN GUIDE INTELLIGENCE</span><h2>Faites avancer vos idées.<br><em>Concrétisez vos projets.</em></h2><p>Votre assistant intelligent vous accompagne dans vos tâches, vos documents et vos analyses.</p><button class="primary-button" data-go="assistant">Discuter avec l’assistant <span>↗</span></button><button class="secondary-button mission-hero-cta" data-go="missions">Lancer une mission <span>↗</span></button></div><div class="orb-scene" aria-hidden="true"><div class="orb-ring ring-one"></div><div class="orb-ring ring-two"></div><div class="orb-core">O</div><span class="orb-star star-one">✦</span><span class="orb-star star-two">✧</span></div></div>
           <div class="section-heading"><div><h2>Votre espace de travail</h2><p>Accédez rapidement à vos outils.</p></div><span class="muted-label">APERÇU DU PRODUIT</span></div>
           <div class="tool-grid">
-            <button class="tool-card" data-go="documents"><span class="tool-icon violet">▤</span><strong>Documents</strong><span>Rédigez et retrouvez vos contenus.</span><b>Ouvrir <i>↗</i></b></button>
+            <button class="tool-card mission-tool-card" data-go="missions"><span class="tool-icon violet">▶</span><strong>Missions</strong><span>Confiez une tâche et suivez son exécution vérifiée.</span><b>Créer une mission <i>↗</i></b></button><button class="tool-card" data-go="documents"><span class="tool-icon violet">▤</span><strong>Documents</strong><span>Rédigez et retrouvez vos contenus.</span><b>Ouvrir <i>↗</i></b></button>
             <button class="tool-card" data-go="projects"><span class="tool-icon blue">◫</span><strong>Projets</strong><span>Structurez vos idées et vos travaux.</span><b>Ouvrir <i>↗</i></b></button>
             <button class="tool-card" data-go="analytics"><span class="tool-icon green">▥</span><strong>Analyses</strong><span>Préparez vos données et indicateurs.</span><b>Ouvrir <i>↗</i></b></button>
             <button class="tool-card" data-go="skills"><span class="tool-icon amber">✳</span><strong>Compétences métiers</strong><span>Explorez les futurs assistants spécialisés.</span><b>Explorer <i>↗</i></b></button>
@@ -80,6 +81,31 @@
         <section class="view" id="view-assistant">
           <div class="page-title"><div class="eyebrow">OPEN GUIDE INTELLIGENCE</div><h1>Assistant IA</h1><p class="lead">Décrivez votre besoin. OpenGuide vous aide à avancer.</p></div>
           <div class="assistant-layout"><section class="surface assistant-main"><div class="assistant-header"><div class="assistant-symbol">✧</div><div><strong>OpenGuide Assistant</strong><small><i></i> Modèle IA connecté · Bêta</small></div><span class="context-chip">Conversation</span></div><div id="chat-log" class="chat-log" role="log" aria-live="polite" aria-relevant="additions text"><article class="message assistant-message"><div class="avatar">O</div><div class="message-content"><div class="message-author">OpenGuide</div><p>Bonjour ! Que souhaitez-vous accomplir aujourd’hui ? Je peux vous aider à réfléchir, rédiger, expliquer ou analyser une situation.</p></div></article></div><form id="chat-form" class="prompt-wrap"><label class="sr-only" for="prompt">Votre message</label><textarea id="prompt" name="message" rows="3" maxlength="12000" placeholder="Écrivez votre demande ici…" required></textarea><div class="prompt-foot"><span id="form-hint">Entrée pour envoyer · Maj + Entrée pour aller à la ligne</span><button id="send-button" type="submit"><span>Envoyer</span><span>↗</span></button></div></form><p id="chat-status" class="chat-status" role="status">Les réponses sont générées par un modèle IA hébergé sur Cloudflare.</p></section><aside class="surface assistant-aside"><div class="aside-heading">BIEN COMMENCER</div><h3>Que voulez-vous faire ?</h3><button class="suggestion" data-prompt="Aide-moi à structurer un projet professionnel."><span>◫</span><div><strong>Structurer un projet</strong><small>Clarifier les étapes et priorités</small></div><b>↗</b></button><button class="suggestion" data-prompt="Aide-moi à rédiger un document professionnel clair et structuré."><span>▤</span><div><strong>Rédiger un document</strong><small>Créer un contenu professionnel</small></div><b>↗</b></button><button class="suggestion" data-prompt="Explique-moi comment analyser un tableau de données."><span>▥</span><div><strong>Analyser des données</strong><small>Comprendre des chiffres</small></div><b>↗</b></button><div class="notice-box"><strong>À savoir</strong><p>Le prototype utilise actuellement un modèle IA généraliste. Les sources métier, les vérifications et les assistants spécialisés seront ajoutés progressivement.</p></div></aside></div>
+        </section>
+
+        <section class="view" id="view-missions">
+          <div class="page-title"><div class="eyebrow">EXÉCUTION DE TÂCHES</div><h1>Missions</h1><p class="lead">Décrivez un objectif, consultez le plan proposé et vérifiez le résultat produit.</p></div>
+          <div class="mission-notice"><strong>Prototype en cours de construction</strong><p>Le moteur prend actuellement en charge une seule opération arithmétique simple. Les autres demandes sont refusées plutôt que traitées de façon approximative. Les compétences professionnelles arriveront après validation de cette première boucle d’exécution.</p></div>
+          <div class="mission-layout">
+            <section class="surface mission-create-panel">
+              <div class="mission-panel-heading"><div><span class="mission-symbol">▶</span><div><h2>Nouvelle mission</h2><p>Expliquez ce que vous souhaitez obtenir.</p></div></div><span class="mission-scope">1 outil vérifié</span></div>
+              <form id="mission-task-form" class="mission-task-form">
+                <label for="mission-task">Votre consigne</label>
+                <textarea id="mission-task" rows="4" maxlength="3000" required placeholder="Ex. : Calcule 125 multiplié par 8"></textarea>
+                <div class="mission-examples"><span>Exemples pris en charge :</span><button type="button" data-mission-example="Calcule 125 multiplié par 8">125 × 8</button><button type="button" data-mission-example="Additionne 245 et 78">245 + 78</button><button type="button" data-mission-example="Divise 960 par 12">960 ÷ 12</button></div>
+                <div class="mission-submit-row"><p>Chaque mission est liée à votre compte et conservée dans votre historique.</p><button class="primary-button" id="mission-submit" type="submit">Exécuter la mission <span>↗</span></button></div>
+                <p id="mission-feedback" class="mission-feedback" role="status" aria-live="polite"></p>
+              </form>
+            </section>
+            <section class="surface mission-result-panel" aria-live="polite">
+              <div class="mission-panel-heading"><div><span class="mission-symbol">✓</span><div><h2>Résultat de la mission</h2><p id="mission-detail-subtitle">Votre plan et ses contrôles apparaîtront ici.</p></div></div><span id="mission-detail-status" class="mission-status">En attente</span></div>
+              <div id="mission-detail" class="mission-detail"><div class="mission-empty"><span>✧</span><strong>Aucune mission sélectionnée</strong><p>Lancez une mission pour afficher ses étapes, son résultat et la vérification indépendante.</p></div></div>
+            </section>
+          </div>
+          <section class="surface mission-history-panel">
+            <div class="mission-history-heading"><div><h2>Historique</h2><p>Vos 50 dernières missions au maximum.</p></div><button type="button" class="secondary-button" id="refresh-missions">Actualiser</button></div>
+            <div id="mission-history-list" class="mission-history-list"><p class="mission-history-empty">Chargement de votre historique…</p></div>
+          </section>
         </section>
 
         <section class="view" id="view-documents">

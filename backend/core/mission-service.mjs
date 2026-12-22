@@ -38,6 +38,7 @@ export async function createMission(env, userId, body, idempotencyKey) {
     throw error;
   }
 
+  let currentStatus = "planning";
   try {
     const runningAt = now();
     await env.DB.batch([
@@ -46,12 +47,14 @@ export async function createMission(env, userId, body, idempotencyKey) {
       env.DB.prepare("INSERT INTO mission_events (id,mission_id,event_type,from_status,to_status,details_json,created_at) VALUES (?,?, 'execution_started','planning','running','{}',?)").bind(crypto.randomUUID(),missionId,runningAt)
     ]);
 
+    currentStatus = "running";
     const output = executeRegisteredTool("math.calculate",input);
     const verifyingAt = now();
     await env.DB.batch([
       env.DB.prepare("UPDATE missions SET status='verifying',updated_at=? WHERE id=? AND user_id=? AND status='running'").bind(verifyingAt,missionId,userId),
       env.DB.prepare("INSERT INTO mission_events (id,mission_id,event_type,from_status,to_status,details_json,created_at) VALUES (?,?, 'verification_started','running','verifying','{}',?)").bind(crypto.randomUUID(),missionId,verifyingAt)
     ]);
+    currentStatus = "verifying";
     const verification = verifyToolResult("math.calculate",input,output);
     const finishedAt = now();
 
@@ -65,13 +68,13 @@ export async function createMission(env, userId, body, idempotencyKey) {
         .bind(JSON.stringify(output),JSON.stringify(verification),finishedAt,finishedAt,stepId,missionId),
       env.DB.prepare("UPDATE missions SET status='completed',result_json=?,verification_json=?,completed_at=?,updated_at=? WHERE id=? AND user_id=? AND status='running'")
         .bind(JSON.stringify(output),JSON.stringify(verification),finishedAt,finishedAt,missionId,userId),
-      env.DB.prepare("INSERT INTO mission_events (id,mission_id,event_type,from_status,to_status,details_json,created_at) VALUES (?,?, 'mission_verified','running','completed',?,?)")
+      env.DB.prepare("INSERT INTO mission_events (id,mission_id,event_type,from_status,to_status,details_json,created_at) VALUES (?,?, 'mission_verified','verifying','completed',?,?)")
         .bind(crypto.randomUUID(),missionId,JSON.stringify({toolId:"math.calculate",verificationCode:verification.code}),finishedAt)
     ]);
     return { ok: true, status: 201, mission: await getMission(env,userId,missionId), replayed: false };
   } catch (error) {
     const failedAt = now();
-    await markMissionFailed(env,userId,missionId,stepId,"TOOL_EXECUTION_FAILED",failedAt,{passed:false},"running");
+    await markMissionFailed(env,userId,missionId,stepId,"TOOL_EXECUTION_FAILED",failedAt,{passed:false},currentStatus);
     throw error;
   }
 }

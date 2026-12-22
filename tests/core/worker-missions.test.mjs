@@ -228,3 +228,92 @@ test("mission lists are isolated between accounts", async () => {
     assert.deepEqual((await json(foreignList)).missions, []);
   } finally { db.close(); }
 });
+
+
+const researchQuestion = {
+  version: 1,
+  text: "Intervalle de remplacement du liquide de frein",
+  metier: "automotive",
+  scope: { vehicle: "DemoCar 2020" },
+  maxSources: 5
+};
+
+test("research mission route requires authentication and rejects malformed envelopes", async () => {
+  const db = new SQLiteD1();
+  try {
+    const unauthenticated = await worker.fetch(apiRequest("/api/missions/research", {
+      method: "POST", key: "research-auth", body: { research: researchQuestion }
+    }), environment(db, () => { throw new Error("AI must not be called"); }));
+    assert.equal(unauthenticated.status, 401);
+
+    const token = "session-token-user-1";
+    await addUser(db, "user-1", token);
+    const malformed = await worker.fetch(apiRequest("/api/missions/research", {
+      method: "POST", token, key: "research-malformed",
+      body: { research: researchQuestion, extra: true }
+    }), environment(db, () => { throw new Error("AI must not be called"); }));
+    assert.equal(malformed.status, 400);
+    assert.equal(db.raw.prepare("SELECT COUNT(*) AS count FROM missions").get().count, 0);
+  } finally { db.close(); }
+});
+
+test("research Worker route persists a conflicting fixture report and supports list, detail and idempotent replay", async () => {
+  const db = new SQLiteD1(), token = "session-token-user-1", otherToken = "session-token-user-2";
+  await addUser(db, "user-1", token);
+  await addUser(db, "user-2", otherToken);
+  const env = environment(db, () => { throw new Error("Research fixtures must not call the language model"); });
+  const request = () => apiRequest("/api/missions/research", {
+    method: "POST", token, key: "worker-research-replay", body: { research: researchQuestion }
+  });
+  try {
+    const created = await worker.fetch(request(), env);
+    assert.equal(created.status, 201);
+    const payload = await json(created);
+    assert.equal(payload.mission.status, "completed");
+    assert.equal(payload.mission.toolId, "research.evidence");
+    assert.equal(payload.mission.result.status, "conflicting");
+    assert.equal(payload.mission.result.claims[0].evidence.length, 2);
+    assert.equal(payload.mission.verification.passed, true);
+    assert.equal(payload.mission.verification.researchStatus, "conflicting");
+
+    const replay = await worker.fetch(request(), env);
+    assert.equal(replay.status, 200);
+    const replayPayload = await json(replay);
+    assert.equal(replayPayload.replayed, true);
+    assert.equal(replayPayload.mission.id, payload.mission.id);
+    assert.equal(db.raw.prepare("SELECT COUNT(*) AS count FROM missions").get().count, 1);
+
+    const list = await worker.fetch(apiRequest("/api/missions", { token }), env);
+    assert.equal(list.status, 200);
+    assert.equal((await json(list)).missions.length, 1);
+
+    const detail = await worker.fetch(apiRequest("/api/missions/" + payload.mission.id, { token }), env);
+    assert.equal(detail.status, 200);
+    assert.equal((await json(detail)).mission.result.status, "conflicting");
+
+    const foreignDetail = await worker.fetch(apiRequest("/api/missions/" + payload.mission.id, { token: otherToken }), env);
+    assert.equal(foreignDetail.status, 404);
+    const foreignList = await worker.fetch(apiRequest("/api/missions", { token: otherToken }), env);
+    assert.deepEqual((await json(foreignList)).missions, []);
+  } finally { db.close(); }
+});
+
+test("research Worker route rejects idempotency reuse when the scope changes", async () => {
+  const db = new SQLiteD1(), token = "session-token-user-1";
+  await addUser(db, "user-1", token);
+  const env = environment(db, () => { throw new Error("Research fixtures must not call the language model"); });
+  try {
+    const first = await worker.fetch(apiRequest("/api/missions/research", {
+      method: "POST", token, key: "worker-research-scope",
+      body: { research: researchQuestion }
+    }), env);
+    const changed = await worker.fetch(apiRequest("/api/missions/research", {
+      method: "POST", token, key: "worker-research-scope",
+      body: { research: { ...researchQuestion, scope: { vehicle: "OtherCar 2020" } } }
+    }), env);
+    assert.equal(first.status, 201);
+    assert.equal(changed.status, 409);
+    assert.equal((await json(changed)).code, "IDEMPOTENCY_CONFLICT");
+    assert.equal(db.raw.prepare("SELECT COUNT(*) AS count FROM missions").get().count, 1);
+  } finally { db.close(); }
+});

@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
     paths:
+      - "backend/**"
+      - "migrations/**"
       - "frontend/**"
       - "tests/**"
       - "playwright.config.js"
@@ -33,7 +35,7 @@ jobs:
         run: npm install
       - name: Installer Chromium
         run: npx playwright install --with-deps chromium
-      - name: Tester OpenGuide sur ordinateur et mobile
+      - name: Tester le moteur de missions\n        run: npm run test:core\n      - name: Tester OpenGuide sur ordinateur et mobile
         run: npm run test:e2e
         env:
           CI: true

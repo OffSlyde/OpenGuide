@@ -119,6 +119,12 @@ async function organizationRoute(request,env,path) {
     ]);
     return response({ok:true,organization:{id,name,role:"owner"}},201);
   }
+  if(path==="/api/organization" && request.method==="DELETE") {
+    if(!membership||membership.role!=="owner"||membership.ownerUserId!==user.id)return response({error:"Seul le responsable peut supprimer l’espace de l’entreprise."},403);
+    const result=await env.DB.prepare("DELETE FROM organizations WHERE id=? AND owner_user_id=?").bind(membership.id,user.id).run();
+    if(!result.meta?.changes)return response({error:"Espace introuvable."},404);
+    return response({ok:true});
+  }
   if(path.startsWith("/api/organization/members/")) {
     const parts=path.split("/").filter(Boolean), targetId=parts[3];
     if(!membership||!targetId||targetId===user.id)return response({error:"Action non autorisée."},403);
@@ -126,20 +132,22 @@ async function organizationRoute(request,env,path) {
     if(!target)return response({error:"Membre introuvable dans cet espace."},404);
     if(target.role==="owner")return response({error:"Le responsable ne peut pas être retiré ou rétrogradé."},403);
     if(parts[4]==="role" && request.method==="PUT") {
-      if(membership.role!=="owner")return response({error:"Seul le responsable peut modifier les rôles."},403);
+      if(!["owner","admin"].includes(membership.role))return response({error:"Seuls le responsable et les administrateurs peuvent gérer les rôles."},403);
+      if(membership.role==="admin" && target.role==="admin")return response({error:"Un administrateur ne peut pas modifier le rôle d’un autre administrateur."},403);
       const body=await request.json(),role=String(body.role||"");
-      if(!["admin","member"].includes(role))return response({error:"Rôle invalide."},400);
+      if(!["admin","moderator","member"].includes(role))return response({error:"Rôle invalide."},400);
       await env.DB.prepare("UPDATE organization_members SET role=? WHERE organization_id=? AND user_id=? AND role<>'owner'").bind(role,membership.id,targetId).run();
       return response({ok:true,role});
     }
     if(parts.length===4 && request.method==="DELETE") {
-      if(membership.role!=="owner" && !(membership.role==="admin"&&target.role==="member"))return response({error:"Seul le responsable peut retirer ce membre."},403);
+      const allowed=membership.role==="owner" || (membership.role==="admin" && ["moderator","member"].includes(target.role)) || (membership.role==="moderator" && target.role==="member");
+      if(!allowed)return response({error:"Tu n’as pas les droits pour retirer ce membre."},403);
       await env.DB.prepare("DELETE FROM organization_members WHERE organization_id=? AND user_id=? AND role<>'owner'").bind(membership.id,targetId).run();
       return response({ok:true});
     }
   }
   if(path==="/api/organization/invite" && request.method==="POST") {
-    if(!membership||!["owner","admin"].includes(membership.role))return response({error:"Seuls les responsables peuvent créer une invitation."},403);
+    if(!membership||!["owner","admin"].includes(membership.role))return response({error:"Seuls le responsable et les administrateurs peuvent créer une invitation."},403);
     const token=randomToken(24),now=new Date(),expires=new Date(now.getTime()+7*86400000).toISOString();
     await env.DB.prepare("INSERT INTO organization_invites (id,organization_id,token_hash,created_by,expires_at,max_uses,uses,created_at) VALUES (?,?,?,?,?,?,?,?)").bind(crypto.randomUUID(),membership.id,await sha256(token),user.id,expires,25,0,now.toISOString()).run();
     return response({ok:true,inviteCode:token,expiresAt:expires,maxUses:25});
@@ -180,7 +188,7 @@ async function organizationRoute(request,env,path) {
   }
   if(path.startsWith("/api/organization/projects/") && request.method==="DELETE") {
     if(!membership)return response({error:"Accès refusé."},403);
-    if(!["owner","admin"].includes(membership.role))return response({error:"Seuls les responsables peuvent supprimer un projet partagé."},403);
+    if(!["owner","admin","moderator"].includes(membership.role))return response({error:"Tu ne peux pas supprimer ce projet partagé."},403);
     const id=path.split("/").pop();
     await env.DB.prepare("DELETE FROM shared_documents WHERE shared_project_id=? AND organization_id=?").bind(id,membership.id).run();
     const result=await env.DB.prepare("DELETE FROM shared_projects WHERE id=? AND organization_id=?").bind(id,membership.id).run();
@@ -210,7 +218,7 @@ async function organizationRoute(request,env,path) {
     const id=path.split("/").pop();
     const post=await env.DB.prepare("SELECT user_id AS userId FROM shared_posts WHERE id=? AND organization_id=?").bind(id,membership.id).first();
     if(!post)return response({error:"Publication introuvable."},404);
-    if(post.userId!==user.id&&!["owner","admin"].includes(membership.role))return response({error:"Tu ne peux supprimer que tes propres publications."},403);
+    if(post.userId!==user.id&&!["owner","admin","moderator"].includes(membership.role))return response({error:"Tu ne peux supprimer que tes propres publications."},403);
     await env.DB.prepare("DELETE FROM shared_posts WHERE id=? AND organization_id=?").bind(id,membership.id).run();
     return response({ok:true});
   }

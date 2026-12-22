@@ -45,7 +45,7 @@ test("rejects multi-step plans until the runtime supports them", async () => {
 test("rejects empty, oversized and missing provider inputs", async () => {
   assert.equal((await generateMissionPlan(null, "task")).code, "PROVIDER_REQUIRED");
   assert.equal((await generateMissionPlan({generateText(){}}, " ")).code, "INVALID_TASK");
-  assert.equal((await generateMissionPlan({generateText(){}}, "x".repeat(3001)).code, "INVALID_TASK");
+  assert.equal((await generateMissionPlan({generateText(){}}, "x".repeat(3001))).code, "INVALID_TASK");
   assert.equal((await generateMissionPlan(providerReturning("x".repeat(12001)).provider, "task")).code, "INVALID_PROVIDER_OUTPUT");
 });
 

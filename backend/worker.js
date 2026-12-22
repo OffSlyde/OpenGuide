@@ -325,6 +325,7 @@ export default {
           const raw=await request.text();
           if(raw.length>8000)return response({error:"Demande trop volumineuse."},413);
           let body;try{body=JSON.parse(raw);}catch{return response({error:"Corps JSON invalide."},400);}
+          if(!body || typeof body!=="object" || Array.isArray(body))return response({error:"Le corps doit être un objet JSON."},400);
           const suppliedKey=request.headers.get("Idempotency-Key");
           if(suppliedKey && (suppliedKey.length>128 || !/^[A-Za-z0-9._:-]+$/.test(suppliedKey)))return response({error:"Clé d’idempotence invalide."},400);
           const idempotencyKey=suppliedKey||crypto.randomUUID();

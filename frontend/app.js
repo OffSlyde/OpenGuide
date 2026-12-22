@@ -708,6 +708,13 @@ document.addEventListener("DOMContentLoaded", () => {
   const authTitle=document.querySelector("#auth-title");
   const authIntro=document.querySelector("#auth-intro");
   const authTabs=[...document.querySelectorAll("[data-auth-mode]")];
+  const registerFields=document.querySelector("#register-fields");
+  const authFirstName=document.querySelector("#auth-first-name"),authLastName=document.querySelector("#auth-last-name"),authDisplayName=document.querySelector("#auth-display-name"),authProfession=document.querySelector("#auth-profession");
+  const sidebarAvatar=document.querySelector("#sidebar-avatar");
+  const profileForm=document.querySelector("#profile-form"),profileStatus=document.querySelector("#profile-status");
+  const profileFirstName=document.querySelector("#profile-first-name"),profileLastName=document.querySelector("#profile-last-name"),profileDisplayName=document.querySelector("#profile-display-name"),profileProfession=document.querySelector("#profile-profession"),profileBio=document.querySelector("#profile-bio");
+  const profileAvatarFile=document.querySelector("#profile-avatar-file"),profilePhotoPreview=document.querySelector("#profile-photo-preview"),removeProfilePhoto=document.querySelector("#remove-profile-photo");
+  let profileAvatarData="";
   const profileName=document.querySelector(".profile strong");
   const profileMeta=document.querySelector(".profile small");
   const profile=document.querySelector(".profile");
@@ -716,17 +723,64 @@ document.addEventListener("DOMContentLoaded", () => {
   logoutButton.type="button";logoutButton.className="profile-logout";logoutButton.textContent="Déconnexion";logoutButton.hidden=true;
   profile?.appendChild(logoutButton);
   function setAuthMessage(message,isError=false){authStatus.textContent=message;authStatus.classList.toggle("error",isError);}
+
+  function avatarFallback(profile){return (profile?.displayName||profile?.firstName||"O").trim().slice(0,1).toUpperCase()||"O";}
+  function setAvatarElement(element,data,fallback="O"){if(!element)return;element.textContent=data?"":fallback;element.style.backgroundImage=data?'url("'+data+'")':"none";element.classList.toggle("has-photo",!!data);}
+  function applyProfile(p={}){
+    accountUser={...(accountUser||{}),...p};
+    const display=p.displayName||[p.firstName,p.lastName].filter(Boolean).join(" ")||"Mon espace";
+    if(profileName)profileName.textContent=display;
+    setAvatarElement(sidebarAvatar,p.avatarData,avatarFallback(p));
+    if(profileFirstName)profileFirstName.value=p.firstName||"";
+    if(profileLastName)profileLastName.value=p.lastName||"";
+    if(profileDisplayName)profileDisplayName.value=p.displayName||"";
+    if(profileProfession)profileProfession.value=p.profession||"";
+    if(profileBio)profileBio.value=p.bio||"";
+    profileAvatarData=p.avatarData||"";
+    setAvatarElement(profilePhotoPreview,profileAvatarData,avatarFallback(p));
+    updatePublicProfilePreview();
+  }
+  function updatePublicProfilePreview(){
+    const name=profileDisplayName?.value.trim()||"Votre nom public";
+    const profession=profileProfession?.value.trim()||"Profession non renseignée";
+    const bio=profileBio?.value.trim()||"";
+    const nameEl=document.querySelector("#public-preview-name"),professionEl=document.querySelector("#public-preview-profession"),bioEl=document.querySelector("#public-preview-bio"),avatarEl=document.querySelector("#public-preview-avatar");
+    if(nameEl)nameEl.textContent=name;if(professionEl)professionEl.textContent=profession;if(bioEl)bioEl.textContent=bio;
+    setAvatarElement(avatarEl,profileAvatarData,name.slice(0,1).toUpperCase()||"O");
+  }
+  async function compressProfileImage(file){
+    if(!file||!/^image\/(jpeg|png|webp)$/.test(file.type))throw new Error("Choisis une image JPG, PNG ou WebP.");
+    const image=new Image(),url=URL.createObjectURL(file);
+    try{await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(new Error("Impossible de lire cette image."));image.src=url;});
+      const scale=Math.min(1,320/Math.max(image.naturalWidth,image.naturalHeight)),canvas=document.createElement("canvas");
+      canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+      canvas.getContext("2d").drawImage(image,0,0,canvas.width,canvas.height);
+      let quality=.82,data=canvas.toDataURL("image/jpeg",quality);
+      while(data.length>240000&&quality>.35){quality-=.1;data=canvas.toDataURL("image/jpeg",quality);}
+      if(data.length>260000)throw new Error("Cette image est trop volumineuse. Essaie une photo plus légère.");
+      return data;
+    }finally{URL.revokeObjectURL(url);}
+  }
+  [profileDisplayName,profileProfession,profileBio].forEach(input=>input?.addEventListener("input",updatePublicProfilePreview));
+  profileAvatarFile?.addEventListener("change",async()=>{const file=profileAvatarFile.files?.[0];if(!file)return;try{profileAvatarData=await compressProfileImage(file);setAvatarElement(profilePhotoPreview,profileAvatarData,"O");updatePublicProfilePreview();if(profileStatus)profileStatus.textContent="Photo prête. Enregistre le profil pour la publier.";}catch(error){if(profileStatus)profileStatus.textContent=error.message;}finally{profileAvatarFile.value="";}});
+  removeProfilePhoto?.addEventListener("click",()=>{profileAvatarData="";setAvatarElement(profilePhotoPreview,"","O");updatePublicProfilePreview();if(profileStatus)profileStatus.textContent="Photo supprimée. Enregistre le profil pour confirmer."});
+  profileForm?.addEventListener("submit",async event=>{event.preventDefault();const button=document.querySelector("#profile-save");button.disabled=true;if(profileStatus)profileStatus.textContent="Enregistrement…";try{const result=await apiRequest("/profile",{method:"PUT",body:JSON.stringify({firstName:profileFirstName.value,lastName:profileLastName.value,displayName:profileDisplayName.value,profession:profileProfession.value,bio:profileBio.value,avatarData:profileAvatarData})});applyProfile(result.profile);if(profileStatus)profileStatus.textContent="Profil enregistré et synchronisé avec votre compte.";}catch(error){if(profileStatus)profileStatus.textContent=error.message;}finally{button.disabled=false;}});
+
   function setAuthMode(mode){
     authMode=mode;
     authTabs.forEach(tab=>tab.classList.toggle("active",tab.dataset.authMode===mode));
     authSubmit.innerHTML=mode==="login"?'Se connecter <span>↗</span>':'Créer mon compte <span>↗</span>';
     authPassword.autocomplete=mode==="login"?"current-password":"new-password";
+    if(registerFields){registerFields.hidden=mode!=="register";[authFirstName,authLastName,authDisplayName].forEach(input=>{if(input)input.required=mode==="register";});}
     authHelp.textContent=mode==="login"?"Connectez-vous pour retrouver votre espace.":"12 caractères minimum. Utilisez un mot de passe unique.";
     authTitle.textContent=mode==="login"?"Retrouvez votre espace de travail.":"Créez votre espace professionnel.";
     if(authIntro)authIntro.textContent=mode==="login"?"Connectez-vous pour retrouver vos projets et documents sur tous vos appareils.":"Créez votre compte pour sauvegarder vos projets et retrouver vos documents sur tous vos appareils.";
     setAuthMessage("");
   }
   authTabs.forEach(tab=>tab.addEventListener("click",()=>setAuthMode(tab.dataset.authMode)));
+  authFirstName?.addEventListener("input",()=>{if(authDisplayName&&!authDisplayName.dataset.edited)authDisplayName.value=[authFirstName.value,authLastName?.value].filter(Boolean).join(" ");});
+  authLastName?.addEventListener("input",()=>{if(authDisplayName&&!authDisplayName.dataset.edited)authDisplayName.value=[authFirstName?.value,authLastName.value].filter(Boolean).join(" ");});
+  authDisplayName?.addEventListener("input",()=>{authDisplayName.dataset.edited="1";});
   function asTime(value){if(typeof value==="number")return value;if(typeof value==="string"&&/^\\d{10,13}$/.test(value))return Number(value);const parsed=Date.parse(value);return Number.isFinite(parsed)?parsed:Date.now();}
   function normalizeProject(p){return {...p,createdAt:asTime(p.createdAt||p.created_at),updatedAt:asTime(p.updatedAt||p.updated_at)};}
   function normalizeDocument(d){let history=d.history;if(!Array.isArray(history)&&typeof d.historyJson==="string"){try{history=JSON.parse(d.historyJson);}catch{history=[];}}return {...d,history:Array.isArray(history)?history:[],createdAt:asTime(d.createdAt||d.created_at),updatedAt:asTime(d.updatedAt||d.updated_at),projectName:d.projectName||""};}
@@ -752,10 +806,10 @@ document.addEventListener("DOMContentLoaded", () => {
     posts.forEach(post=>{
       const card=document.createElement("article");card.className="common-post";
       const title=document.createElement("strong");title.textContent=post.title;
-      const meta=document.createElement("small");meta.textContent=post.authorEmail+" · "+dateLabel(post.createdAt);
+      const meta=document.createElement("small");meta.textContent=post.authorName+" · "+dateLabel(post.createdAt);
       const body=document.createElement("pre");body.className="common-post-body";body.textContent=post.body;card.append(title,meta,body);
       const comments=document.createElement("div");comments.className="common-comments";
-      (post.comments||[]).forEach(comment=>{const item=document.createElement("div");item.className="common-comment";const author=document.createElement("strong");author.textContent=comment.authorEmail+" · "+dateLabel(comment.createdAt);const text=document.createElement("p");text.textContent=comment.body;item.append(author,text);comments.append(item);});
+      (post.comments||[]).forEach(comment=>{const item=document.createElement("div");item.className="common-comment";const author=document.createElement("strong");author.textContent=comment.authorName+" · "+dateLabel(comment.createdAt);const text=document.createElement("p");text.textContent=comment.body;item.append(author,text);comments.append(item);});
       const commentForm=document.createElement("form");commentForm.className="common-comment-form";const commentInput=document.createElement("input");commentInput.maxLength=3000;commentInput.placeholder="Ajouter un commentaire…";commentInput.required=true;const commentButton=document.createElement("button");commentButton.className="secondary-button";commentButton.textContent="Commenter";commentForm.append(commentInput,commentButton);
       commentForm.addEventListener("submit",async event=>{event.preventDefault();commentButton.disabled=true;try{await apiRequest("/organization/comments",{method:"POST",body:JSON.stringify({postId:post.id,body:commentInput.value})});await loadOrganization();}catch(e){notify(e.message);}finally{commentButton.disabled=false;}});
       comments.append(commentForm);card.append(comments);
@@ -776,7 +830,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const meta=document.createElement("small");const projectDocs=docs.filter(doc=>doc.projectId===project.id);meta.textContent=projectDocs.length+" document(s) · mis à jour "+dateLabel(project.updatedAt);
       card.append(title,desc,meta);
       if(!projectDocs.length){const empty=document.createElement("div");empty.className="shared-project-empty";empty.textContent="Aucun document dans ce projet.";card.append(empty);}
-      projectDocs.forEach(doc=>{const item=document.createElement("div");item.className="shared-project-doc";const name=document.createElement("strong");name.textContent=doc.title;const by=document.createElement("small");by.textContent=doc.authorEmail+" · "+dateLabel(doc.updatedAt);const content=document.createElement("pre");content.textContent=doc.body;item.append(name,by,content);card.append(item);});
+      projectDocs.forEach(doc=>{const item=document.createElement("div");item.className="shared-project-doc";const name=document.createElement("strong");name.textContent=doc.title;const by=document.createElement("small");by.textContent=doc.authorName+" · "+dateLabel(doc.updatedAt);const content=document.createElement("pre");content.textContent=doc.body;item.append(name,by,content);card.append(item);});
       if(["owner","admin"].includes(organizationData?.organization?.role)){const del=document.createElement("button");del.className="text-button";del.textContent="Supprimer le projet";let armed=false;del.addEventListener("click",async()=>{if(!armed){armed=true;del.textContent="Confirmer la suppression ?";notify("Appuie une seconde fois pour supprimer ce projet partagé.");return;}del.disabled=true;try{await apiRequest("/organization/projects/"+encodeURIComponent(project.id),{method:"DELETE"});await loadOrganization();notify("Projet partagé supprimé.");}catch(error){armed=false;del.disabled=false;del.textContent="Supprimer le projet";notify(error.message);}});card.append(del);}
       list.append(card);
     });
@@ -788,7 +842,7 @@ document.addEventListener("DOMContentLoaded", () => {
       commonWorkspace.hidden=false;document.querySelector("#common-company-name").textContent=organizationData.organization.name;
       document.querySelector("#common-members-count").textContent=(organizationData.members||[]).length+" membre(s) · "+organizationData.organization.role;
       document.querySelector("#create-company-invite").hidden=!["owner","admin"].includes(organizationData.organization.role);
-      commonMembers.replaceChildren();(organizationData.members||[]).forEach(m=>{const row=document.createElement("div");row.className="common-member-row";const email=document.createElement("span");email.textContent=m.email;const role=document.createElement("small");role.textContent=m.role==="owner"?"Responsable":m.role==="admin"?"Administrateur":"Membre";row.append(email,role);commonMembers.append(row);});renderCommonFeed();renderSharedProjects();
+      commonMembers.replaceChildren();(organizationData.members||[]).forEach(m=>{const row=document.createElement("div");row.className="common-member-row";const email=document.createElement("span");email.textContent=m.displayName||[m.firstName,m.lastName].filter(Boolean).join(" ")||"Membre OpenGuide";const role=document.createElement("small");role.textContent=m.role==="owner"?"Responsable":m.role==="admin"?"Administrateur":"Membre";row.append(email,role);commonMembers.append(row);});renderCommonFeed();renderSharedProjects();
     }catch(e){commonLoading.hidden=false;commonLoading.textContent=e.message||"Erreur de chargement.";}
   }
   document.querySelector("#shared-project-form")?.addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget;const button=e.currentTarget.querySelector("button");button.disabled=true;try{await apiRequest("/organization/projects",{method:"POST",body:JSON.stringify({name:document.querySelector("#shared-project-name").value,description:document.querySelector("#shared-project-description").value})});form.reset();await loadOrganization();notify("Projet partagé créé.");}catch(error){notify(error.message);}finally{button.disabled=false;}});
@@ -821,7 +875,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   async function activateAccount(user){
     accountUser=user;
-    profileName.textContent=user.email;
+    try{const result=await apiRequest("/profile");applyProfile(result.profile);}catch(error){notify("Impossible de charger le profil : "+error.message);}
     profileMeta.textContent="Compte connecté";
     logoutButton.hidden=false;
     setAuthMessage("Chargement de votre espace…");
@@ -857,7 +911,7 @@ document.addEventListener("DOMContentLoaded", () => {
     event.preventDefault();
     authSubmit.disabled=true;setAuthMessage(authMode==="login"?"Connexion…":"Création du compte…");
     try{
-      const data=await apiRequest(authMode==="login"?"/auth/login":"/auth/register",{method:"POST",body:JSON.stringify({email:authEmail.value,password:authPassword.value})});
+      const data=await apiRequest(authMode==="login"?"/auth/login":"/auth/register",{method:"POST",body:JSON.stringify(authMode==="login"?{email:authEmail.value,password:authPassword.value}:{email:authEmail.value,password:authPassword.value,firstName:authFirstName.value,lastName:authLastName.value,displayName:authDisplayName.value,profession:authProfession.value})});
       await activateAccount(data.user);
     }catch(error){setAuthMessage(error.message,true);}
     finally{authSubmit.disabled=false;}

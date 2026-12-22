@@ -84,17 +84,36 @@
         </section>
 
         <section class="view" id="view-missions">
-          <div class="page-title"><div class="eyebrow">EXÉCUTION DE TÂCHES</div><h1>Missions</h1><p class="lead">Décrivez un objectif, consultez le plan proposé et vérifiez le résultat produit.</p></div>
-          <div class="mission-notice"><strong>Prototype en cours de construction</strong><p>Le moteur prend actuellement en charge une seule opération arithmétique simple. Les autres demandes sont refusées plutôt que traitées de façon approximative. Les compétences professionnelles arriveront après validation de cette première boucle d’exécution.</p></div>
+          <div class="page-title"><div class="eyebrow">EXÉCUTION DE TÂCHES</div><h1>Missions</h1><p class="lead">Choisissez une capacité, décrivez votre objectif et consultez les résultats avec leurs contrôles.</p></div>
+          <div class="mission-notice"><strong>Deux parcours en cours de validation</strong><p>Le calcul exécute une opération arithmétique vérifiée. La recherche utilise uniquement des sources fictives de démonstration : aucune recherche sur Internet n’est effectuée à ce stade.</p></div>
           <div class="mission-layout">
             <section class="surface mission-create-panel">
-              <div class="mission-panel-heading"><div><span class="mission-symbol">▶</span><div><h2>Nouvelle mission</h2><p>Expliquez ce que vous souhaitez obtenir.</p></div></div><span class="mission-scope">1 outil vérifié</span></div>
+              <div class="mission-panel-heading"><div><span class="mission-symbol">▶</span><div><h2>Nouvelle mission</h2><p>Choisissez le type de travail à effectuer.</p></div></div><span class="mission-scope">Mode sécurisé</span></div>
+              <div class="mission-mode-switch" role="group" aria-label="Type de mission">
+                <button type="button" id="mission-mode-math" class="mission-mode-button is-active" aria-pressed="true">Calcul vérifié</button>
+                <button type="button" id="mission-mode-research" class="mission-mode-button" aria-pressed="false">Recherche documentaire</button>
+              </div>
               <form id="mission-task-form" class="mission-task-form">
                 <label for="mission-task">Votre consigne</label>
                 <textarea id="mission-task" rows="4" maxlength="3000" required placeholder="Ex. : Calcule 125 multiplié par 8"></textarea>
                 <div class="mission-examples"><span>Exemples pris en charge :</span><button type="button" data-mission-example="Calcule 125 multiplié par 8">125 × 8</button><button type="button" data-mission-example="Additionne 245 et 78">245 + 78</button><button type="button" data-mission-example="Divise 960 par 12">960 ÷ 12</button></div>
-                <div class="mission-submit-row"><p>Chaque mission est liée à votre compte et conservée dans votre historique.</p><button class="primary-button" id="mission-submit" type="submit">Exécuter la mission <span>↗</span></button></div>
+                <div class="mission-submit-row"><p>Chaque mission est liée à votre compte et conservée dans votre historique.</p><button class="primary-button" id="mission-submit" type="submit">Exécuter le calcul <span>↗</span></button></div>
                 <p id="mission-feedback" class="mission-feedback" role="status" aria-live="polite"></p>
+              </form>
+              <form id="research-task-form" class="mission-task-form research-task-form" hidden>
+                <div class="research-demo-notice"><strong>Mode démonstration — sources fictives</strong><p>Ce parcours teste la traçabilité et la comparaison de preuves. Il ne consulte aucun site Internet et ne fournit pas de consigne professionnelle applicable.</p></div>
+                <label for="research-metier">Domaine professionnel</label>
+                <select id="research-metier" required>
+                  <option value="automotive">Mécanique automobile</option>
+                  <option value="administration">Secrétariat / administration</option>
+                </select>
+                <label for="research-question">Votre question</label>
+                <textarea id="research-question" rows="4" maxlength="1000" required placeholder="Ex. : Quel est l’intervalle de remplacement du liquide de frein ?"></textarea>
+                <label for="research-scope" id="research-scope-label">Véhicule / modèle concerné</label>
+                <input id="research-scope" type="text" maxlength="120" required value="DemoCar 2020" placeholder="Précisez le contexte indispensable">
+                <div class="mission-examples"><span>Exemple :</span><button type="button" id="research-example">Liquide de frein — DemoCar 2020</button></div>
+                <div class="mission-submit-row"><p>Les résultats sont conservés dans votre historique et affichent les éventuelles contradictions.</p><button class="primary-button" id="research-submit" type="submit">Lancer la démonstration <span>↗</span></button></div>
+                <p id="research-feedback" class="mission-feedback" role="status" aria-live="polite"></p>
               </form>
             </section>
             <section class="surface mission-result-panel" aria-live="polite">

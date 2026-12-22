@@ -91,3 +91,5 @@
 .common-author-info small,.common-member-identity small{font-size:11px;color:var(--muted,#94a3b8)}
 .common-member-row{display:flex;align-items:center;gap:10px}
 .common-member-row>small{margin-left:auto;white-space:nowrap}
+
+.common-member-row{flex-wrap:wrap}.common-member-role{white-space:nowrap}.common-member-controls{display:flex;align-items:center;gap:7px;margin-left:auto;flex-wrap:wrap}.common-member-controls select{max-width:125px;padding:6px 8px;border:1px solid #354964;border-radius:7px;background:#0d1625;color:#dce7f8;font:10px var(--font)}.common-member-controls .member-remove{color:#ffaaaa}.common-member-controls button:disabled{opacity:.5}@media(max-width:600px){.common-member-controls{width:100%;margin-left:48px}.common-member-controls select{flex:1;max-width:none}}

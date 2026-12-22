@@ -681,7 +681,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const profileName=document.querySelector(".profile strong");
   const profileMeta=document.querySelector(".profile small");
   const profile=document.querySelector(".profile");
-  let authMode="login",accountUser=null,cloudReady=false,cloudSyncTimer=null;
+  let authMode="login",accountUser=null,cloudReady=false,cloudSyncTimer=null,workspaceRevision=0;
   const logoutButton=document.createElement("button");
   logoutButton.type="button";logoutButton.className="profile-logout";logoutButton.textContent="Déconnexion";logoutButton.hidden=true;
   profile?.appendChild(logoutButton);
@@ -775,8 +775,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
   async function syncWorkspace(){
     if(!cloudReady||!accountUser)return;
-    const payload={projects,documents:documents.map(d=>({id:d.id,projectId:d.projectId||"",title:d.title||"Document sans titre",body:d.body||"",history:Array.isArray(d.history)?d.history.slice(0,20):[],createdAt:d.createdAt||d.updatedAt,updatedAt:d.updatedAt||Date.now()}))};
+    const payload={baseRevision:workspaceRevision,projects,documents:documents.map(d=>({id:d.id,projectId:d.projectId||"",title:d.title||"Document sans titre",body:d.body||"",history:Array.isArray(d.history)?d.history.slice(0,20):[],createdAt:d.createdAt||d.updatedAt,updatedAt:d.updatedAt||Date.now()}))};
     const result=await apiRequest("/workspace/sync",{method:"PUT",body:JSON.stringify(payload)});
+    if(Number.isInteger(result.revision))workspaceRevision=result.revision;
     return result;
   }
   function scheduleCloudSync(){
@@ -785,7 +786,7 @@ document.addEventListener("DOMContentLoaded", () => {
     cloudSyncTimer=setTimeout(async()=>{
       cloudSyncTimer=null;
       try{await syncWorkspace();if(editorStatus&&activeId){editorStatus.textContent="Synchronisé avec votre compte · "+new Intl.DateTimeFormat("fr-FR",{hour:"2-digit",minute:"2-digit"}).format(new Date());editorStatus.classList.remove("saving","save-error");editorStatus.classList.add("saved");}}
-      catch(error){if(editorStatus&&activeId){editorStatus.textContent="Synchronisation en échec · vos données restent sur cet appareil";editorStatus.classList.remove("saving","saved");editorStatus.classList.add("save-error");}notify("Synchronisation non effectuée : "+error.message);}
+      catch(error){if(editorStatus&&activeId){editorStatus.textContent=error.status===409?"Conflit de synchronisation · rechargez la page":"Synchronisation en échec · vos données restent sur cet appareil";editorStatus.classList.remove("saving","saved");editorStatus.classList.add("save-error");}notify(error.status===409?"Un autre appareil a modifié cet espace. Rechargez la page avant de continuer pour récupérer la dernière version.":"Synchronisation non effectuée : "+error.message);}
     },1200);
   }
   async function activateAccount(user){
@@ -795,6 +796,7 @@ document.addEventListener("DOMContentLoaded", () => {
     logoutButton.hidden=false;
     setAuthMessage("Chargement de votre espace…");
     const remote=await apiRequest("/workspace");
+    workspaceRevision=Number.isInteger(remote.revision)?remote.revision:0;
     const serverProjects=(remote.projects||[]).map(normalizeProject);
     const serverDocuments=(remote.documents||[]).map(normalizeDocument);
     const localProjects=projects.map(normalizeProject);
@@ -822,7 +824,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   logoutButton.addEventListener("click",async()=>{
     try{await apiRequest("/auth/logout",{method:"POST",body:"{}"});}catch{}
-    cloudReady=false;accountUser=null;organizationData=null;authGate.hidden=false;profileName.textContent="Mon espace";profileMeta.textContent="Session locale";logoutButton.hidden=true;setAuthMode("login");notify("Vous êtes déconnecté.");
+    cloudReady=false;accountUser=null;workspaceRevision=0;organizationData=null;authGate.hidden=false;profileName.textContent="Mon espace";profileMeta.textContent="Session locale";logoutButton.hidden=true;setAuthMode("login");notify("Vous êtes déconnecté.");
   });
   (async()=>{
     if(directLogin){authGate.hidden=false;return;}

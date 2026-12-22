@@ -24,7 +24,7 @@ async function currentUser(request,env) {
   const token=(request.headers.get("Cookie")||"").split(";").map(v=>v.trim()).find(v=>v.startsWith("og_session="))?.slice(11);
   if(!token)return null;
   const hash=await sha256(token);
-  const row=await env.DB.prepare("SELECT users.id, users.email, users.created_at, users.first_name AS firstName, users.last_name AS lastName, users.display_name AS displayName, users.profession, users.bio FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.token_hash=? AND sessions.expires_at>?").bind(hash,new Date().toISOString()).first();
+  const row=await env.DB.prepare("SELECT users.id, users.email, users.created_at, users.first_name AS firstName, users.last_name AS lastName, users.display_name AS displayName, users.profession, users.bio FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.token_hash=? AND sessions.expires_at>? AND COALESCE(users.email_verification_required,0)=0").bind(hash,new Date().toISOString()).first();
   return row||null;
 }
 async function createSession(userId,env) {
@@ -36,8 +36,8 @@ async function createSession(userId,env) {
 }
 async function sendVerificationEmail(env,email,token) {
   if(!env.BREVO_API_KEY || !env.MAIL_FROM || !env.APP_URL) throw new Error("Service e-mail non configuré.");
-  const verifyUrl=new URL("/",env.APP_URL);
-  verifyUrl.searchParams.set("verification_token",token);
+  const verifyUrl=new URL("/api/auth/verify-email",env.API_URL||"https://openguide-api.7dwmf9z454.workers.dev");
+  verifyUrl.searchParams.set("token",token);
   const result=await fetch("https://api.brevo.com/v3/smtp/email",{
     method:"POST",
     headers:{"accept":"application/json","api-key":env.BREVO_API_KEY,"content-type":"application/json"},

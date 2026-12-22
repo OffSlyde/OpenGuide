@@ -81,7 +81,7 @@ async function authRoute(request,env,path,url) {
       console.error("OpenGuide verification email unavailable",error?.message||error);
       return response({error:"Impossible d'envoyer l'e-mail de confirmation. Aucun compte n'a été créé ; réessaie plus tard."},503);
     }
-    return response({ok:true,verificationRequired:true,message:"Un e-mail de confirmation a été envoyé. Le lien est valable 30 minutes."},202);
+    return response({ok:true,verificationRequired:true,message:"Si cette adresse peut être utilisée, un e-mail de confirmation va être envoyé."},202);
   }
   if(path==="/api/auth/resend-verification" && request.method==="POST") {
     const body=await request.json(),email=String(body.email||"").trim().toLowerCase();

@@ -29,9 +29,7 @@ test("exécute les quatre opérations autorisées", () => {
 test("refuse les entrées invalides et les divisions par zéro", () => {
   assert.equal(validateMissionRequest({title:"x",input:{operation:"add",left:1,right:2}}).ok, false);
   assert.equal(validateMissionRequest({title:"Calcul valide",input:{operation:"power",left:2,right:3}}).ok, false);
-  assert.equal(validateMissionRequest({title:"Division",input:{operation:"divide",left:1,right:0}}).error, undefined);
   const zero = validateMissionRequest({title:"Division",input:{operation:"divide",left:1,right:0}});
-  assert.equal(zero.code, undefined);
   assert.equal(zero.ok, false);
   assert.equal(zero.code, "DIVISION_BY_ZERO");
   assert.equal(validateMissionRequest({title:"Calcul",input:{operation:"add",left:1_000_001,right:1}}).ok, false);

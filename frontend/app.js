@@ -672,6 +672,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       renderProjects();renderDocuments();
       if(activeId&&documents.some(d=>d.id===activeId))openDocument(activeId);
+      scheduleCloudSync();
       setBackupStatus("Import terminé : "+addedProjects.length+" projet(s), "+addedDocuments.length+" document(s), "+addedDeletions.length+" suppression(s) synchronisable(s).");
       notify("Sauvegarde importée avec succès.");
     }catch(error){setBackupStatus(error.message||"Impossible de lire cette sauvegarde.",true);}

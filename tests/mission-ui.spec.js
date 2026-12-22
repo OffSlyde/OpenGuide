@@ -79,3 +79,66 @@ test("l'espace Missions exécute et affiche un résultat vérifié", async ({ pa
   await expect(page.locator(".mission-verification")).toContainText("Résultat vérifié");
   await expect(page.locator("#mission-history-list")).toContainText("Calculer 125 multiplié par 8");
 });
+
+
+test("une nouvelle tentative réutilise la même clé d’idempotence après une erreur réseau/API", async ({ page }) => {
+  const mission = {
+    id: "mission-retry-1",
+    title: "Calculer 125 multiplié par 8",
+    goal: "Calcule 125 multiplié par 8",
+    status: "completed",
+    toolId: "math.calculate",
+    input: { operation: "multiply", left: 125, right: 8 },
+    plan: { version: 1, objective: "Calculer 125 multiplié par 8", strategy: "Calcul vérifié.", steps: [{
+      id: "step-retry-1", order: 1, toolId: "math.calculate",
+      input: { operation: "multiply", left: 125, right: 8 },
+      expectedOutput: { value: "number" }, verification: "Recalcul indépendant."
+    }] },
+    result: { value: 1000 },
+    verification: { passed: true, code: "VERIFIED", checks: ["output_schema", "operation_recomputed"] },
+    createdAt: "2026-12-22T12:00:00.000Z",
+    updatedAt: "2026-12-22T12:00:01.000Z",
+    completedAt: "2026-12-22T12:00:01.000Z",
+    steps: [], events: []
+  };
+  const keys = [];
+  let postCount = 0;
+  await page.route("https://openguide-api.7dwmf9z454.workers.dev/api/auth/me", async route => {
+    const origin = route.request().headers().origin || "http://127.0.0.1:4173";
+    const cors = { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Credentials": "true", "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", "Vary": "Origin" };
+    if (route.request().method() === "OPTIONS") await route.fulfill({ status: 204, headers: cors });
+    else await route.fulfill({ status: 401, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify({ error: "Connexion requise." }) });
+  });
+  await page.route("https://openguide-api.7dwmf9z454.workers.dev/api/missions**", async route => {
+    const request = route.request();
+    const origin = request.headers().origin || "http://127.0.0.1:4173";
+    const cors = { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Credentials": "true", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, Idempotency-Key", "Vary": "Origin" };
+    if (request.method() === "OPTIONS") {
+      await route.fulfill({ status: 204, headers: cors });
+    } else if (request.method() === "POST") {
+      keys.push(request.headers()["idempotency-key"]);
+      postCount += 1;
+      if (postCount === 1) {
+        await route.fulfill({ status: 503, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify({ error: "Service momentanément indisponible." }) });
+      } else {
+        await route.fulfill({ status: 201, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify({ mission, replayed: false }) });
+      }
+    } else {
+      await route.fulfill({ status: 200, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify({ missions: [{ id: mission.id, title: mission.title, status: mission.status, createdAt: mission.createdAt }] }) });
+    }
+  });
+
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await expect(page.locator("#auth-gate")).toBeVisible();
+  await page.locator("#auth-gate").evaluate(element => { element.hidden = true; });
+  if (await page.locator("#mobile-menu").isVisible()) await page.locator("#mobile-menu").click();
+  await page.locator('[data-view="missions"]').click();
+  await page.locator("#mission-task").fill("Calcule 125 multiplié par 8");
+  await page.locator("#mission-submit").click();
+  await expect(page.locator("#mission-feedback")).toContainText("Service momentanément indisponible.");
+  await page.locator("#mission-submit").click();
+  await expect(page.locator("#mission-detail-status")).toHaveText("Terminée");
+  expect(keys).toHaveLength(2);
+  expect(keys[0]).toBeTruthy();
+  expect(keys[1]).toBe(keys[0]);
+});

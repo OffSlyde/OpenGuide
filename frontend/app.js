@@ -704,6 +704,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const authPassword=document.querySelector("#auth-password");
   const authStatus=document.querySelector("#auth-status");
   const authResend=document.querySelector("#auth-resend-verification");
+  let pendingMfaChallenge=null;
   const authSubmit=document.querySelector("#auth-submit");
   const authHelp=document.querySelector("#auth-password-help");
   const authTitle=document.querySelector("#auth-title");
@@ -1023,10 +1024,17 @@ document.addEventListener("DOMContentLoaded", () => {
     try{
       const data=await apiRequest(authMode==="login"?"/auth/login":"/auth/register",{method:"POST",body:JSON.stringify(authMode==="login"?{email:authEmail.value,password:authPassword.value}:{email:authEmail.value,password:authPassword.value,firstName:authFirstName.value,lastName:authLastName.value,displayName:authDisplayName.value,profession:authProfession.value})});
       if(data.verificationRequired){setAuthMessage(data.message||"Consulte ta boîte mail pour confirmer ton adresse.");if(authResend)authResend.hidden=false;return;}
+      if(data.mfaRequired){pendingMfaChallenge=data.challenge;const code=window.prompt("Authentification multifacteur : entre le code à 6 chiffres de ton application ou un code de récupération.");if(!code)throw new Error("Vérification MFA annulée.");const verified=await apiRequest("/auth/mfa/verify",{method:"POST",body:JSON.stringify({challenge:pendingMfaChallenge,code,recoveryCode:code.includes("-")?code:undefined})});pendingMfaChallenge=null;await activateAccount(verified.user);return;}
       await activateAccount(data.user);
     }catch(error){setAuthMessage(error.message,true);if(error.code==="EMAIL_VERIFICATION_REQUIRED"&&authResend)authResend.hidden=false;}
     finally{authSubmit.disabled=false;}
   });
+  const mfaStatus=document.querySelector("#mfa-settings-status"),mfaStart=document.querySelector("#mfa-enroll-start"),mfaPanel=document.querySelector("#mfa-enroll-panel"),mfaSecret=document.querySelector("#mfa-secret"),mfaCode=document.querySelector("#mfa-enroll-code"),mfaConfirm=document.querySelector("#mfa-enroll-confirm"),mfaRecovery=document.querySelector("#mfa-recovery-panel"),mfaRecoveryCodes=document.querySelector("#mfa-recovery-codes"),mfaDisablePanel=document.querySelector("#mfa-disable-panel");
+  async function loadMfaStatus(){if(!mfaStatus)return;try{const data=await apiRequest("/auth/mfa/status");mfaStatus.textContent=data.enabled?"MFA activé sur ce compte.":"MFA désactivé.";mfaStart.hidden=!!data.enabled;mfaDisablePanel.hidden=!data.enabled;}catch(error){mfaStatus.textContent=error.message;}}
+  mfaStart?.addEventListener("click",async()=>{mfaStart.disabled=true;try{const data=await apiRequest("/auth/mfa/enroll/start",{method:"POST",body:"{}"});mfaSecret.textContent=data.manualEntryKey;mfaPanel.hidden=false;mfaStatus.textContent="Clé générée. Ajoute-la dans ton application d’authentification.";}catch(error){mfaStatus.textContent=error.message;}finally{mfaStart.disabled=false;}});
+  mfaConfirm?.addEventListener("click",async()=>{mfaConfirm.disabled=true;try{const data=await apiRequest("/auth/mfa/enroll/confirm",{method:"POST",body:JSON.stringify({code:mfaCode.value})});mfaRecoveryCodes.textContent=(data.recoveryCodes||[]).join("\\n");mfaRecovery.hidden=false;mfaPanel.hidden=true;mfaStatus.textContent="MFA activé. Copie tes codes de récupération maintenant.";await loadMfaStatus();}catch(error){mfaStatus.textContent=error.message;}finally{mfaConfirm.disabled=false;}});
+  document.querySelector("#mfa-disable")?.addEventListener("click",async()=>{const button=document.querySelector("#mfa-disable");button.disabled=true;try{await apiRequest("/auth/mfa/disable",{method:"POST",body:JSON.stringify({password:document.querySelector("#mfa-disable-password").value,code:document.querySelector("#mfa-disable-code").value})});mfaRecovery.hidden=true;mfaStatus.textContent="MFA désactivé.";await loadMfaStatus();}catch(error){mfaStatus.textContent=error.message;}finally{button.disabled=false;}});
+  const mfaStatusObserver=document.querySelector('[data-view="settings"]');mfaStatusObserver?.addEventListener("click",loadMfaStatus);
   logoutButton.addEventListener("click",async()=>{
     try{await apiRequest("/auth/logout",{method:"POST",body:"{}"});}catch{}
     cloudReady=false;accountUser=null;workspaceRevision=0;organizationData=null;authGate.hidden=false;profileName.textContent="Mon espace";profileMeta.textContent="Session locale";logoutButton.hidden=true;setAuthMode("login");notify("Vous êtes déconnecté.");

@@ -1,4 +1,5 @@
 import { createMission, createMissionFromTask, getMission, listMissions } from "./core/mission-service.mjs";
+import { resumeMission } from "./core/mission-recovery.mjs";
 import { createResearchMission } from "./core/research-mission.mjs";
 import { createCloudflareAiProvider } from "./core/providers.mjs";
 
@@ -321,6 +322,13 @@ export default {
         }
         if(path==="/api/missions" && request.method==="GET") {
           return response({missions:await listMissions(env,user.id)});
+        }
+        if(path.startsWith("/api/missions/") && path.endsWith("/resume") && request.method==="POST") {
+          const missionId=path.slice("/api/missions/".length,-"/resume".length);
+          if(!missionId || missionId.includes("/"))return response({error:"Mission introuvable."},404);
+          const result=await resumeMission(env,user.id,missionId);
+          if(!result.ok)return response({error:result.error.message,code:result.error.code},result.status);
+          return response({mission:result.mission,replayed:false},result.status);
         }
         if(path==="/api/missions/research" && request.method==="POST") {
           const raw=await request.text();

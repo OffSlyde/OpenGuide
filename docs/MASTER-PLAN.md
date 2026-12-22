@@ -127,16 +127,16 @@ This section is a factual snapshot, not a release claim.
 | #3 | Mobile-first navigation and UX improvements | Open draft; not merged |
 | #5 | Mission-first architecture, D1 audit and documentation | Open draft; not merged |
 | #6 | First mission runtime, planner, provider adapter, arithmetic tool and migration | Open draft; core CI reported green; not merged |
-| #8 | Worker-handler integration tests using disposable SQLite | Open draft; 32 core/integration tests passed in latest run, but browser-smoke step failed because Node interpreted backend/worker.js as CommonJS while it uses ES module syntax |
+| #8 | Worker-handler integration tests using disposable SQLite | Open draft; latest CI passed: 32 core/integration tests plus 4 browser smoke tests on desktop Chromium and mobile WebKit. The Node ES-module test configuration fix is included; not merged |
 | #9 | Mission workspace UI | Open draft; latest browser-smoke run reported green; based on PR #6 branch; not merged |
 
 No mission runtime migration has been applied to production and no mission workspace has been deployed to the public site.
 
 ### Current first vertical slice
 
-The first runtime supports a narrow arithmetic mission using a server-registered math.calculate tool. It can validate a model-proposed plan, execute one arithmetic step, independently verify the result and persist mission history in the proposed schema.
+The first runtime supports a narrow arithmetic mission using a server-registered math.calculate tool. It can validate a model-proposed plan, execute one arithmetic step, independently verify the result and persist mission history in the proposed schema. The current CI has passed the core tests and the Worker-handler integration suite against disposable SQLite, plus desktop/mobile browser smoke tests.
 
-It is a technical proof of the mission lifecycle, not yet a professional métier skill.
+This is a technical proof of the mission lifecycle, not yet a professional métier skill. It has not been merged or deployed; the migration remains unapplied in production.
 
 ## 6. Roadmap and exit criteria
 
@@ -153,8 +153,8 @@ It is a technical proof of the mission lifecycle, not yet a professional métier
 
 ### Phase 1 — Stabilize the current foundation
 
-- [ ] Fix the Node.js ES module test configuration for the Worker integration suite.
-- [ ] Obtain green CI on the current heads of the relevant PRs.
+- [x] Fix the Node.js ES module test configuration for the Worker integration suite.
+- [x] Obtain green CI on the current heads of PRs #6, #8 and #9.
 - [ ] Review PRs #3, #5, #6, #8 and #9 for correctness and branch dependencies.
 - [ ] Complete authorization and tenant-isolation review.
 - [ ] Review migration 0003 against a disposable D1 database.

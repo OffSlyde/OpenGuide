@@ -17,7 +17,7 @@ async function currentUser(request,env) {
   const token=(request.headers.get("Cookie")||"").split(";").map(v=>v.trim()).find(v=>v.startsWith("og_session="))?.slice(11);
   if(!token)return null;
   const hash=await sha256(token);
-  const row=await env.DB.prepare("SELECT users.id, users.email, users.created_at FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.token_hash=? AND sessions.expires_at>?").bind(hash,new Date().toISOString()).first();
+  const row=await env.DB.prepare("SELECT users.id, users.email, users.created_at, users.first_name AS firstName, users.last_name AS lastName, users.display_name AS displayName, users.profession, users.bio, users.avatar_data AS avatarData FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.token_hash=? AND sessions.expires_at>?").bind(hash,new Date().toISOString()).first();
   return row||null;
 }
 async function createSession(userId,env) {
@@ -37,14 +37,17 @@ async function authRoute(request,env,path) {
     const body=await request.json();
     const email=String(body.email||"").trim().toLowerCase();
     const password=String(body.password||"");
+    const firstName=String(body.firstName||"").trim(),lastName=String(body.lastName||"").trim(),displayName=String(body.displayName||"").trim(),profession=String(body.profession||"").trim();
+    if(firstName.length<1||firstName.length>60||lastName.length<1||lastName.length>60)return response({error:"Indique ton prénom et ton nom (60 caractères maximum chacun)."},400);
+    if(displayName.length<2||displayName.length>60||profession.length>100)return response({error:"Nom public ou profession invalide."},400);
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)return response({error:"Adresse e-mail invalide."},400);
     if(password.length<12||password.length>128)return response({error:"Le mot de passe doit contenir entre 12 et 128 caractères."},400);
     const exists=await env.DB.prepare("SELECT id FROM users WHERE email=?").bind(email).first();
     if(exists)return response({error:"Un compte existe déjà avec cette adresse."},409);
     const id=crypto.randomUUID(), salt=randomToken(16), hash=await passwordHash(password,salt);
-    await env.DB.prepare("INSERT INTO users (id,email,password_hash,created_at) VALUES (?,?,?,?)").bind(id,email,salt+":"+hash,new Date().toISOString()).run();
+    await env.DB.prepare("INSERT INTO users (id,email,password_hash,created_at,first_name,last_name,display_name,profession) VALUES (?,?,?,?,?,?,?,?)").bind(id,email,salt+":"+hash,new Date().toISOString(),firstName,lastName,displayName,profession).run();
     const token=await createSession(id,env);
-    return response({user:{id,email}},201,{"Set-Cookie":cookie("og_session",token,SESSION_DAYS*86400)});
+    return response({user:{id,email,firstName,lastName,displayName,profession,bio:"",avatarData:""}},201,{"Set-Cookie":cookie("og_session",token,SESSION_DAYS*86400)});
   }
   if(path==="/api/auth/login" && request.method==="POST") {
     const body=await request.json();
@@ -66,6 +69,25 @@ async function authRoute(request,env,path) {
     const user=await currentUser(request,env);
     return user?response({user}):response({user:null},401);
   }
+  if(path==="/api/profile" && request.method==="GET") {
+    const user=await currentUser(request,env);
+    if(!user)return response({error:"Connexion requise."},401);
+    return response({profile:user});
+  }
+  if(path==="/api/profile" && request.method==="PUT") {
+    const user=await currentUser(request,env);
+    if(!user)return response({error:"Connexion requise."},401);
+    const body=await request.json();
+    const firstName=String(body.firstName||"").trim(),lastName=String(body.lastName||"").trim();
+    const displayName=String(body.displayName||"").trim(),profession=String(body.profession||"").trim(),bio=String(body.bio||"").trim();
+    const avatarData=String(body.avatarData||"");
+    if(firstName.length<1||firstName.length>60||lastName.length<1||lastName.length>60)return response({error:"Prénom et nom obligatoires (60 caractères maximum)."},400);
+    if(displayName.length<2||displayName.length>60||profession.length>100||bio.length>500)return response({error:"Nom public, profession ou présentation trop longue."},400);
+    if(avatarData && (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(avatarData)||avatarData.length>260000))return response({error:"Photo invalide. Choisis une image de moins de 180 Ko après compression."},400);
+    await env.DB.prepare("UPDATE users SET first_name=?,last_name=?,display_name=?,profession=?,bio=?,avatar_data=? WHERE id=?").bind(firstName,lastName,displayName,profession,bio,avatarData,user.id).run();
+    const profile=await env.DB.prepare("SELECT id,email,first_name AS firstName,last_name AS lastName,display_name AS displayName,profession,bio,avatar_data AS avatarData FROM users WHERE id=?").bind(user.id).first();
+    return response({ok:true,profile});
+  }
   return null;
 }
 
@@ -76,11 +98,11 @@ async function organizationRoute(request,env,path) {
   if(path==="/api/organization" && request.method==="GET") {
     if(!membership)return response({organization:null,members:[],posts:[]});
     const [members,posts,comments,sharedProjects,sharedDocuments]=await Promise.all([
-      env.DB.prepare("SELECT u.email,m.role,m.joined_at AS joinedAt FROM organization_members m JOIN users u ON u.id=m.user_id WHERE m.organization_id=? ORDER BY m.joined_at").bind(membership.id).all(),
-      env.DB.prepare("SELECT p.id,p.title,p.body,p.created_at AS createdAt,p.updated_at AS updatedAt,u.email AS authorEmail,p.user_id AS userId FROM shared_posts p JOIN users u ON u.id=p.user_id WHERE p.organization_id=? ORDER BY p.created_at DESC LIMIT 100").bind(membership.id).all(),
-      env.DB.prepare("SELECT c.id,c.post_id AS postId,c.body,c.created_at AS createdAt,u.email AS authorEmail,c.user_id AS userId FROM shared_comments c JOIN users u ON u.id=c.user_id WHERE c.organization_id=? ORDER BY c.created_at ASC").bind(membership.id).all(),
+      env.DB.prepare("SELECT u.id,u.display_name AS displayName,u.first_name AS firstName,u.last_name AS lastName,u.profession,u.avatar_data AS avatarData,m.role,m.joined_at AS joinedAt FROM organization_members m JOIN users u ON u.id=m.user_id WHERE m.organization_id=? ORDER BY m.joined_at").bind(membership.id).all(),
+      env.DB.prepare("SELECT p.id,p.title,p.body,p.created_at AS createdAt,p.updated_at AS updatedAt,COALESCE(NULLIF(u.display_name,''),NULLIF(u.first_name,''),'Membre') AS authorName,u.profession AS authorProfession,u.avatar_data AS authorAvatar,p.user_id AS userId FROM shared_posts p JOIN users u ON u.id=p.user_id WHERE p.organization_id=? ORDER BY p.created_at DESC LIMIT 100").bind(membership.id).all(),
+      env.DB.prepare("SELECT c.id,c.post_id AS postId,c.body,c.created_at AS createdAt,COALESCE(NULLIF(u.display_name,''),NULLIF(u.first_name,''),'Membre') AS authorName,u.avatar_data AS authorAvatar,c.user_id AS userId FROM shared_comments c JOIN users u ON u.id=c.user_id WHERE c.organization_id=? ORDER BY c.created_at ASC").bind(membership.id).all(),
       env.DB.prepare("SELECT id,name,description,created_at AS createdAt,updated_at AS updatedAt FROM shared_projects WHERE organization_id=? ORDER BY updated_at DESC").bind(membership.id).all(),
-      env.DB.prepare("SELECT d.id,d.shared_project_id AS projectId,d.title,d.body,d.created_at AS createdAt,d.updated_at AS updatedAt,u.email AS authorEmail,d.user_id AS userId FROM shared_documents d JOIN users u ON u.id=d.user_id WHERE d.organization_id=? ORDER BY d.updated_at DESC LIMIT 500").bind(membership.id).all()
+      env.DB.prepare("SELECT d.id,d.shared_project_id AS projectId,d.title,d.body,d.created_at AS createdAt,d.updated_at AS updatedAt,COALESCE(NULLIF(u.display_name,''),NULLIF(u.first_name,''),'Membre') AS authorName,u.avatar_data AS authorAvatar,d.user_id AS userId FROM shared_documents d JOIN users u ON u.id=d.user_id WHERE d.organization_id=? ORDER BY d.updated_at DESC LIMIT 500").bind(membership.id).all()
     ]);
     const commentsByPost={};for(const comment of comments.results||[]){(commentsByPost[comment.postId] ||= []).push(comment);}
     return response({organization:membership,members:members.results||[],posts:(posts.results||[]).map(post=>({...post,comments:commentsByPost[post.id]||[]})),sharedProjects:sharedProjects.results||[],sharedDocuments:sharedDocuments.results||[]});

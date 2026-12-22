@@ -248,7 +248,7 @@ test("resume endpoint recovers an abandoned mission without rerunning verified s
     assert.equal(created.status, 201);
     const missionId = (await json(created)).mission.id;
     const stale = new Date(Date.now() - 180000).toISOString();
-    db.raw.prepare("undefined").run(stale, missionId);
+    db.raw.prepare("UPDATE missions SET status='running',updated_at=?,lease_token=NULL,lease_expires_at=NULL WHERE id=?").run(stale, missionId);
     db.raw.prepare("UPDATE mission_steps SET status='running',output_json=NULL,verification_json=NULL,completed_at=NULL,attempt_count=1,updated_at=? WHERE mission_id=? AND step_order=2").run(stale, missionId);
     const firstBefore = db.raw.prepare("SELECT output_json,attempt_count FROM mission_steps WHERE mission_id=? AND step_order=1").get(missionId);
     const resumed = await worker.fetch(apiRequest("/api/missions/" + missionId + "/resume", { method: "POST", token }), env);
@@ -280,7 +280,7 @@ test("concurrent recovery requests cannot both acquire the same mission lease", 
       method: "POST", token, key: "concurrent-recovery", body: { task: "Calcule 7 plus 8" }
     }), env);
     const missionId = (await json(created)).mission.id;
-    db.raw.prepare("undefined")
+    db.raw.prepare("UPDATE missions SET status='running',updated_at=?,lease_token=NULL,lease_expires_at=NULL WHERE id=?")
       .run(new Date(Date.now() - 180000).toISOString(), missionId);
     const request = () => worker.fetch(apiRequest("/api/missions/" + missionId + "/resume", { method: "POST", token }), env);
     const results = await Promise.all([request(), request()]);

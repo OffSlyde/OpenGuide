@@ -1,4 +1,5 @@
 import { createMission, createMissionFromTask, getMission, listMissions } from "./core/mission-service.mjs";
+import { createResearchMission } from "./core/research-mission.mjs";
 import { createCloudflareAiProvider } from "./core/providers.mjs";
 
 const ORIGIN = "https://openguide.7dwmf9z454.workers.dev";
@@ -320,6 +321,20 @@ export default {
         }
         if(path==="/api/missions" && request.method==="GET") {
           return response({missions:await listMissions(env,user.id)});
+        }
+        if(path==="/api/missions/research" && request.method==="POST") {
+          const raw=await request.text();
+          if(raw.length>8000)return response({error:"Demande trop volumineuse."},413);
+          let body;try{body=JSON.parse(raw);}catch{return response({error:"Corps JSON invalide."},400);}
+          if(!body || typeof body!=="object" || Array.isArray(body) || Object.keys(body).length!==1 || !body.research) {
+            return response({error:"Envoie uniquement un objet research versionné."},400);
+          }
+          const suppliedKey=request.headers.get("Idempotency-Key");
+          if(suppliedKey && (suppliedKey.length>128 || !/^[A-Za-z0-9._:-]+$/.test(suppliedKey)))return response({error:"Clé d’idempotence invalide."},400);
+          const idempotencyKey=suppliedKey||crypto.randomUUID();
+          const result=await createResearchMission(env,user.id,body.research,idempotencyKey);
+          if(!result.ok)return response({error:result.error.message,code:result.error.code},result.status);
+          return response({mission:result.mission,replayed:!!result.replayed},result.status);
         }
         if(path==="/api/missions" && request.method==="POST") {
           const raw=await request.text();

@@ -772,7 +772,7 @@ document.addEventListener("DOMContentLoaded", () => {
     authSubmit.innerHTML=mode==="login"?'Se connecter <span>↗</span>':'Créer mon compte <span>↗</span>';
     authPassword.autocomplete=mode==="login"?"current-password":"new-password";
     if(registerFields){registerFields.hidden=mode!=="register";[authFirstName,authLastName,authDisplayName].forEach(input=>{if(input)input.required=mode==="register";});}
-    authHelp.textContent=mode==="login"?"Connectez-vous pour retrouver votre espace.":"12 caractères minimum. Utilisez un mot de passe unique.";
+    if(authHelp)authHelp.hidden=mode!=="register";
     authTitle.textContent=mode==="login"?"Retrouvez votre espace de travail.":"Créez votre espace professionnel.";
     if(authIntro)authIntro.textContent=mode==="login"?"Connectez-vous pour retrouver vos projets et documents sur tous vos appareils.":"Créez votre compte pour sauvegarder vos projets et retrouver vos documents sur tous vos appareils.";
     setAuthMessage("");

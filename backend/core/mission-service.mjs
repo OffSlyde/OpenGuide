@@ -33,7 +33,8 @@ export async function createMission(env, userId, body, idempotencyKey) {
   } catch (error) {
     if (idempotencyKey) {
       const existing = await getMissionByIdempotencyKey(env,userId,idempotencyKey);
-      if (existing) return { ok: true, status: 200, mission: existing, replayed: true };
+      if (existing && existing.title === title && JSON.stringify(existing.input) === JSON.stringify(input)) return { ok: true, status: 200, mission: existing, replayed: true };
+      if (existing) return { ok: false, status: 409, error: { code: "IDEMPOTENCY_CONFLICT", message: "Cette clé d’idempotence a déjà été utilisée pour une autre mission." } };
     }
     throw error;
   }

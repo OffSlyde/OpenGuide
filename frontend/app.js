@@ -1069,10 +1069,12 @@ document.addEventListener("DOMContentLoaded", () => {
           card.append(missionElement("strong","research-evidence-value",item.value||"Valeur non précisée"));
           card.append(missionElement("p","research-evidence-excerpt","« "+(item.excerpt||"Extrait non disponible")+" »"));
           if(source){
-            card.append(missionElement("p","research-source-meta",(source.publisher||"Éditeur non précisé")+" · Publication : "+missionDate(source.publishedAt)+" · Collecte simulée : "+missionDate(source.retrievedAt)));
+            const scopeLabel=source.scope&&typeof source.scope==="object"?Object.entries(source.scope).map(([key,value])=>key+": "+String(value)).join(" · "):"Portée non précisée";
+            card.append(missionElement("strong","research-source-title",source.title||"Référence sans titre"));
+            card.append(missionElement("p","research-source-meta",(source.publisher||"Éditeur non précisé")+" · Publication : "+missionDate(source.publishedAt)+" · Collecte simulée : "+missionDate(source.retrievedAt)+" · Portée : "+scopeLabel));
             const safeUrl=safeResearchUrl(source.url);
             if(safeUrl){
-              const link=missionElement("a","research-source-link",source.title||"Consulter la référence");
+              const link=missionElement("a","research-source-link","Ouvrir la référence");
               link.href=safeUrl;link.target="_blank";link.rel="noopener noreferrer";
               card.append(link);
             }else{

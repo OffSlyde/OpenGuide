@@ -199,6 +199,19 @@
             <div class="profile-form-footer"><p id="profile-status" role="status"></p><button class="primary-button" id="profile-save" type="submit">Enregistrer mon profil</button></div>
           </form>
         </section>
+        <section class="surface settings-card">
+          <div class="settings-section-heading"><div><strong>Authentification multifacteur (MFA)</strong><p>Protégez votre compte avec une application compatible TOTP (Aegis, Google Authenticator, 2FAS…).</p></div></div>
+          <div id="mfa-settings-status" role="status">Chargement de l’état MFA…</div>
+          <button type="button" class="primary-button" id="mfa-enroll-start">Configurer une application d’authentification</button>
+          <div id="mfa-enroll-panel" hidden>
+            <p>Ajoutez cette clé dans votre application, puis saisissez le code à 6 chiffres :</p>
+            <code id="mfa-secret"></code>
+            <label for="mfa-enroll-code">Code de l’application</label><input id="mfa-enroll-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}">
+            <button type="button" class="primary-button" id="mfa-enroll-confirm">Activer le MFA</button>
+          </div>
+          <div id="mfa-recovery-panel" hidden><strong>Codes de récupération — à conserver en lieu sûr</strong><p>Chaque code ne peut être utilisé qu’une seule fois. Ils ne seront plus affichés.</p><pre id="mfa-recovery-codes"></pre></div>
+          <div id="mfa-disable-panel" hidden><label for="mfa-disable-password">Mot de passe actuel</label><input id="mfa-disable-password" type="password" autocomplete="current-password"><label for="mfa-disable-code">Code de l’application</label><input id="mfa-disable-code" inputmode="numeric" maxlength="6"><button type="button" class="text-button" id="mfa-disable">Désactiver le MFA</button></div>
+        </section>
         <div class="surface settings-card"><strong>Sauvegarde de votre espace</strong><p>Exportez vos projets et documents dans un fichier de sauvegarde. Vous pourrez ensuite le réimporter sur cet appareil ou sur un autre navigateur.</p><div class="backup-actions"><button class="primary-button" id="export-backup">Télécharger ma sauvegarde</button><label class="secondary-button import-label" for="import-backup">Importer une sauvegarde</label><input id="import-backup" type="file" accept=".json,application/json" hidden></div><p class="backup-note">La sauvegarde contient le texte de vos documents et les informations de vos projets. Les fichiers PDF originaux ne sont pas inclus : seuls les textes extraits sont sauvegardés. Conservez ce fichier dans un endroit sûr.</p><p id="backup-status" class="backup-status" role="status"></p></div><div class="surface settings-card settings-secondary"><strong>Stockage actuel</strong><p>Votre compte et vos projets sont stockés dans la base OpenGuide située dans l’Union européenne. Une copie locale est conservée pour faciliter le travail hors connexion.</p></div></section>
       </div>
       <footer class="app-footer"><span>OpenGuide <b>·</b> Prototype en développement</span><span>Une intelligence au service du travail.</span></footer>

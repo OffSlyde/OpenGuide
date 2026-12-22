@@ -370,6 +370,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
     pendingDocumentDeleteId=null;
+    markDeleted("document",activeId);
     documents=documents.filter(item=>item.id!==activeId);activeId=null;
     if(persistDocuments()){
       titleInput.value="";bodyInput.value="";titleInput.disabled=true;bodyInput.disabled=true;formatButtons.forEach(button=>button.disabled=true);if(previewButton)previewButton.disabled=true;if(projectSelect){projectSelect.value="";projectSelect.disabled=true;}
@@ -526,6 +527,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Projets : sauvegarde locale, indépendante de la session.
   const PROJECT_KEY="openguide.projects.v1";
+  const DELETION_KEY="openguide.deletions.v1";
+  let workspaceDeletions=[];
+  try{const saved=JSON.parse(localStorage.getItem(DELETION_KEY)||"[]");workspaceDeletions=Array.isArray(saved)?saved:[];}catch{workspaceDeletions=[];}
+  function saveDeletions(){localStorage.setItem(DELETION_KEY,JSON.stringify(workspaceDeletions));}
+  function markDeleted(itemType,itemId){if(!workspaceDeletions.some(x=>x.itemType===itemType&&x.itemId===itemId)){workspaceDeletions.push({itemType,itemId,deletedAt:Date.now()});saveDeletions();}}
+  function applyDeletions(ps,ds,xs){const pids=new Set(xs.filter(x=>x.itemType==="project").map(x=>x.itemId)),dids=new Set(xs.filter(x=>x.itemType==="document").map(x=>x.itemId));return{projects:ps.filter(x=>!pids.has(x.id)),documents:ds.filter(x=>!dids.has(x.id)).map(x=>pids.has(x.projectId)?{...x,projectId:"",projectName:""}:x)};}
   const projectGrid=document.querySelector("#project-grid");
   const projectForm=document.querySelector("#project-form");
   const projectName=document.querySelector("#project-name");
@@ -583,6 +590,7 @@ document.addEventListener("DOMContentLoaded", () => {
           notify("Appuyez une seconde fois sur « Confirmer ? » pour supprimer ce projet.");
           return;
         }
+        markDeleted("project",project.id);
         projects=projects.filter(item=>item.id!==project.id);
         documents.forEach(doc=>{if(doc.projectId===project.id){doc.projectId="";doc.projectName="";}});
         persistDocuments();
@@ -775,7 +783,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   async function syncWorkspace(){
     if(!cloudReady||!accountUser)return;
-    const payload={baseRevision:workspaceRevision,projects,documents:documents.map(d=>({id:d.id,projectId:d.projectId||"",title:d.title||"Document sans titre",body:d.body||"",history:Array.isArray(d.history)?d.history.slice(0,20):[],createdAt:d.createdAt||d.updatedAt,updatedAt:d.updatedAt||Date.now()}))};
+    const payload={baseRevision:workspaceRevision,projects,documents:documents.map(d=>({id:d.id,projectId:d.projectId||"",title:d.title||"Document sans titre",body:d.body||"",history:Array.isArray(d.history)?d.history.slice(0,20):[],createdAt:d.createdAt||d.updatedAt,updatedAt:d.updatedAt||Date.now()})),deletions:workspaceDeletions};
     const result=await apiRequest("/workspace/sync",{method:"PUT",body:JSON.stringify(payload)});
     if(Number.isInteger(result.revision))workspaceRevision=result.revision;
     return result;
@@ -801,9 +809,13 @@ document.addEventListener("DOMContentLoaded", () => {
     const serverDocuments=(remote.documents||[]).map(normalizeDocument);
     const localProjects=projects.map(normalizeProject);
     const localDocuments=documents.map(normalizeDocument);
-    projects=mergeByFreshness(serverProjects,localProjects,"id");
-    documents=mergeByFreshness(serverDocuments,localDocuments,"id");
+    const combined=new Map();
+    for(const x of [...(remote.deletions||[]),...workspaceDeletions])if(x&&["project","document"].includes(x.itemType)&&typeof x.itemId==="string"){const k=x.itemType+":"+x.itemId;if(!combined.has(k))combined.set(k,{itemType:x.itemType,itemId:x.itemId,deletedAt:asTime(x.deletedAt)});}
+    workspaceDeletions=[...combined.values()];
+    const merged=applyDeletions(mergeByFreshness(serverProjects,localProjects,"id"),mergeByFreshness(serverDocuments,localDocuments,"id"),workspaceDeletions);
+    projects=merged.projects;documents=merged.documents;
     documents.forEach(doc=>{doc.projectName=projects.find(project=>project.id===doc.projectId)?.name||"";});
+    saveDeletions();
     localStorage.setItem(PROJECT_KEY,JSON.stringify(projects));
     localStorage.setItem(DOC_KEY,JSON.stringify(documents));
     renderProjects();renderDocuments();

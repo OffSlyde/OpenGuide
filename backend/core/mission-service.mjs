@@ -17,7 +17,7 @@ export async function createMission(env, userId, body, idempotencyKey) {
   const missionId = crypto.randomUUID();
   const stepId = crypto.randomUUID();
   const createdAt = now();
-  const plan = createMissionPlan(title, input);
+  const plan = createMissionPlan(title, input, stepId);
   const planJson = JSON.stringify(plan);
   const inputJson = JSON.stringify(input);
 

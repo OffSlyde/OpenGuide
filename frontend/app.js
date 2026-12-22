@@ -1019,6 +1019,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const missionDetailSubtitle=document.querySelector("#mission-detail-subtitle");
   let selectedMissionId=null;
   let pendingMissionRequest=null;
+  let pendingResearchRequest=null;
   const missionStatusLabels={planning:"Préparation",running:"Exécution",verifying:"Vérification",completed:"Terminée",failed:"Échec",awaiting_input:"En attente d’informations",awaiting_approval:"En attente d’approbation",cancelled:"Annulée"};
   function missionElement(tag,className,text){
     const node=document.createElement(tag);
@@ -1030,6 +1031,60 @@ document.addEventListener("DOMContentLoaded", () => {
     if(!value)return "Date inconnue";
     const date=new Date(value);
     return Number.isNaN(date.getTime())?"Date inconnue":new Intl.DateTimeFormat("fr-FR",{dateStyle:"medium",timeStyle:"short"}).format(date);
+  }
+  const researchStatusLabels={
+    supported:"Éléments concordants",
+    partially_supported:"Éléments partiellement étayés",
+    conflicting:"Sources contradictoires",
+    outdated:"Informations potentiellement obsolètes",
+    not_found:"Aucune preuve exploitable",
+    requires_expert_review:"Vérification humaine nécessaire"
+  };
+  function safeResearchUrl(value){
+    try{
+      const url=new URL(value);
+      return url.protocol==="https:"&&!url.username&&!url.password?url.href:null;
+    }catch{return null;}
+  }
+  function renderResearchReport(report){
+    if(!report||typeof report!=="object")return;
+    const section=missionElement("section","research-report");
+    const status=report.status||"not_found";
+    const header=missionElement("div","research-report-heading");
+    header.append(missionElement("span","mission-overline","ÉTAT DES PREUVES"),missionElement("strong","research-status research-status-"+status,researchStatusLabels[status]||"Statut inconnu"));
+    section.append(header);
+    section.append(missionElement("p","research-demo-disclaimer","Rapport issu de sources fictives de démonstration. Aucune page Web réelle n’a été consultée."));
+    if(!Array.isArray(report.claims)||!report.claims.length){
+      section.append(missionElement("p","mission-history-empty","Aucune affirmation n’a pu être étayée par les sources de démonstration."));
+    }else{
+      const sourceById=new Map((Array.isArray(report.sources)?report.sources:[]).map(source=>[source.id,source]));
+      report.claims.forEach(claim=>{
+        const claimCard=missionElement("article","research-claim-card");
+        claimCard.append(missionElement("strong","research-claim-title",claim.text||"Affirmation sans titre"));
+        claimCard.append(missionElement("span","research-status research-status-"+(claim.status||"not_found"),researchStatusLabels[claim.status]||"Statut inconnu"));
+        const evidence=Array.isArray(claim.evidence)?claim.evidence:[];
+        evidence.forEach(item=>{
+          const source=sourceById.get(item.sourceId);
+          const card=missionElement("div","research-evidence-card");
+          card.append(missionElement("strong","research-evidence-value",item.value||"Valeur non précisée"));
+          card.append(missionElement("p","research-evidence-excerpt","« "+(item.excerpt||"Extrait non disponible")+" »"));
+          if(source){
+            card.append(missionElement("p","research-source-meta",(source.publisher||"Éditeur non précisé")+" · Publication : "+missionDate(source.publishedAt)+" · Collecte simulée : "+missionDate(source.retrievedAt)));
+            const safeUrl=safeResearchUrl(source.url);
+            if(safeUrl){
+              const link=missionElement("a","research-source-link",source.title||"Consulter la référence");
+              link.href=safeUrl;link.target="_blank";link.rel="noopener noreferrer";
+              card.append(link);
+            }else{
+              card.append(missionElement("small","mission-error-code","Lien source indisponible ou non sécurisé."));
+            }
+          }
+          claimCard.append(card);
+        });
+        section.append(claimCard);
+      });
+    }
+    missionDetail.append(section);
   }
   function renderMissionDetail(mission){
     if(!missionDetail||!mission)return;
@@ -1050,7 +1105,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const row=missionElement("div","mission-step");
         row.append(missionElement("span","mission-step-number",String(index+1)),missionElement("div","mission-step-copy"));
         const copy=row.querySelector(".mission-step-copy");
-        copy.append(missionElement("strong","",step.toolId==="math.calculate"?"Calculer le résultat":"Étape "+(index+1)));
+        copy.append(missionElement("strong","",step.toolId==="math.calculate"?"Calculer le résultat":step.toolId==="research.evidence"?"Comparer les sources":"Étape "+(index+1)));
         if(step.input&&typeof step.input.left==="number"&&typeof step.input.right==="number"){
           const symbols={add:"+",subtract:"−",multiply:"×",divide:"÷"};
           copy.append(missionElement("small","",new Intl.NumberFormat("fr-FR").format(step.input.left)+" "+(symbols[step.input.operation]||"·")+" "+new Intl.NumberFormat("fr-FR").format(step.input.right)));
@@ -1060,6 +1115,7 @@ document.addEventListener("DOMContentLoaded", () => {
       });
       missionDetail.append(plan);
     }
+    if(mission.toolId==="research.evidence")renderResearchReport(mission.result);
     if(mission.result&&typeof mission.result.value==="number"){
       const result=missionElement("section","mission-result-value");
       result.append(missionElement("span","mission-overline","RÉSULTAT"),missionElement("strong","",new Intl.NumberFormat("fr-FR",{maximumFractionDigits:10}).format(mission.result.value)));
@@ -1067,16 +1123,18 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     if(mission.verification){
       const verified=mission.verification.passed===true;
+      const isResearch=mission.toolId==="research.evidence";
       const panel=missionElement("div","mission-verification "+(verified?"verified":"not-verified"));
       panel.append(missionElement("span","",verified?"✓":"!"),missionElement("div",""));
       const copy=panel.querySelector("div");
-      copy.append(missionElement("strong","",verified?"Résultat vérifié":"Vérification non validée"),missionElement("small","",Array.isArray(mission.verification.checks)?mission.verification.checks.join(" · "):"Contrôle du résultat"));
+      copy.append(missionElement("strong","",isResearch?(verified?"Intégrité du rapport vérifiée":"Intégrité du rapport non validée"):(verified?"Résultat vérifié":"Vérification non validée")));
+      copy.append(missionElement("small","",isResearch?"Le contrôle confirme les liens entre sources et extraits, pas la véracité des affirmations.":Array.isArray(mission.verification.checks)?mission.verification.checks.join(" · "):"Contrôle du résultat"));
       missionDetail.append(panel);
     }
     if(mission.errorCode)missionDetail.append(missionElement("p","mission-error-code","Code : "+mission.errorCode));
     missionDetail.append(missionElement("p","mission-updated","Dernière mise à jour : "+missionDate(mission.updatedAt)));
   }
-  function renderMissionHistory(items){
+    function renderMissionHistory(items){
     if(!missionHistory)return;
     missionHistory.replaceChildren();
     if(!Array.isArray(items)||!items.length){missionHistory.append(missionElement("p","mission-history-empty","Aucune mission pour le moment. Votre historique apparaîtra ici."));return;}
@@ -1115,6 +1173,64 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelector('[data-view="missions"]')?.addEventListener("click",openMissionView);
   document.querySelectorAll('[data-go="missions"]').forEach(button=>button.addEventListener("click",openMissionView));
   document.querySelector("#refresh-missions")?.addEventListener("click",loadMissionHistory);
+  const researchForm=document.querySelector("#research-task-form");
+  const researchQuestionInput=document.querySelector("#research-question");
+  const researchMetier=document.querySelector("#research-metier");
+  const researchScope=document.querySelector("#research-scope");
+  const researchScopeLabel=document.querySelector("#research-scope-label");
+  const researchSubmit=document.querySelector("#research-submit");
+  const researchFeedback=document.querySelector("#research-feedback");
+  const mathModeButton=document.querySelector("#mission-mode-math");
+  const researchModeButton=document.querySelector("#mission-mode-research");
+  function setMissionMode(mode){
+    const isResearch=mode==="research";
+    missionForm.hidden=isResearch;
+    researchForm.hidden=!isResearch;
+    mathModeButton.classList.toggle("is-active",!isResearch);
+    researchModeButton.classList.toggle("is-active",isResearch);
+    mathModeButton.setAttribute("aria-pressed",String(!isResearch));
+    researchModeButton.setAttribute("aria-pressed",String(isResearch));
+  }
+  mathModeButton?.addEventListener("click",()=>setMissionMode("math"));
+  researchModeButton?.addEventListener("click",()=>setMissionMode("research"));
+  researchMetier?.addEventListener("change",()=>{
+    const automotive=researchMetier.value==="automotive";
+    researchScopeLabel.textContent=automotive?"Véhicule / modèle concerné":"Pays ou juridiction concernée";
+    researchScope.value=automotive?"DemoCar 2020":"FR";
+    researchScope.placeholder=automotive?"Ex. : marque, modèle et année":"Ex. : FR";
+    researchQuestionInput.placeholder=automotive?"Ex. : Quel est l’intervalle de remplacement du liquide de frein ?":"Ex. : Quelles informations doit contenir un compte rendu de réunion ?";
+  });
+  document.querySelector("#research-example")?.addEventListener("click",()=>{
+    researchMetier.value="automotive";
+    researchMetier.dispatchEvent(new Event("change"));
+    researchQuestionInput.value="Quel est l’intervalle de remplacement du liquide de frein ?";
+    researchScope.value="DemoCar 2020";
+    researchQuestionInput.focus();
+  });
+  researchForm?.addEventListener("submit",async event=>{
+    event.preventDefault();
+    const text=researchQuestionInput.value.trim();
+    const metier=researchMetier.value;
+    const scopeValue=researchScope.value.trim();
+    if(!text||!scopeValue){researchFeedback.textContent="Précisez la question et son contexte.";return;}
+    const question={version:1,text,metier,scope:metier==="automotive"?{vehicle:scopeValue}:{jurisdiction:scopeValue},maxSources:5};
+    const fingerprint=JSON.stringify(question);
+    if(!pendingResearchRequest||pendingResearchRequest.fingerprint!==fingerprint){
+      const key=window.crypto?.randomUUID?window.crypto.randomUUID():"research-"+Date.now()+"-"+Math.random().toString(36).slice(2);
+      pendingResearchRequest={fingerprint,key};
+    }
+    researchSubmit.disabled=true;
+    researchFeedback.textContent="Analyse des sources de démonstration et vérification des preuves…";
+    try{
+      const data=await apiRequest("/missions/research",{method:"POST",headers:{"Idempotency-Key":pendingResearchRequest.key},body:JSON.stringify({research:question})});
+      pendingResearchRequest=null;
+      renderMissionDetail(data.mission);
+      researchFeedback.textContent=data.replayed?"Rapport déjà enregistré : résultat précédent rechargé.":"Démonstration terminée. Consultez les sources et les éventuelles contradictions.";
+      await loadMissionHistory();
+    }catch(error){
+      researchFeedback.textContent=error.message||"Impossible de créer le rapport de démonstration.";
+    }finally{researchSubmit.disabled=false;}
+  });
   missionForm?.addEventListener("submit",async event=>{
     event.preventDefault();
     const task=missionTask.value.trim();

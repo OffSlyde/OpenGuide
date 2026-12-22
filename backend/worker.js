@@ -17,7 +17,7 @@ async function currentUser(request,env) {
   const token=(request.headers.get("Cookie")||"").split(";").map(v=>v.trim()).find(v=>v.startsWith("og_session="))?.slice(11);
   if(!token)return null;
   const hash=await sha256(token);
-  const row=await env.DB.prepare("SELECT users.id, users.email, users.created_at, users.first_name AS firstName, users.last_name AS lastName, users.display_name AS displayName, users.profession, users.bio, users.avatar_data AS avatarData FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.token_hash=? AND sessions.expires_at>?").bind(hash,new Date().toISOString()).first();
+  const row=await env.DB.prepare("SELECT users.id, users.email, users.created_at, users.first_name AS firstName, users.last_name AS lastName, users.display_name AS displayName, users.profession, users.bio FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.token_hash=? AND sessions.expires_at>?").bind(hash,new Date().toISOString()).first();
   return row||null;
 }
 async function createSession(userId,env) {
@@ -72,7 +72,8 @@ async function authRoute(request,env,path) {
   if(path==="/api/profile" && request.method==="GET") {
     const user=await currentUser(request,env);
     if(!user)return response({error:"Connexion requise."},401);
-    return response({profile:user});
+    const profile=await env.DB.prepare("SELECT id,email,first_name AS firstName,last_name AS lastName,display_name AS displayName,profession,bio,avatar_data AS avatarData FROM users WHERE id=?").bind(user.id).first();
+    return response({profile});
   }
   if(path==="/api/profile" && request.method==="PUT") {
     const user=await currentUser(request,env);

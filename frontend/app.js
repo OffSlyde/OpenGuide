@@ -704,7 +704,19 @@ document.addEventListener("DOMContentLoaded", () => {
   function renderCommonFeed(){
     commonFeed.replaceChildren();const posts=organizationData?.posts||[];
     if(!posts.length){const p=document.createElement("p");p.textContent="Aucun travail partagé pour le moment.";commonFeed.append(p);return;}
-    posts.forEach(post=>{const card=document.createElement("article");card.className="common-post";const title=document.createElement("strong");title.textContent=post.title;const meta=document.createElement("small");meta.textContent=post.authorEmail+" · "+dateLabel(post.createdAt);const body=document.createElement("pre");body.className="common-post-body";body.textContent=post.body;card.append(title,meta,body);if(post.userId===accountUser?.id||["owner","admin"].includes(organizationData.organization.role)){const del=document.createElement("button");del.className="text-button";del.textContent="Supprimer";del.addEventListener("click",async()=>{if(!confirm("Supprimer cette publication ?"))return;try{await apiRequest("/organization/posts/"+encodeURIComponent(post.id),{method:"DELETE"});await loadOrganization();}catch(e){notify(e.message);}});card.append(del);}commonFeed.append(card);});
+    posts.forEach(post=>{
+      const card=document.createElement("article");card.className="common-post";
+      const title=document.createElement("strong");title.textContent=post.title;
+      const meta=document.createElement("small");meta.textContent=post.authorEmail+" · "+dateLabel(post.createdAt);
+      const body=document.createElement("pre");body.className="common-post-body";body.textContent=post.body;card.append(title,meta,body);
+      const comments=document.createElement("div");comments.className="common-comments";
+      (post.comments||[]).forEach(comment=>{const item=document.createElement("div");item.className="common-comment";const author=document.createElement("strong");author.textContent=comment.authorEmail+" · "+dateLabel(comment.createdAt);const text=document.createElement("p");text.textContent=comment.body;item.append(author,text);comments.append(item);});
+      const commentForm=document.createElement("form");commentForm.className="common-comment-form";const commentInput=document.createElement("input");commentInput.maxLength=3000;commentInput.placeholder="Ajouter un commentaire…";commentInput.required=true;const commentButton=document.createElement("button");commentButton.className="secondary-button";commentButton.textContent="Commenter";commentForm.append(commentInput,commentButton);
+      commentForm.addEventListener("submit",async event=>{event.preventDefault();commentButton.disabled=true;try{await apiRequest("/organization/comments",{method:"POST",body:JSON.stringify({postId:post.id,body:commentInput.value})});await loadOrganization();}catch(e){notify(e.message);}finally{commentButton.disabled=false;}});
+      comments.append(commentForm);card.append(comments);
+      if(post.userId===accountUser?.id||["owner","admin"].includes(organizationData.organization.role)){const del=document.createElement("button");del.className="text-button";del.textContent="Supprimer";del.addEventListener("click",async()=>{if(!confirm("Supprimer cette publication ?"))return;try{await apiRequest("/organization/posts/"+encodeURIComponent(post.id),{method:"DELETE"});await loadOrganization();}catch(e){notify(e.message);}});card.append(del);}
+      commonFeed.append(card);
+    });
   }
   async function loadOrganization(){
     if(!cloudReady)return;commonLoading.hidden=false;commonNoOrg.hidden=true;commonWorkspace.hidden=true;commonLoading.textContent="Chargement de l’espace commun…";

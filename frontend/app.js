@@ -703,6 +703,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const authEmail=document.querySelector("#auth-email");
   const authPassword=document.querySelector("#auth-password");
   const authStatus=document.querySelector("#auth-status");
+  const authResend=document.querySelector("#auth-resend-verification");
   const authSubmit=document.querySelector("#auth-submit");
   const authHelp=document.querySelector("#auth-password-help");
   const authTitle=document.querySelector("#auth-title");
@@ -1005,13 +1006,24 @@ document.addEventListener("DOMContentLoaded", () => {
     await loadOrganization();
     notify("Espace synchronisé. Vous êtes connecté.");
   }
+  const verificationParams=new URLSearchParams(window.location.search);
+  if(verificationParams.get("verification")==="success"){authGate.hidden=false;setAuthMode("login");setAuthMessage("Adresse e-mail confirmée. Tu peux maintenant te connecter.");}
+  else if(verificationParams.get("verification")==="invalid"){authGate.hidden=false;setAuthMode("login");setAuthMessage("Ce lien est invalide, expiré ou déjà utilisé. Tu peux demander un nouveau lien.",true);}
+  authResend?.addEventListener("click",async()=>{
+    authResend.disabled=true;
+    try{const result=await apiRequest("/auth/resend-verification",{method:"POST",body:JSON.stringify({email:authEmail.value})});setAuthMessage(result.message||"Si un compte en attente correspond à cette adresse, un nouveau lien sera envoyé.");}
+    catch(error){setAuthMessage(error.message||"Impossible de renvoyer le lien.",true);}
+    finally{authResend.disabled=false;}
+  });
   authForm?.addEventListener("submit",async event=>{
     event.preventDefault();
-    authSubmit.disabled=true;setAuthMessage(authMode==="login"?"Connexion…":"Création du compte…");
+    authSubmit.disabled=true;if(authResend)authResend.hidden=true;
+    setAuthMessage(authMode==="login"?"Connexion…":"Création du compte…");
     try{
       const data=await apiRequest(authMode==="login"?"/auth/login":"/auth/register",{method:"POST",body:JSON.stringify(authMode==="login"?{email:authEmail.value,password:authPassword.value}:{email:authEmail.value,password:authPassword.value,firstName:authFirstName.value,lastName:authLastName.value,displayName:authDisplayName.value,profession:authProfession.value})});
+      if(data.verificationRequired){setAuthMessage(data.message||"Consulte ta boîte mail pour confirmer ton adresse.");if(authResend)authResend.hidden=false;return;}
       await activateAccount(data.user);
-    }catch(error){setAuthMessage(error.message,true);}
+    }catch(error){setAuthMessage(error.message,true);if(error.code==="EMAIL_VERIFICATION_REQUIRED"&&authResend)authResend.hidden=false;}
     finally{authSubmit.disabled=false;}
   });
   logoutButton.addEventListener("click",async()=>{

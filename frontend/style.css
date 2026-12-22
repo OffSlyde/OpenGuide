@@ -204,3 +204,5 @@
 .research-source-link{width:fit-content;color:#a9c6ed;font-size:10px;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
 .research-source-link:hover{color:#d5e3fa}
 @media(max-width:480px){.mission-mode-switch{grid-template-columns:1fr}.mission-mode-button{min-height:42px}.research-evidence-card{padding:9px}}
+
+.mission-task-form[hidden]{display:none}

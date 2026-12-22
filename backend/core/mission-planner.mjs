@@ -12,7 +12,7 @@ const SYSTEM_PROMPT = [
   "Return exactly this JSON shape:",
   '{"version":1,"objective":"...","strategy":"...","steps":[{"id":"step-1","order":1,"toolId":"math.calculate","input":{"operation":"add|subtract|multiply|divide","left":1,"right":2},"expectedOutput":{"value":"number"},"verification":"..."}]}',
   "The runtime supports 1 to 10 sequential arithmetic steps.",
-  "Use only math.calculate. For later steps, either operand may reference a prior step result using exactly {\\"fromStep\\":\\"step-id\\"}. References may only point to earlier steps. Never reference future or unknown steps. Do not invent tools or execute anything.",
+  "For later steps, an operand may refer to a prior step by providing a fromStep object containing only the earlier step ID. References must point backwards; reject unknown or future steps. Use no other tools.",
   "All numbers must be finite and within -1000000 to 1000000. Never divide by zero."
 ].join("\n");
 

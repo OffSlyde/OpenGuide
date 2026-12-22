@@ -856,16 +856,19 @@ document.addEventListener("DOMContentLoaded", () => {
         identity.append(publicName,profession);row.append(avatar,identity);
         const role=document.createElement("small");role.className="common-member-role";
         role.textContent=m.role==="owner"?"Responsable":m.role==="admin"?"Modérateur":"Membre";row.append(role);
-        if(organizationData.organization.role==="owner" && m.role!=="owner"){
+        if((organizationData.organization.role==="owner" && m.role!=="owner") || (organizationData.organization.role==="admin" && m.role==="member")){
           const controls=document.createElement("div");controls.className="common-member-controls";
-          const select=document.createElement("select");select.setAttribute("aria-label","Rôle de "+name);
-          [["member","Membre"],["admin","Modérateur"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;select.append(option);});
-          select.value=m.role==="admin"?"admin":"member";
-          const save=document.createElement("button");save.type="button";save.className="text-button";save.textContent="Appliquer";
-          save.addEventListener("click",async()=>{save.disabled=true;try{await apiRequest("/organization/members/"+encodeURIComponent(m.id)+"/role",{method:"PUT",body:JSON.stringify({role:select.value})});await loadOrganization();notify("Rôle mis à jour.");}catch(error){notify(error.message);save.disabled=false;}});
+          if(organizationData.organization.role==="owner"){
+            const select=document.createElement("select");select.setAttribute("aria-label","Rôle de "+name);
+            [["member","Membre"],["admin","Modérateur"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;select.append(option);});
+            select.value=m.role==="admin"?"admin":"member";
+            const save=document.createElement("button");save.type="button";save.className="text-button";save.textContent="Appliquer";
+            save.addEventListener("click",async()=>{save.disabled=true;try{await apiRequest("/organization/members/"+encodeURIComponent(m.id)+"/role",{method:"PUT",body:JSON.stringify({role:select.value})});await loadOrganization();notify("Rôle mis à jour.");}catch(error){notify(error.message);save.disabled=false;}});
+            controls.append(select,save);
+          }
           const remove=document.createElement("button");remove.type="button";remove.className="text-button member-remove";remove.textContent="Retirer";
           remove.addEventListener("click",async()=>{if(!window.confirm("Retirer "+name+" de cet espace commun ? Cette personne perdra immédiatement son accès."))return;remove.disabled=true;try{await apiRequest("/organization/members/"+encodeURIComponent(m.id),{method:"DELETE"});await loadOrganization();notify("Membre retiré de l’espace.");}catch(error){notify(error.message);remove.disabled=false;}});
-          controls.append(select,save,remove);row.append(controls);
+          controls.append(remove);row.append(controls);
         }
         commonMembers.append(row);
       });renderCommonFeed();renderSharedProjects();

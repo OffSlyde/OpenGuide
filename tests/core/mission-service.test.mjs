@@ -1,0 +1,127 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createMissionFromTask } from "../../backend/core/mission-service.mjs";
+import { createMissionPlan } from "../../backend/core/mission-engine.mjs";
+
+class FakeD1 {
+  constructor() { this.missions = []; this.steps = []; this.events = []; }
+  prepare(sql) {
+    const db = this;
+    return {
+      args: [],
+      bind(...args) { this.args = args; return this; },
+      async first() {
+        const a = this.args;
+        if (sql.includes("SELECT id FROM missions WHERE user_id=? AND idempotency_key=?")) {
+          const row = db.missions.find(x => x.user_id === a[0] && x.idempotency_key === a[1]);
+          return row ? {id:row.id} : null;
+        }
+        if (sql.includes("SELECT id,title,goal,status")) {
+          const row = db.missions.find(x => x.id === a[0] && x.user_id === a[1]);
+          return row ? {
+            id:row.id,title:row.title,goal:row.goal,status:row.status,toolId:row.tool_id,
+            inputJson:row.input_json,planJson:row.plan_json,resultJson:row.result_json,
+            verificationJson:row.verification_json,errorCode:row.error_code,
+            createdAt:row.created_at,updatedAt:row.updated_at,completedAt:row.completed_at
+          } : null;
+        }
+        return null;
+      },
+      async all() {
+        const a = this.args;
+        if (sql.includes("FROM mission_steps")) return {results:db.steps.filter(x=>x.mission_id===a[0]).map(x=>({
+          id:x.id,stepOrder:x.step_order,toolId:x.tool_id,status:x.status,inputJson:x.input_json,
+          outputJson:x.output_json,verificationJson:x.verification_json,startedAt:x.started_at,completedAt:x.completed_at
+        }))};
+        if (sql.includes("FROM mission_events")) return {results:db.events.filter(x=>x.mission_id===a[0]).map(x=>({
+          type:x.event_type,fromStatus:x.from_status,toStatus:x.to_status,detailsJson:x.details_json,createdAt:x.created_at
+        }))};
+        return {results:[]};
+      }
+    };
+  }
+  async batch(statements) {
+    for (const statement of statements) {
+      const sql=statement.sql, a=statement.args;
+      if (sql.startsWith("INSERT INTO missions")) {
+        if (this.missions.some(x=>x.user_id===a[1]&&x.idempotency_key===a[2])) throw new Error("UNIQUE constraint failed");
+        this.missions.push({id:a[0],user_id:a[1],idempotency_key:a[2],title:a[3],goal:a[4],status:"planning",tool_id:a[5],input_json:a[6],plan_json:a[7],created_at:a[8],updated_at:a[9]});
+      } else if (sql.startsWith("INSERT INTO mission_steps")) {
+        this.steps.push({id:a[0],mission_id:a[1],step_order:1,tool_id:a[2],status:"pending",input_json:a[3],created_at:a[4],updated_at:a[5]});
+      } else if (sql.startsWith("INSERT INTO mission_events")) {
+        this.events.push({id:a[0],mission_id:a[1],event_type:sql.match(/'([^']+)'/)?.[1]||"event",from_status:sql.includes("NULL")?null:(sql.match(/,'([^']+)','([^']+)'/)||[])[1],to_status:null,details_json:a[a.length-2],created_at:a[a.length-1]});
+      } else if (sql.startsWith("UPDATE missions SET status='running'")) {
+        const x=this.missions.find(x=>x.id===a[1]); if(x){x.status="running";x.updated_at=a[0];}
+      } else if (sql.startsWith("UPDATE missions SET status='verifying'")) {
+        const x=this.missions.find(x=>x.id===a[1]); if(x){x.status="verifying";x.updated_at=a[0];}
+      } else if (sql.startsWith("UPDATE mission_steps SET status='running'")) {
+        const x=this.steps.find(x=>x.id===a[2]); if(x){x.status="running";x.started_at=a[0];x.updated_at=a[1];}
+      } else if (sql.startsWith("UPDATE mission_steps SET status='completed'")) {
+        const x=this.steps.find(x=>x.id===a[4]); if(x){x.status="completed";x.output_json=a[0];x.verification_json=a[1];x.completed_at=a[2];}
+      } else if (sql.startsWith("UPDATE missions SET status='completed'")) {
+        const x=this.missions.find(x=>x.id===a[4]); if(x){x.status="completed";x.result_json=a[0];x.verification_json=a[1];x.completed_at=a[2];x.updated_at=a[3];}
+      }
+    }
+    return statements.map(()=>({meta:{changes:1}}));
+  }
+}
+
+function providerFor(plan) {
+  return { async generateText() { return {text:JSON.stringify(plan),provider:"mock",model:"test"}; } };
+}
+
+test("natural-language task is planned, persisted, executed and verified", async () => {
+  const db=new FakeD1();
+  const task="Calcule 12 multiplié par 8";
+  const plan=createMissionPlan("Calculer 12 × 8",{operation:"multiply",left:12,right:8});
+  const result=await createMissionFromTask({DB:db},"user-1",task,"task-001",providerFor(plan));
+  assert.equal(result.ok,true);
+  assert.equal(result.mission.goal,task);
+  assert.equal(result.mission.status,"completed");
+  assert.deepEqual(result.mission.result,{value:96});
+  assert.equal(result.mission.verification.passed,true);
+  assert.equal(result.mission.steps[0].status,"completed");
+  assert.notEqual(result.mission.steps[0].id,"step-1");
+  assert.equal(db.missions.length,1);
+});
+
+test("same idempotency key and same task replays the original mission", async () => {
+  const db=new FakeD1(), task="Calcule 12 multiplié par 8";
+  const plan=createMissionPlan("Calculer 12 × 8",{operation:"multiply",left:12,right:8});
+  const env={DB:db};
+  const first=await createMissionFromTask(env,"user-1",task,"same-key",providerFor(plan));
+  const replay=await createMissionFromTask(env,"user-1",task,"same-key",providerFor(plan));
+  assert.equal(first.ok,true);
+  assert.equal(replay.ok,true);
+  assert.equal(replay.replayed,true);
+  assert.equal(replay.mission.id,first.mission.id);
+  assert.equal(db.missions.length,1);
+});
+
+test("same idempotency key with a different task returns conflict", async () => {
+  const db=new FakeD1(), env={DB:db};
+  const firstPlan=createMissionPlan("Calculer 12 × 8",{operation:"multiply",left:12,right:8});
+  const secondPlan=createMissionPlan("Calculer 12 + 8",{operation:"add",left:12,right:8});
+  await createMissionFromTask(env,"user-1","Calcule 12 fois 8","same-key",providerFor(firstPlan));
+  const conflict=await createMissionFromTask(env,"user-1","Calcule 12 plus 8","same-key",providerFor(secondPlan));
+  assert.equal(conflict.ok,false);
+  assert.equal(conflict.status,409);
+  assert.equal(conflict.error.code,"IDEMPOTENCY_CONFLICT");
+  assert.equal(db.missions.length,1);
+});
+
+test("unsupported tasks are rejected before any mission is persisted", async () => {
+  const db=new FakeD1();
+  const result=await createMissionFromTask({DB:db},"user-1","Rédige un contrat", "unsupported",providerFor({version:1,objective:"Rédiger un contrat",strategy:"unsupported",steps:[]}));
+  assert.equal(result.ok,false);
+  assert.equal(result.status,422);
+  assert.equal(db.missions.length,0);
+});
+
+test("provider failures return a service-unavailable result without persistence", async () => {
+  const db=new FakeD1();
+  const result=await createMissionFromTask({DB:db},"user-1","Calcule 12 + 8","provider-error",{async generateText(){throw new Error("provider down");}});
+  assert.equal(result.ok,false);
+  assert.equal(result.status,503);
+  assert.equal(db.missions.length,0);
+});

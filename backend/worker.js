@@ -92,6 +92,11 @@ async function authRoute(request,env,path) {
   return null;
 }
 
+async function logOrganizationActivity(env,organizationId,actorId,action,targetType="",targetId="",details="") {
+  await env.DB.prepare("INSERT INTO organization_activity (id,organization_id,actor_user_id,action,target_type,target_id,details,created_at) VALUES (?,?,?,?,?,?,?,?)")
+    .bind(crypto.randomUUID(),organizationId,actorId,action,targetType,targetId,String(details).slice(0,240),new Date().toISOString()).run();
+}
+
 async function organizationRoute(request,env,path) {
   const user=await currentUser(request,env);
   if(!user)return response({error:"Connexion requise."},401);
@@ -107,6 +112,11 @@ async function organizationRoute(request,env,path) {
     ]);
     const commentsByPost={};for(const comment of comments.results||[]){(commentsByPost[comment.postId] ||= []).push(comment);}
     return response({organization:membership,members:members.results||[],posts:(posts.results||[]).map(post=>({...post,comments:commentsByPost[post.id]||[]})),sharedProjects:sharedProjects.results||[],sharedDocuments:sharedDocuments.results||[]});
+  }
+  if(path==="/api/organization/activity" && request.method==="GET") {
+    if(!membership)return response({activities:[]});
+    const rows=await env.DB.prepare("SELECT a.id,a.action,a.target_type AS targetType,a.target_id AS targetId,a.details,a.created_at AS createdAt,COALESCE(NULLIF(u.display_name,''),NULLIF(u.first_name,''),'Ancien membre') AS actorName,u.avatar_data AS actorAvatar FROM organization_activity a LEFT JOIN users u ON u.id=a.actor_user_id WHERE a.organization_id=? ORDER BY a.created_at DESC LIMIT 100").bind(membership.id).all();
+    return response({activities:rows.results||[]});
   }
   if(path==="/api/organization/create" && request.method==="POST") {
     if(membership)return response({error:"Ce compte appartient déjà à une entreprise."},409);
@@ -136,12 +146,14 @@ async function organizationRoute(request,env,path) {
       const body=await request.json(),role=String(body.role||"");
       if(!["admin","moderator","member"].includes(role))return response({error:"Rôle invalide."},400);
       await env.DB.prepare("UPDATE organization_members SET role=? WHERE organization_id=? AND user_id=? AND role<>'owner'").bind(role,membership.id,targetId).run();
+      await logOrganizationActivity(env,membership.id,user.id,"role_changed","member",targetId,"Rôle défini : "+role);
       return response({ok:true,role});
     }
     if(parts.length===4 && request.method==="DELETE") {
       const allowed=membership.role==="owner" || (membership.role==="admin" && ["admin","moderator","member"].includes(target.role)) || (membership.role==="moderator" && target.role==="member");
       if(!allowed)return response({error:"Tu n’as pas les droits pour retirer ce membre."},403);
       await env.DB.prepare("DELETE FROM organization_members WHERE organization_id=? AND user_id=? AND role<>'owner'").bind(membership.id,targetId).run();
+      await logOrganizationActivity(env,membership.id,user.id,"member_removed","member",targetId,"Membre retiré de l’espace");
       return response({ok:true});
     }
   }
@@ -149,6 +161,7 @@ async function organizationRoute(request,env,path) {
     if(!membership||!["owner","admin"].includes(membership.role))return response({error:"Seuls le responsable et les administrateurs peuvent créer une invitation."},403);
     const token=randomToken(24),now=new Date(),expires=new Date(now.getTime()+7*86400000).toISOString();
     await env.DB.prepare("INSERT INTO organization_invites (id,organization_id,token_hash,created_by,expires_at,max_uses,uses,created_at) VALUES (?,?,?,?,?,?,?,?)").bind(crypto.randomUUID(),membership.id,await sha256(token),user.id,expires,25,0,now.toISOString()).run();
+    await logOrganizationActivity(env,membership.id,user.id,"invite_created","invite","", "Invitation créée · valable 7 jours");
     return response({ok:true,inviteCode:token,expiresAt:expires,maxUses:25});
   }
   if(path==="/api/organization/join" && request.method==="POST") {
@@ -164,6 +177,7 @@ async function organizationRoute(request,env,path) {
     ]);
     if(!joinResults[1]?.meta?.changes)return response({error:"Invitation expirée ou déjà utilisée au maximum."},400);
     const org=await env.DB.prepare("SELECT id,name FROM organizations WHERE id=?").bind(invite.organizationId).first();
+    await logOrganizationActivity(env,invite.organizationId,user.id,"member_joined","member",user.id,"Nouveau membre rejoint l’espace");
     return response({ok:true,organization:{...org,role:"member"}});
   }
   if(path==="/api/organization/projects" && request.method==="POST") {
@@ -172,6 +186,7 @@ async function organizationRoute(request,env,path) {
     if(name.length<2||name.length>100||description.length>500)return response({error:"Nom ou description invalide."},400);
     const id=crypto.randomUUID(),now=new Date().toISOString();
     await env.DB.prepare("INSERT INTO shared_projects (id,organization_id,name,description,created_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?)").bind(id,membership.id,name,description,user.id,now,now).run();
+    await logOrganizationActivity(env,membership.id,user.id,"project_created","project",id,"Projet créé : "+name);
     return response({ok:true,id},201);
   }
   if(path==="/api/organization/documents" && request.method==="POST") {
@@ -183,6 +198,7 @@ async function organizationRoute(request,env,path) {
     const id=crypto.randomUUID(),now=new Date().toISOString();
     await env.DB.prepare("INSERT INTO shared_documents (id,organization_id,shared_project_id,user_id,title,body,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)").bind(id,membership.id,projectId,user.id,title,content,now,now).run();
     await env.DB.prepare("UPDATE shared_projects SET updated_at=? WHERE id=? AND organization_id=?").bind(now,projectId,membership.id).run();
+    await logOrganizationActivity(env,membership.id,user.id,"document_shared","document",id,"Document partagé : "+title);
     return response({ok:true,id},201);
   }
   if(path.startsWith("/api/organization/projects/") && request.method==="DELETE") {
@@ -192,6 +208,7 @@ async function organizationRoute(request,env,path) {
     await env.DB.prepare("DELETE FROM shared_documents WHERE shared_project_id=? AND organization_id=?").bind(id,membership.id).run();
     const result=await env.DB.prepare("DELETE FROM shared_projects WHERE id=? AND organization_id=?").bind(id,membership.id).run();
     if(!result.meta?.changes)return response({error:"Projet introuvable."},404);
+    await logOrganizationActivity(env,membership.id,user.id,"project_deleted","project",id,"Projet partagé supprimé");
     return response({ok:true});
   }
   if(path==="/api/organization/posts" && request.method==="POST") {
@@ -200,6 +217,7 @@ async function organizationRoute(request,env,path) {
     if(title.length<2||title.length>120||!content.trim()||content.length>50000)return response({error:"Le titre ou le contenu est invalide (50 000 caractères maximum)."},400);
     const id=crypto.randomUUID(),now=new Date().toISOString();
     await env.DB.prepare("INSERT INTO shared_posts (id,organization_id,user_id,title,body,created_at,updated_at) VALUES (?,?,?,?,?,?,?)").bind(id,membership.id,user.id,title,content,now,now).run();
+    await logOrganizationActivity(env,membership.id,user.id,"post_created","post",id,"Publication créée : "+title);
     return response({ok:true,id},201);
   }
   if(path==="/api/organization/comments" && request.method==="POST") {
@@ -210,6 +228,7 @@ async function organizationRoute(request,env,path) {
     if(!post)return response({error:"Publication introuvable."},404);
     const id=crypto.randomUUID(),now=new Date().toISOString();
     await env.DB.prepare("INSERT INTO shared_comments (id,post_id,organization_id,user_id,body,created_at) VALUES (?,?,?,?,?,?)").bind(id,postId,membership.id,user.id,content,now).run();
+    await logOrganizationActivity(env,membership.id,user.id,"comment_created","post",postId,"Commentaire ajouté");
     return response({ok:true,id},201);
   }
   if(path.startsWith("/api/organization/posts/") && request.method==="DELETE") {
@@ -219,6 +238,7 @@ async function organizationRoute(request,env,path) {
     if(!post)return response({error:"Publication introuvable."},404);
     if(post.userId!==user.id&&!["owner","admin","moderator"].includes(membership.role))return response({error:"Tu ne peux supprimer que tes propres publications."},403);
     await env.DB.prepare("DELETE FROM shared_posts WHERE id=? AND organization_id=?").bind(id,membership.id).run();
+    await logOrganizationActivity(env,membership.id,user.id,"post_deleted","post",id,"Publication supprimée");
     return response({ok:true});
   }
   return null;

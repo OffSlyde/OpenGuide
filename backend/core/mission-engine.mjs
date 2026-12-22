@@ -91,6 +91,9 @@ export function validateMissionPlan(plan) {
     ids.add(step.id);
     if (step.order !== index + 1) return fail("INVALID_STEP_ORDER");
     if (typeof step.toolId !== "string" || !Object.hasOwn(toolRegistry, step.toolId)) return fail("TOOL_NOT_ALLOWED");
+    if (!step.input || typeof step.input !== "object" || Array.isArray(step.input)) return fail("INVALID_STEP_INPUT");
+    const inputKeys = ["operation", "left", "right"];
+    if (Object.keys(step.input).length !== inputKeys.length || Object.keys(step.input).some(key => !inputKeys.includes(key))) return fail("INVALID_STEP_INPUT_FIELDS");
     const validatedInput = validateMissionRequest({ title: "Plan valide", input: step.input });
     if (!validatedInput.ok) return fail(validatedInput.code);
     if (!step.expectedOutput || typeof step.expectedOutput !== "object" ||

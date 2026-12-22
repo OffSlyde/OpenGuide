@@ -41,8 +41,8 @@ jobs:
           node-version: 22
       - name: Installer les dépendances
         run: npm install
-      - name: Installer Chromium
-        run: npx playwright install --with-deps chromium
+      - name: Installer Chromium et WebKit
+        run: npx playwright install --with-deps chromium webkit
       - name: Tester le moteur de missions
         run: npm run test:core
       - name: Tester OpenGuide sur ordinateur et mobile

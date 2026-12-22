@@ -210,3 +210,21 @@ test("unsupported tasks return 422 and create no mission row", async () => {
     assert.equal(db.raw.prepare("SELECT COUNT(*) AS count FROM missions").get().count, 0);
   } finally { db.close(); }
 });
+
+
+test("mission lists are isolated between accounts", async () => {
+  const db = new SQLiteD1(), token1 = "session-token-user-1", token2 = "session-token-user-2";
+  await addUser(db, "user-1", token1);
+  await addUser(db, "user-2", token2);
+  const plan = createMissionPlan("Calculer 12 × 8", { operation: "multiply", left: 12, right: 8 });
+  const env = environment(db, async () => ({ response: JSON.stringify(plan) }));
+  try {
+    const created = await worker.fetch(apiRequest("/api/missions", {
+      method: "POST", token: token1, key: "list-isolation", body: { task: "Calcule 12 multiplié par 8" }
+    }), env);
+    assert.equal(created.status, 201);
+    const foreignList = await worker.fetch(apiRequest("/api/missions", { token: token2 }), env);
+    assert.equal(foreignList.status, 200);
+    assert.deepEqual((await json(foreignList)).missions, []);
+  } finally { db.close(); }
+});

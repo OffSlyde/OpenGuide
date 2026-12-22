@@ -166,6 +166,7 @@ async function createMissionFromValidatedPlan(env, userId, { goal, plan }, idemp
 
 async function markMissionFailed(env,userId,missionId,stepId,errorCode,at,verification,fromStatus) {
   await env.DB.batch([
+    env.DB.prepare("UPDATE mission_steps SET status='skipped',updated_at=? WHERE mission_id=? AND status='pending' AND id<>?").bind(at,missionId,stepId),
     env.DB.prepare("UPDATE mission_steps SET status='failed',verification_json=?,completed_at=?,updated_at=? WHERE id=? AND mission_id=? AND status IN ('pending','running')").bind(JSON.stringify(verification),at,at,stepId,missionId),
     env.DB.prepare("UPDATE missions SET status='failed',error_code=?,updated_at=? WHERE id=? AND user_id=? AND status IN ('planning','running','verifying')").bind(errorCode,at,missionId,userId),
     env.DB.prepare("INSERT INTO mission_events (id,mission_id,event_type,from_status,to_status,details_json,created_at) VALUES (?,?, 'mission_failed',?,'failed',?,?)").bind(crypto.randomUUID(),missionId,fromStatus,JSON.stringify({errorCode}),at)

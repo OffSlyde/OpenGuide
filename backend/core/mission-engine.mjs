@@ -40,13 +40,13 @@ export function validateMissionRequest(body) {
   return { ok: true, value: { title, input: normalized } };
 }
 
-export function createMissionPlan(title, input) {
+export function createMissionPlan(title, input, stepId = "step-1") {
   return {
     version: 1,
     objective: title,
     strategy: "Exécuter une opération arithmétique validée avec l'outil serveur math.calculate, puis contrôler indépendamment le résultat.",
     steps: [{
-      id: "step-1",
+      id: stepId,
       order: 1,
       toolId: "math.calculate",
       input,

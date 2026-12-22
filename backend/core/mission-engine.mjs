@@ -59,7 +59,7 @@ export function createMissionPlan(title, input) {
 const toolRegistry = Object.freeze({
   "math.calculate": Object.freeze({
     version: 1,
-    risk: "read",
+    risk: "compute",
     execute(input) {
       const validation = validateMissionRequest({ title: "Calcul", input });
       if (!validation.ok) throw new Error(validation.code);

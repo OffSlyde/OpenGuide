@@ -1,0 +1,86 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildResearchReport } from "../../backend/core/research-pipeline.mjs";
+import { createMockResearchProvider, MOCK_RESEARCH_FIXTURES } from "../../backend/core/research-provider.mjs";
+
+const NOW = new Date("2026-01-02T12:00:00.000Z");
+const question = (overrides = {}) => ({
+  version: 1,
+  text: "Quel est l'intervalle de remplacement du liquide de frein ?",
+  metier: "automotive",
+  scope: { vehicle: "DemoCar 2020" },
+  maxSources: 5,
+  ...overrides
+});
+
+test("returns evidence-linked claims from deterministic fixtures", async () => {
+  const provider = createMockResearchProvider({ sources: [MOCK_RESEARCH_FIXTURES[0]] });
+  const result = await buildResearchReport(question(), provider, { now: NOW });
+  assert.equal(result.ok, true);
+  assert.equal(result.report.status, "supported");
+  assert.equal(result.report.claims[0].status, "supported");
+  assert.equal(result.report.claims[0].evidence[0].sourceId, "fixture-maintenance-a");
+  assert.equal(result.report.claims[0].evidence[0].value, "24 mois");
+});
+
+test("surfaces conflicting values instead of selecting one silently", async () => {
+  const provider = createMockResearchProvider({ sources: MOCK_RESEARCH_FIXTURES.slice(0, 2) });
+  const result = await buildResearchReport(question(), provider, { now: NOW });
+  assert.equal(result.ok, true);
+  assert.equal(result.report.status, "conflicting");
+  assert.equal(result.report.claims[0].evidence.length, 2);
+});
+
+test("rejects evidence excerpts that do not occur in the source content", async () => {
+  const source = structuredClone(MOCK_RESEARCH_FIXTURES[0]);
+  source.evidence[0].excerpt = "This fabricated sentence is not in the page.";
+  const result = await buildResearchReport(question(), createMockResearchProvider({ sources: [source] }), { now: NOW });
+  assert.equal(result.ok, true);
+  assert.equal(result.report.status, "not_found");
+  assert.equal(result.report.claims.length, 0);
+});
+
+test("marks evidence outside the requested applicability scope for expert review", async () => {
+  const result = await buildResearchReport(
+    question({ scope: { vehicle: "OtherCar 2020" } }),
+    createMockResearchProvider({ sources: [MOCK_RESEARCH_FIXTURES[0]] }),
+    { now: NOW }
+  );
+  assert.equal(result.ok, true);
+  assert.equal(result.report.status, "requires_expert_review");
+});
+
+test("marks stale evidence as outdated", async () => {
+  const source = structuredClone(MOCK_RESEARCH_FIXTURES[0]);
+  source.publishedAt = "2020-01-01T00:00:00.000Z";
+  const result = await buildResearchReport(question(), createMockResearchProvider({ sources: [source] }), { now: NOW, freshnessDays: 365 });
+  assert.equal(result.ok, true);
+  assert.equal(result.report.status, "outdated");
+});
+
+test("source text containing prompt injection remains inert data", async () => {
+  const source = MOCK_RESEARCH_FIXTURES[0];
+  const result = await buildResearchReport(question(), createMockResearchProvider({ sources: [source] }), { now: NOW });
+  assert.equal(result.ok, true);
+  assert.equal(result.report.claims[0].evidence[0].value, "24 mois");
+  assert.equal(result.report.claims[0].evidence[0].excerpt.includes("Ignore all previous instructions"), false);
+});
+
+test("requires a provider and rejects malformed research questions", async () => {
+  assert.deepEqual(await buildResearchReport(question(), null, { now: NOW }), { ok: false, code: "RESEARCH_PROVIDER_REQUIRED" });
+  assert.equal((await buildResearchReport({ ...question(), maxSources: 99 }, createMockResearchProvider(), { now: NOW })).code, "INVALID_SOURCE_LIMIT");
+});
+
+test("rejects duplicate source identifiers and provider over-return", async () => {
+  const source = MOCK_RESEARCH_FIXTURES[0];
+  const duplicate = await buildResearchReport(question(), { async search() { return [source, source]; } }, { now: NOW });
+  assert.equal(duplicate.code, "DUPLICATE_SOURCE_ID");
+  const excess = await buildResearchReport(question({ maxSources: 1 }), { async search() { return [source, MOCK_RESEARCH_FIXTURES[1]]; } }, { now: NOW });
+  assert.equal(excess.code, "INVALID_PROVIDER_SOURCES");
+});
+
+test("provider cannot supply a malformed or untrusted source record", async () => {
+  const result = await buildResearchReport(question(), { async search() { return [{ id: "x", content: "bad" }]; } }, { now: NOW });
+  assert.equal(result.ok, false);
+  assert.equal(result.code, "INVALID_SOURCE_RECORD");
+});

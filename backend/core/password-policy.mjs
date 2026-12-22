@@ -1,4 +1,4 @@
-const SPECIAL_CHARACTER = /[^A-Za-z0-9\\s]/;
+const SPECIAL_CHARACTER = /[^A-Za-z0-9\s]/;
 
 export function validatePassword(password) {
   if (typeof password !== "string") return { valid: false, error: "Le mot de passe doit être une chaîne de caractères." };

@@ -12,7 +12,7 @@ on:
       - "package.json"
       - ".github/workflows/**"
   pull_request:
-    branches: [main, core/mission-runtime-mvp]
+    branches: [main, core/mission-runtime-mvp, feat/durable-mission-resume]
     paths:
       - "frontend/**"
       - "backend/**"

@@ -230,3 +230,54 @@ test("le mode recherche affiche les preuves fictives, les contradictions et neut
     maxSources: 5
   });
 });
+
+
+test("une nouvelle tentative de recherche réutilise la même clé après une erreur API", async ({ page }) => {
+  const mission = {
+    id: "research-retry-1",
+    title: "Recherche : intervalle de remplacement",
+    goal: "Intervalle de remplacement du liquide de frein",
+    status: "completed",
+    toolId: "research.evidence",
+    result: { version: 1, question: "Intervalle de remplacement du liquide de frein", metier: "automotive", status: "conflicting", generatedAt: "2026-12-22T12:00:00.000Z", sources: [], claims: [] },
+    verification: { passed: true, checks: ["source_schema"], researchStatus: "conflicting" },
+    createdAt: "2026-12-22T12:00:00.000Z",
+    updatedAt: "2026-12-22T12:00:01.000Z"
+  };
+  const keys = [];
+  let postCount = 0;
+  await page.route("https://openguide-api.7dwmf9z454.workers.dev/api/auth/me", async route => {
+    const origin = route.request().headers().origin || "http://127.0.0.1:4173";
+    const cors = { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Credentials": "true", "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", "Vary": "Origin" };
+    if (route.request().method() === "OPTIONS") await route.fulfill({ status: 204, headers: cors });
+    else await route.fulfill({ status: 401, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify({ error: "Connexion requise." }) });
+  });
+  await page.route("https://openguide-api.7dwmf9z454.workers.dev/api/missions**", async route => {
+    const request = route.request();
+    const origin = request.headers().origin || "http://127.0.0.1:4173";
+    const cors = { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Credentials": "true", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, Idempotency-Key", "Vary": "Origin" };
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+    if (request.method() === "POST") {
+      keys.push(request.headers()["idempotency-key"]);
+      postCount += 1;
+      if (postCount === 1) return route.fulfill({ status: 503, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify({ error: "Service momentanément indisponible." }) });
+      return route.fulfill({ status: 201, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify({ mission, replayed: false }) });
+    }
+    return route.fulfill({ status: 200, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify({ missions: [] }) });
+  });
+
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await expect(page.locator("#auth-gate")).toBeVisible();
+  await page.locator("#auth-gate").evaluate(element => { element.hidden = true; });
+  if (await page.locator("#mobile-menu").isVisible()) await page.locator("#mobile-menu").click();
+  await page.locator('[data-view="missions"]').click();
+  await page.locator("#mission-mode-research").click();
+  await page.locator("#research-question").fill("Intervalle de remplacement du liquide de frein");
+  await page.locator("#research-submit").click();
+  await expect(page.locator("#research-feedback")).toContainText("Service momentanément indisponible.");
+  await page.locator("#research-submit").click();
+  await expect(page.locator("#research-feedback")).toContainText("Démonstration terminée");
+  expect(keys).toHaveLength(2);
+  expect(keys[0]).toBeTruthy();
+  expect(keys[1]).toBe(keys[0]);
+});

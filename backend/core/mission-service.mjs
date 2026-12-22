@@ -26,6 +26,14 @@ export async function createMissionFromTask(env, userId, task, idempotencyKey, p
   if (typeof task !== "string" || !task.trim() || task.trim().length > 3000) {
     return { ok: false, status: 400, error: { code: "INVALID_TASK", message: "La consigne doit contenir entre 1 et 3 000 caractères." } };
   }
+  const normalizedTask = task.trim();
+  if (idempotencyKey) {
+    const existing = await getMissionByIdempotencyKey(env,userId,idempotencyKey);
+    if (existing) {
+      if (existing.goal === normalizedTask) return { ok: true, status: 200, mission: existing, replayed: true };
+      return { ok: false, status: 409, error: { code: "IDEMPOTENCY_CONFLICT", message: "Cette clé d’idempotence a déjà été utilisée pour une autre mission." } };
+    }
+  }
   let proposed;
   try {
     proposed = await generateMissionPlan(provider, task);
@@ -46,7 +54,7 @@ export async function createMissionFromTask(env, userId, task, idempotencyKey, p
     };
   }
   return createMissionFromValidatedPlan(env, userId, {
-    goal: task.trim(),
+    goal: normalizedTask,
     plan: proposed.plan
   }, idempotencyKey);
 }

@@ -23,6 +23,11 @@
       <p id="auth-intro" class="auth-intro">Connectez-vous pour retrouver vos projets et documents sur tous vos appareils.</p>
       <div class="auth-tabs"><button type="button" class="auth-tab active" data-auth-mode="login">Connexion</button><button type="button" class="auth-tab" data-auth-mode="register">Créer un compte</button></div>
       <form id="auth-form" class="auth-form">
+        <div id="register-fields" class="register-fields" hidden>
+          <div class="auth-name-grid"><div><label for="auth-first-name">Prénom</label><input id="auth-first-name" autocomplete="given-name" maxlength="60" placeholder="Votre prénom"></div><div><label for="auth-last-name">Nom</label><input id="auth-last-name" autocomplete="family-name" maxlength="60" placeholder="Votre nom"></div></div>
+          <label for="auth-display-name">Nom de compte public</label><input id="auth-display-name" maxlength="60" placeholder="Le nom visible par les autres membres">
+          <label for="auth-profession">Profession ou fonction <span class="optional-label">Facultatif</span></label><input id="auth-profession" maxlength="100" placeholder="Ex. : Mécanicien automobile">
+        </div>
         <label for="auth-email">Adresse e-mail</label><input id="auth-email" type="email" autocomplete="email" maxlength="254" required placeholder="vous@exemple.fr">
         <label for="auth-password">Mot de passe</label><input id="auth-password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required placeholder="12 caractères minimum">
         <p id="auth-password-help" class="auth-help">Utilisez au moins 12 caractères.</p>
@@ -47,7 +52,7 @@
       <div class="sidebar-bottom">
         <div class="plan-card"><span class="plan-dot"></span><div><strong>Prototype OpenGuide</strong><small>En développement</small></div></div>
         <button class="nav-item settings-item" data-view="settings"><span class="nav-icon">⚙</span><span>Paramètres</span></button>
-        <div class="profile"><div class="profile-avatar">O</div><div><strong>Mon espace</strong><small>Session locale</small></div><span class="profile-more">···</span></div>
+        <div class="profile"><div class="profile-avatar" id="sidebar-avatar">O</div><div class="profile-copy"><strong>Mon espace</strong><small>Session locale</small></div><span class="profile-more">···</span></div>
       </div>
     </aside>
 
@@ -145,7 +150,20 @@
           <div class="notice-box wide-notice"><strong>Notre principe de fiabilité</strong><p>Pour les sujets techniques, financiers ou réglementaires, OpenGuide devra privilégier les sources fiables, montrer ses hypothèses et signaler ses limites. Les décisions importantes resteront sous contrôle humain.</p></div>
         </section>
 
-        <section class="view" id="view-settings"><div class="page-title"><div class="eyebrow">PRÉFÉRENCES</div><h1>Paramètres</h1><p class="lead">Gérez votre compte et vos données synchronisées.</p></div><div class="surface settings-card"><strong>Sauvegarde de votre espace</strong><p>Exportez vos projets et documents dans un fichier de sauvegarde. Vous pourrez ensuite le réimporter sur cet appareil ou sur un autre navigateur.</p><div class="backup-actions"><button class="primary-button" id="export-backup">Télécharger ma sauvegarde</button><label class="secondary-button import-label" for="import-backup">Importer une sauvegarde</label><input id="import-backup" type="file" accept=".json,application/json" hidden></div><p class="backup-note">La sauvegarde contient le texte de vos documents et les informations de vos projets. Les fichiers PDF originaux ne sont pas inclus : seuls les textes extraits sont sauvegardés. Conservez ce fichier dans un endroit sûr.</p><p id="backup-status" class="backup-status" role="status"></p></div><div class="surface settings-card settings-secondary"><strong>Stockage actuel</strong><p>Votre compte et vos projets sont stockés dans la base OpenGuide située dans l’Union européenne. Une copie locale est conservée pour faciliter le travail hors connexion.</p></div></section>
+        <section class="view" id="view-settings"><div class="page-title"><div class="eyebrow">PRÉFÉRENCES</div><h1>Paramètres</h1><p class="lead">Gérez votre compte et vos données synchronisées.</p></div>
+        <section class="surface settings-card profile-settings-card">
+          <div class="settings-section-heading"><div><strong>Mon profil</strong><p>Choisissez les informations que les autres membres verront dans l’espace Commun.</p></div></div>
+          <form id="profile-form" class="profile-form">
+            <div class="profile-photo-row"><div id="profile-photo-preview" class="profile-photo-preview">O</div><div><label class="secondary-button import-label" for="profile-avatar-file">Changer ma photo</label><input id="profile-avatar-file" type="file" accept="image/jpeg,image/png,image/webp" hidden><small>JPG, PNG ou WebP. La photo est redimensionnée automatiquement.</small><button type="button" class="text-button" id="remove-profile-photo">Supprimer la photo</button></div></div>
+            <div class="profile-fields-grid"><div><label for="profile-first-name">Prénom</label><input id="profile-first-name" maxlength="60" required></div><div><label for="profile-last-name">Nom</label><input id="profile-last-name" maxlength="60" required></div></div>
+            <label for="profile-display-name">Nom de compte public</label><input id="profile-display-name" maxlength="60" required placeholder="Nom visible dans l’espace Commun">
+            <label for="profile-profession">Profession ou fonction</label><input id="profile-profession" maxlength="100" placeholder="Ex. : Responsable d’atelier">
+            <label for="profile-bio">Présentation</label><textarea id="profile-bio" rows="3" maxlength="500" placeholder="Quelques mots sur votre activité (facultatif)"></textarea>
+            <div class="profile-public-preview"><strong>Aperçu public</strong><div class="public-profile-card"><div id="public-preview-avatar" class="public-preview-avatar">O</div><div><strong id="public-preview-name">Votre nom public</strong><small id="public-preview-profession">Votre profession</small><p id="public-preview-bio"></p></div></div><small>Votre adresse e-mail ne sera pas affichée.</small></div>
+            <div class="profile-form-footer"><p id="profile-status" role="status"></p><button class="primary-button" id="profile-save" type="submit">Enregistrer mon profil</button></div>
+          </form>
+        </section>
+        <div class="surface settings-card"><strong>Sauvegarde de votre espace</strong><p>Exportez vos projets et documents dans un fichier de sauvegarde. Vous pourrez ensuite le réimporter sur cet appareil ou sur un autre navigateur.</p><div class="backup-actions"><button class="primary-button" id="export-backup">Télécharger ma sauvegarde</button><label class="secondary-button import-label" for="import-backup">Importer une sauvegarde</label><input id="import-backup" type="file" accept=".json,application/json" hidden></div><p class="backup-note">La sauvegarde contient le texte de vos documents et les informations de vos projets. Les fichiers PDF originaux ne sont pas inclus : seuls les textes extraits sont sauvegardés. Conservez ce fichier dans un endroit sûr.</p><p id="backup-status" class="backup-status" role="status"></p></div><div class="surface settings-card settings-secondary"><strong>Stockage actuel</strong><p>Votre compte et vos projets sont stockés dans la base OpenGuide située dans l’Union européenne. Une copie locale est conservée pour faciliter le travail hors connexion.</p></div></section>
       </div>
       <footer class="app-footer"><span>OpenGuide <b>·</b> Prototype en développement</span><span>Une intelligence au service du travail.</span></footer>
     </main>

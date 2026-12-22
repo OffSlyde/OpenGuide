@@ -29,6 +29,10 @@ Build a small, reliable mission engine before expanding the number of métiers. 
 
 **Exit criteria:** a mission can be planned, execute a registered tool, verify its output and return a structured artifact.
 
+## Candidate métiers
+
+Initial candidates include automotive mechanics, secretarial and administrative assistance, general administration and user services, accounting and office management, and BTP/field work. Each skill starts with one narrow task, explicit quality criteria and an evaluation set. Secretarial workflows and a future controlled pilot are detailed in [MASTER-PLAN.md](MASTER-PLAN.md).
+
 ## Phase 2 — First métier skill and reliability
 
 - [ ] Select one narrow métier problem with measurable success criteria.

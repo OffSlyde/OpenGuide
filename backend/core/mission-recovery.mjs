@@ -14,12 +14,14 @@ const event = (env, missionId, type, fromStatus, toStatus, details, at) =>
   env.DB.prepare("INSERT INTO mission_events (id,mission_id,event_type,from_status,to_status,details_json,created_at) VALUES (?,?,?,?,?,?,?)")
     .bind(crypto.randomUUID(), missionId, type, fromStatus, toStatus, JSON.stringify(details || {}), at);
 
-function safeCompletedStep(persisted) {
+function safeCompletedStep(logicalStep, persisted, completedOutputs) {
   if (persisted.status !== "completed" || persisted.toolId !== "math.calculate") return null;
   const input = parse(persisted.inputJson);
   const output = parse(persisted.outputJson);
   const storedVerification = parse(persisted.verificationJson);
   if (!input || !output || storedVerification?.passed !== true) return null;
+  const expectedInput = resolveMissionStepInput(logicalStep, completedOutputs);
+  if (JSON.stringify(input) !== JSON.stringify(expectedInput)) return null;
   const verification = verifyToolResult(persisted.toolId, input, output);
   if (!verification.passed) return null;
   return { output, verification };
@@ -67,7 +69,7 @@ export async function resumeMission(env, userId, missionId) {
       if (persisted.stepOrder !== index + 1 || persisted.toolId !== logicalStep.toolId) throw new Error("PERSISTED_STEP_MAPPING_INVALID");
       if (persisted.status === "completed") {
         if (foundIncomplete) throw new Error("COMPLETED_STEP_AFTER_INCOMPLETE_STEP");
-        const verified = safeCompletedStep(persisted);
+        const verified = safeCompletedStep(logicalStep, persisted, completedOutputs);
         if (!verified) throw new Error("COMPLETED_STEP_NOT_VERIFIED");
         completedOutputs.set(logicalStep.id, { output: verified.output, verification: verified.verification });
         finalOutput = verified.output;

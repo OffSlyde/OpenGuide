@@ -1,9 +1,12 @@
+import { createMission, createMissionFromTask, getMission, listMissions } from "./core/mission-service.mjs";
+import { createCloudflareAiProvider } from "./core/providers.mjs";
+
 const ORIGIN = "https://openguide.7dwmf9z454.workers.dev";
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const SESSION_DAYS = 30;
 const encoder = new TextEncoder();
 const json = (data, status=200, headers={}) => Response.json(data,{status,headers});
-const cors = { "Access-Control-Allow-Origin": ORIGIN, "Access-Control-Allow-Credentials":"true", "Access-Control-Allow-Methods":"GET, POST, PUT, DELETE, OPTIONS", "Access-Control-Allow-Headers":"Content-Type", "Vary":"Origin" };
+const cors = { "Access-Control-Allow-Origin": ORIGIN, "Access-Control-Allow-Credentials":"true", "Access-Control-Allow-Methods":"GET, POST, PUT, DELETE, OPTIONS", "Access-Control-Allow-Headers":"Content-Type, Idempotency-Key", "Vary":"Origin" };
 function response(data,status=200,extra={}) { return json(data,status,{...cors,...extra}); }
 function cookie(name,value,age) { return name+"="+value+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age="+age; }
 function randomToken(bytes=32) { const b=crypto.getRandomValues(new Uint8Array(bytes)); return btoa(String.fromCharCode(...b)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""); }
@@ -307,6 +310,46 @@ export default {
       const auth=await authRoute(request,env,path);if(auth)return auth;
       if(path.startsWith("/api/workspace")){const result=await workspaceRoute(request,env,path);if(result)return result;}
       if(path.startsWith("/api/organization")){const result=await organizationRoute(request,env,path);if(result)return result;}
+      if(path==="/api/missions" || path.startsWith("/api/missions/")) {
+        const user=await currentUser(request,env);
+        if(!user)return response({error:"Connexion requise pour créer et consulter des missions."},401);
+        if(request.method!=="GET" && request.method!=="POST")return response({error:"Méthode non autorisée."},405);
+        if(request.method==="POST") {
+          const allowed=await env.CHAT_LIMITER.limit({key:user.id});
+          if(!allowed.success)return response({error:"Tu as atteint la limite temporaire de missions. Réessaie dans une minute."},429);
+        }
+        if(path==="/api/missions" && request.method==="GET") {
+          return response({missions:await listMissions(env,user.id)});
+        }
+        if(path==="/api/missions" && request.method==="POST") {
+          const raw=await request.text();
+          if(raw.length>8000)return response({error:"Demande trop volumineuse."},413);
+          let body;try{body=JSON.parse(raw);}catch{return response({error:"Corps JSON invalide."},400);}
+          if(!body || typeof body!=="object" || Array.isArray(body))return response({error:"Le corps doit être un objet JSON."},400);
+          const suppliedKey=request.headers.get("Idempotency-Key");
+          if(suppliedKey && (suppliedKey.length>128 || !/^[A-Za-z0-9._:-]+$/.test(suppliedKey)))return response({error:"Clé d’idempotence invalide."},400);
+          const idempotencyKey=suppliedKey||crypto.randomUUID();
+          let result;
+          if(Object.hasOwn(body,"task")) {
+            if(Object.hasOwn(body,"title") || Object.hasOwn(body,"input") || typeof body.task!=="string") {
+              return response({error:"Pour une mission en langage naturel, envoie uniquement le champ task."},400);
+            }
+            const provider=createCloudflareAiProvider(env);
+            result=await createMissionFromTask(env,user.id,body.task,idempotencyKey,provider);
+          } else {
+            result=await createMission(env,user.id,body,idempotencyKey);
+          }
+          if(!result.ok)return response({error:result.error.message,code:result.error.code},result.status);
+          return response({mission:result.mission,replayed:!!result.replayed},result.status);
+        }
+        if(request.method==="GET") {
+          const missionId=path.slice("/api/missions/".length);
+          if(!missionId || missionId.includes("/"))return response({error:"Mission introuvable."},404);
+          const mission=await getMission(env,user.id,missionId);
+          return mission?response({mission}):response({error:"Mission introuvable."},404);
+        }
+        return response({error:"Route introuvable."},404);
+      }
       if(path==="/api/chat" && request.method==="POST") {
         const user=await currentUser(request,env);
         if(!user)return response({error:"Connecte-toi pour utiliser l’assistant OpenGuide."},401);

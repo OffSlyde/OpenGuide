@@ -1,0 +1,80 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  createMissionPlan,
+  executeRegisteredTool,
+  validateMissionPlan,
+  validateMissionRequest,
+  verifyToolResult
+} from "../../backend/core/mission-engine.mjs";
+
+test("valide et planifie une mission de calcul", () => {
+  const validated = validateMissionRequest({
+    title: "Calculer un total",
+    input: { operation: "add", left: 19.5, right: 2.5 }
+  });
+  assert.equal(validated.ok, true);
+  const plan = createMissionPlan(validated.value.title, validated.value.input);
+  assert.equal(plan.version, 1);
+  assert.equal(plan.steps.length, 1);
+  assert.equal(plan.steps[0].toolId, "math.calculate");
+  assert.equal(validateMissionPlan(plan).ok, true);
+});
+
+test("exécute les quatre opérations autorisées", () => {
+  assert.deepEqual(executeRegisteredTool("math.calculate", {operation:"add",left:4,right:3}), {value:7});
+  assert.deepEqual(executeRegisteredTool("math.calculate", {operation:"subtract",left:4,right:3}), {value:1});
+  assert.deepEqual(executeRegisteredTool("math.calculate", {operation:"multiply",left:4,right:3}), {value:12});
+  assert.deepEqual(executeRegisteredTool("math.calculate", {operation:"divide",left:12,right:3}), {value:4});
+});
+
+test("refuse les entrées invalides et les divisions par zéro", () => {
+  assert.equal(validateMissionRequest({title:"x",input:{operation:"add",left:1,right:2}}).ok, false);
+  assert.equal(validateMissionRequest({title:"Calcul valide",input:{operation:"power",left:2,right:3}}).ok, false);
+  const zero = validateMissionRequest({title:"Division",input:{operation:"divide",left:1,right:0}});
+  assert.equal(zero.ok, false);
+  assert.equal(zero.code, "DIVISION_BY_ZERO");
+  assert.equal(validateMissionRequest({title:"Calcul",input:{operation:"add",left:1_000_001,right:1}}).ok, false);
+});
+
+test("refuse les outils non enregistrés", () => {
+  assert.throws(() => executeRegisteredTool("system.shell", {command:"whoami"}), /TOOL_NOT_ALLOWED/);
+  assert.throws(() => executeRegisteredTool("__proto__", {}), /TOOL_NOT_ALLOWED/);
+});
+
+test("vérifie indépendamment le résultat et détecte une sortie altérée", () => {
+  const input = {operation:"multiply",left:12,right:8};
+  assert.equal(verifyToolResult("math.calculate",input,{value:96}).passed, true);
+  const altered = verifyToolResult("math.calculate",input,{value:95});
+  assert.equal(altered.passed, false);
+  assert.equal(altered.code, "RESULT_MISMATCH");
+  assert.equal(verifyToolResult("math.calculate",input,{value:"96"}).passed, false);
+});
+
+test("accepts a well-formed plan but never executes it during validation", () => {
+  const plan = createMissionPlan("Calcul de contrôle", {operation:"add",left:2,right:3});
+  const result = validateMissionPlan(plan);
+  assert.equal(result.ok, true);
+  assert.equal(result.value, plan);
+});
+
+test("rejects unknown tools and unsafe step inputs in untrusted plans", () => {
+  const base = createMissionPlan("Calcul de contrôle", {operation:"add",left:2,right:3});
+  assert.equal(validateMissionPlan({...base,steps:[{...base.steps[0],toolId:"system.shell"}]}).code, "TOOL_NOT_ALLOWED");
+  assert.equal(validateMissionPlan({...base,steps:[{...base.steps[0],input:{operation:"divide",left:1,right:0}}]}).code, "DIVISION_BY_ZERO");
+});
+
+test("rejects malformed, oversized, duplicate or reordered plans", () => {
+  const base = createMissionPlan("Calcul de contrôle", {operation:"add",left:2,right:3});
+  assert.equal(validateMissionPlan({...base,version:2}).code, "UNSUPPORTED_PLAN_VERSION");
+  assert.equal(validateMissionPlan({...base,unexpected:"field"}).code, "INVALID_PLAN_FIELDS");
+  assert.equal(validateMissionPlan({...base,steps:[{...base.steps[0],unexpected:"field"}]}).code, "INVALID_STEP_FIELDS");
+  assert.equal(validateMissionPlan({...base,steps:[{...base.steps[0],input:{...base.steps[0].input,extra:true}}]}).code, "INVALID_STEP_INPUT_FIELDS");
+  assert.equal(validateMissionPlan({...base,steps:[]}).code, "INVALID_PLAN_STEPS");
+  assert.equal(validateMissionPlan({...base,steps:[{...base.steps[0],id:"bad id"}]}).code, "INVALID_STEP_ID");
+  assert.equal(validateMissionPlan({...base,steps:[{...base.steps[0],expectedOutput:{value:"number",extra:true}}]}).code, "INVALID_EXPECTED_OUTPUT");
+  const duplicate = {...base,steps:[base.steps[0],{...base.steps[0],order:2}]};
+  assert.equal(validateMissionPlan(duplicate).code, "INVALID_STEP_ID");
+  const reordered = {...base,steps:[{...base.steps[0],order:2}]};
+  assert.equal(validateMissionPlan(reordered).code, "INVALID_STEP_ORDER");
+});

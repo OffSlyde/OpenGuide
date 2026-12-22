@@ -4,9 +4,20 @@ on:
   push:
     branches: [main]
     paths:
+      - "backend/**"
+      - "migrations/**"
       - "frontend/**"
       - "tests/**"
       - "playwright.config.js"
+      - "package.json"
+      - ".github/workflows/**"
+  pull_request:
+    branches: [main, core/mission-runtime-mvp]
+    paths:
+      - "frontend/**"
+      - "backend/**"
+      - "migrations/**"
+      - "tests/**"
       - "package.json"
       - ".github/workflows/**"
   workflow_dispatch:
@@ -31,8 +42,10 @@ jobs:
           node-version: 22
       - name: Installer les dépendances
         run: npm install
-      - name: Installer Chromium
-        run: npx playwright install --with-deps chromium
+      - name: Installer Chromium et WebKit
+        run: npx playwright install --with-deps chromium webkit
+      - name: Tester le moteur de missions
+        run: npm run test:core
       - name: Tester OpenGuide sur ordinateur et mobile
         run: npm run test:e2e
         env:

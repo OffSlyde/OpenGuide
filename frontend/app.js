@@ -684,7 +684,7 @@ document.addEventListener("DOMContentLoaded", () => {
   authTabs.forEach(tab=>tab.addEventListener("click",()=>setAuthMode(tab.dataset.authMode)));
   function asTime(value){if(typeof value==="number")return value;if(typeof value==="string"&&/^\\d{10,13}$/.test(value))return Number(value);const parsed=Date.parse(value);return Number.isFinite(parsed)?parsed:Date.now();}
   function normalizeProject(p){return {...p,createdAt:asTime(p.createdAt||p.created_at),updatedAt:asTime(p.updatedAt||p.updated_at)};}
-  function normalizeDocument(d){return {...d,createdAt:asTime(d.createdAt||d.created_at),updatedAt:asTime(d.updatedAt||d.updated_at),projectName:d.projectName||""};}
+  function normalizeDocument(d){let history=d.history;if(!Array.isArray(history)&&typeof d.historyJson==="string"){try{history=JSON.parse(d.historyJson);}catch{history=[];}}return {...d,history:Array.isArray(history)?history:[],createdAt:asTime(d.createdAt||d.created_at),updatedAt:asTime(d.updatedAt||d.updated_at),projectName:d.projectName||""};}
   function mergeByFreshness(remote,local,key){
     const map=new Map();
     [...remote,...local].forEach(item=>{const previous=map.get(item.id);if(!previous||asTime(item.updatedAt)>=asTime(previous.updatedAt))map.set(item.id,item);});
@@ -696,9 +696,36 @@ document.addEventListener("DOMContentLoaded", () => {
     if(!response.ok){const error=new Error(data.error||"Erreur de connexion ("+response.status+").");error.status=response.status;throw error;}
     return data;
   }
+
+  const commonLoading=document.querySelector("#common-loading"),commonNoOrg=document.querySelector("#common-no-org"),commonWorkspace=document.querySelector("#common-workspace");
+  const commonFeed=document.querySelector("#common-feed"),commonMembers=document.querySelector("#common-members");
+  const invitePanel=document.querySelector("#common-invite-panel"),inviteValue=document.querySelector("#common-invite-value"),inviteStatus=document.querySelector("#common-invite-status");
+  let organizationData=null;
+  function renderCommonFeed(){
+    commonFeed.replaceChildren();const posts=organizationData?.posts||[];
+    if(!posts.length){const p=document.createElement("p");p.textContent="Aucun travail partagé pour le moment.";commonFeed.append(p);return;}
+    posts.forEach(post=>{const card=document.createElement("article");card.className="common-post";const title=document.createElement("strong");title.textContent=post.title;const meta=document.createElement("small");meta.textContent=post.authorEmail+" · "+dateLabel(post.createdAt);const body=document.createElement("pre");body.className="common-post-body";body.textContent=post.body;card.append(title,meta,body);if(post.userId===accountUser?.id||["owner","admin"].includes(organizationData.organization.role)){const del=document.createElement("button");del.className="text-button";del.textContent="Supprimer";del.addEventListener("click",async()=>{if(!confirm("Supprimer cette publication ?"))return;try{await apiRequest("/organization/posts/"+encodeURIComponent(post.id),{method:"DELETE"});await loadOrganization();}catch(e){notify(e.message);}});card.append(del);}commonFeed.append(card);});
+  }
+  async function loadOrganization(){
+    if(!cloudReady)return;commonLoading.hidden=false;commonNoOrg.hidden=true;commonWorkspace.hidden=true;commonLoading.textContent="Chargement de l’espace commun…";
+    try{organizationData=await apiRequest("/organization");commonLoading.hidden=true;if(!organizationData.organization){commonNoOrg.hidden=false;return;}
+      commonWorkspace.hidden=false;document.querySelector("#common-company-name").textContent=organizationData.organization.name;
+      document.querySelector("#common-members-count").textContent=(organizationData.members||[]).length+" membre(s) · "+organizationData.organization.role;
+      document.querySelector("#create-company-invite").hidden=!["owner","admin"].includes(organizationData.organization.role);
+      commonMembers.replaceChildren();(organizationData.members||[]).forEach(m=>{const row=document.createElement("div");row.className="common-member-row";const email=document.createElement("span");email.textContent=m.email;const role=document.createElement("small");role.textContent=m.role==="owner"?"Responsable":m.role==="admin"?"Administrateur":"Membre";row.append(email,role);commonMembers.append(row);});renderCommonFeed();
+    }catch(e){commonLoading.hidden=false;commonLoading.textContent=e.message||"Erreur de chargement.";}
+  }
+  document.querySelector("#company-create-form")?.addEventListener("submit",async e=>{e.preventDefault();const b=e.currentTarget.querySelector("button");b.disabled=true;try{await apiRequest("/organization/create",{method:"POST",body:JSON.stringify({name:document.querySelector("#company-name").value})});await loadOrganization();notify("Espace commun créé.");}catch(x){notify(x.message);}finally{b.disabled=false;}});
+  document.querySelector("#company-join-form")?.addEventListener("submit",async e=>{e.preventDefault();const b=e.currentTarget.querySelector("button");b.disabled=true;try{await apiRequest("/organization/join",{method:"POST",body:JSON.stringify({inviteCode:document.querySelector("#company-invite-code").value})});await loadOrganization();notify("Entreprise rejointe.");}catch(x){notify(x.message);}finally{b.disabled=false;}});
+  document.querySelector("#create-company-invite")?.addEventListener("click",async()=>{try{const d=await apiRequest("/organization/invite",{method:"POST",body:"{}"});inviteValue.textContent=d.inviteCode;inviteStatus.textContent="Valable jusqu’au "+new Intl.DateTimeFormat("fr-FR",{dateStyle:"medium"}).format(new Date(d.expiresAt));invitePanel.hidden=false;}catch(e){notify(e.message);}});
+  document.querySelector("#copy-company-invite")?.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(inviteValue.textContent);inviteStatus.textContent="Code copié.";}catch{inviteStatus.textContent="Sélectionne le code pour le copier.";const r=document.createRange();r.selectNodeContents(inviteValue);const s=window.getSelection();s.removeAllRanges();s.addRange(r);}});
+  document.querySelector("#refresh-common")?.addEventListener("click",loadOrganization);
+  document.querySelector("#share-current-document")?.addEventListener("click",()=>{if(!activeId){document.querySelector("#common-post-status").textContent="Ouvre un document personnel avant de l’insérer.";return;}saveCurrentDocument(false);const d=documents.find(x=>x.id===activeId);document.querySelector("#common-post-title").value=d.title;document.querySelector("#common-post-body").value=d.body;document.querySelector("#common-post-status").textContent="Vérifie le contenu : il sera visible par toute l’entreprise.";});
+  document.querySelector("#common-post-form")?.addEventListener("submit",async e=>{e.preventDefault();const b=e.currentTarget.querySelector("button.primary-button");b.disabled=true;try{await apiRequest("/organization/posts",{method:"POST",body:JSON.stringify({title:document.querySelector("#common-post-title").value,body:document.querySelector("#common-post-body").value})});e.currentTarget.reset();document.querySelector("#common-post-status").textContent="Publication partagée.";await loadOrganization();}catch(x){document.querySelector("#common-post-status").textContent=x.message;}finally{b.disabled=false;}});
+
   async function syncWorkspace(){
     if(!cloudReady||!accountUser)return;
-    const payload={projects,documents:documents.map(d=>({id:d.id,projectId:d.projectId||"",title:d.title||"Document sans titre",body:d.body||"",createdAt:d.createdAt||d.updatedAt,updatedAt:d.updatedAt||Date.now()}))};
+    const payload={projects,documents:documents.map(d=>({id:d.id,projectId:d.projectId||"",title:d.title||"Document sans titre",body:d.body||"",history:Array.isArray(d.history)?d.history.slice(0,20):[],createdAt:d.createdAt||d.updatedAt,updatedAt:d.updatedAt||Date.now()}))};
     const result=await apiRequest("/workspace/sync",{method:"PUT",body:JSON.stringify(payload)});
     return result;
   }
@@ -731,6 +758,7 @@ document.addEventListener("DOMContentLoaded", () => {
     cloudReady=true;
     await syncWorkspace();
     authGate.hidden=true;
+    await loadOrganization();
     notify("Espace synchronisé. Vous êtes connecté.");
   }
   authForm?.addEventListener("submit",async event=>{
@@ -744,7 +772,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   logoutButton.addEventListener("click",async()=>{
     try{await apiRequest("/auth/logout",{method:"POST",body:"{}"});}catch{}
-    cloudReady=false;accountUser=null;authGate.hidden=false;profileName.textContent="Mon espace";profileMeta.textContent="Session locale";logoutButton.hidden=true;setAuthMode("login");notify("Vous êtes déconnecté.");
+    cloudReady=false;accountUser=null;organizationData=null;authGate.hidden=false;profileName.textContent="Mon espace";profileMeta.textContent="Session locale";logoutButton.hidden=true;setAuthMode("login");notify("Vous êtes déconnecté.");
   });
   (async()=>{
     try{

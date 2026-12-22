@@ -189,7 +189,7 @@ async function organizationRoute(request,env,path) {
     const now=new Date().toISOString();
     const joinResults=await env.DB.batch([
       env.DB.prepare("UPDATE organization_invites SET uses=uses+1 WHERE id=? AND uses<max_uses AND expires_at>? AND revoked_at IS NULL").bind(invite.id,now),
-      env.DB.prepare("INSERT INTO organization_members (organization_id,user_id,role,joined_at) SELECT ?,?,?,? WHERE EXISTS (SELECT 1 FROM organization_invites WHERE id=? AND uses<=max_uses AND expires_at>? AND revoked_at IS NULL)").bind(invite.organizationId,user.id,"member",now,invite.id,now)
+      env.DB.prepare("INSERT INTO organization_members (organization_id,user_id,role,joined_at) SELECT ?,?,?,? WHERE changes()=1 AND EXISTS (SELECT 1 FROM organization_invites WHERE id=? AND uses<=max_uses AND expires_at>? AND revoked_at IS NULL)").bind(invite.organizationId,user.id,"member",now,invite.id,now)
     ]);
     if(!joinResults[1]?.meta?.changes)return response({error:"Invitation expirée ou déjà utilisée au maximum."},400);
     const org=await env.DB.prepare("SELECT id,name FROM organizations WHERE id=?").bind(invite.organizationId).first();

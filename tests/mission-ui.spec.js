@@ -66,6 +66,9 @@ test("l'espace Missions exécute et affiche un résultat vérifié", async ({ pa
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(page.locator("#auth-gate")).toBeVisible();
   await page.locator("#auth-gate").evaluate(element => { element.hidden = true; });
+  if (await page.locator("#mobile-menu").isVisible()) {
+    await page.locator("#mobile-menu").click();
+  }
   await page.locator('[data-view="missions"]').click();
   await expect(page.locator("#view-missions")).toHaveClass(/active/);
   await expect(page.locator("#mission-task")).toBeVisible();

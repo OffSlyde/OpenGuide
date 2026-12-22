@@ -11,6 +11,7 @@ globalThis.crypto ??= webcrypto;
 const ORIGIN = "https://openguide.7dwmf9z454.workers.dev";
 const MIGRATION = readFileSync(new URL("../../migrations/0003_mission_runtime.sql", import.meta.url), "utf8");
 const RECOVERY_MIGRATION = readFileSync(new URL("../../migrations/0004_mission_recovery.sql", import.meta.url), "utf8");
+const EMAIL_MIGRATION = readFileSync(new URL("../../migrations/0005_email_verification.sql", import.meta.url), "utf8");
 
 class SQLiteD1 {
   constructor() {
@@ -28,6 +29,7 @@ class SQLiteD1 {
     `);
     this.raw.exec(MIGRATION);
     this.raw.exec(RECOVERY_MIGRATION);
+    this.raw.exec(EMAIL_MIGRATION);
   }
   prepare(sql) {
     const db = this;

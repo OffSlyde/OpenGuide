@@ -800,6 +800,21 @@ document.addEventListener("DOMContentLoaded", () => {
   const commonFeed=document.querySelector("#common-feed"),commonMembers=document.querySelector("#common-members");
   const invitePanel=document.querySelector("#common-invite-panel"),inviteValue=document.querySelector("#common-invite-value"),inviteStatus=document.querySelector("#common-invite-status");
   let organizationData=null;
+  function renderOrganizationActivity(activities){
+    const list=document.querySelector("#common-activity-list"),empty=document.querySelector("#common-activity-empty");
+    if(!list||!empty)return;list.replaceChildren();
+    if(!activities?.length){empty.hidden=false;return;}empty.hidden=true;
+    const labels={role_changed:"a modifié un rôle",member_removed:"a retiré un membre",invite_created:"a créé une invitation",member_joined:"a rejoint l’espace",project_created:"a créé un projet",project_deleted:"a supprimé un projet",document_shared:"a partagé un document",post_created:"a publié un travail",post_deleted:"a supprimé une publication",comment_created:"a ajouté un commentaire"};
+    activities.forEach(activity=>{
+      const row=document.createElement("article");row.className="common-activity-item";
+      const dot=document.createElement("span");dot.className="common-activity-dot";dot.setAttribute("aria-hidden","true");
+      const content=document.createElement("div");content.className="common-activity-content";
+      const line=document.createElement("p");const actor=document.createElement("strong");actor.textContent=activity.actorName||"Ancien membre";line.append(actor,document.createTextNode(" "+(labels[activity.action]||"a effectué une action")));
+      const detail=document.createElement("small");detail.textContent=activity.details||"";
+      const time=document.createElement("time");time.dateTime=activity.createdAt||"";time.textContent=activity.createdAt?new Intl.DateTimeFormat("fr-FR",{dateStyle:"medium",timeStyle:"short"}).format(new Date(activity.createdAt)):"";
+      content.append(line);if(activity.details)content.append(detail);row.append(dot,content,time);list.append(row);
+    });
+  }
   function renderCommonFeed(){
     commonFeed.replaceChildren();const posts=organizationData?.posts||[];
     if(!posts.length){const p=document.createElement("p");p.textContent="Aucun travail partagé pour le moment.";commonFeed.append(p);return;}
@@ -842,7 +857,7 @@ document.addEventListener("DOMContentLoaded", () => {
   async function loadOrganization(){
     if(!cloudReady)return;commonLoading.hidden=false;commonNoOrg.hidden=true;commonWorkspace.hidden=true;commonLoading.textContent="Chargement de l’espace commun…";
     try{organizationData=await apiRequest("/organization");commonLoading.hidden=true;if(!organizationData.organization){commonNoOrg.hidden=false;return;}
-      commonWorkspace.hidden=false;document.querySelector("#common-company-name").textContent=organizationData.organization.name;
+      commonWorkspace.hidden=false;document.querySelector("#common-company-name").textContent=organizationData.organization.name;const activityData=await apiRequest("/organization/activity");renderOrganizationActivity(activityData.activities||[]);
       const roleLabel=organizationData.organization.role==="owner"?"Responsable":organizationData.organization.role==="admin"?"Administrateur":organizationData.organization.role==="moderator"?"Modérateur":"Membre";document.querySelector("#common-members-count").textContent=(organizationData.members||[]).length+" membre(s) · Votre rôle : "+roleLabel;
       document.querySelector("#create-company-invite").hidden=!["owner","admin"].includes(organizationData.organization.role);document.querySelector("#delete-company-space").hidden=organizationData.organization.role!=="owner";
       commonMembers.replaceChildren();(organizationData.members||[]).forEach(m=>{
@@ -890,6 +905,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelector("#create-company-invite")?.addEventListener("click",async()=>{try{const d=await apiRequest("/organization/invite",{method:"POST",body:"{}"});inviteValue.textContent=d.inviteCode;inviteStatus.textContent="Valable jusqu’au "+new Intl.DateTimeFormat("fr-FR",{dateStyle:"medium"}).format(new Date(d.expiresAt));invitePanel.hidden=false;}catch(e){notify(e.message);}});
   document.querySelector("#copy-company-invite")?.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(inviteValue.textContent);inviteStatus.textContent="Code copié.";}catch{inviteStatus.textContent="Sélectionne le code pour le copier.";const r=document.createRange();r.selectNodeContents(inviteValue);const s=window.getSelection();s.removeAllRanges();s.addRange(r);}});
   document.querySelector("#refresh-common")?.addEventListener("click",loadOrganization);
+  document.querySelector("#refresh-common-activity")?.addEventListener("click",loadOrganization);
   document.querySelector("#share-current-document")?.addEventListener("click",()=>{if(!activeId){document.querySelector("#common-post-status").textContent="Ouvre un document personnel avant de l’insérer.";return;}saveCurrentDocument(false);const d=documents.find(x=>x.id===activeId);document.querySelector("#common-post-title").value=d.title;document.querySelector("#common-post-body").value=d.body;document.querySelector("#common-post-status").textContent="Vérifie le contenu : il sera visible par toute l’entreprise.";});
   document.querySelector("#common-post-form")?.addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget;const b=e.currentTarget.querySelector("button.primary-button");b.disabled=true;try{await apiRequest("/organization/posts",{method:"POST",body:JSON.stringify({title:document.querySelector("#common-post-title").value,body:document.querySelector("#common-post-body").value})});form.reset();document.querySelector("#common-post-status").textContent="Publication partagée.";await loadOrganization();}catch(x){document.querySelector("#common-post-status").textContent=x.message;}finally{b.disabled=false;}});
 

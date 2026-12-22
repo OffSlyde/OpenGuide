@@ -1,5 +1,6 @@
 import { createMission, createMissionFromTask, getMission, listMissions } from "./core/mission-service.mjs";
 import { validatePassword } from "./core/password-policy.mjs";
+import { createVerificationToken, hashVerificationToken, isVerificationTokenUsable } from "./core/email-verification.mjs";
 import { resumeMission } from "./core/mission-recovery.mjs";
 import { createResearchMission } from "./core/research-mission.mjs";
 import { createCloudflareAiProvider } from "./core/providers.mjs";
@@ -33,8 +34,24 @@ async function createSession(userId,env) {
   await env.DB.prepare("INSERT INTO sessions (id,user_id,token_hash,expires_at,created_at) VALUES (?,?,?,?,?)").bind(crypto.randomUUID(),userId,await sha256(token),expires,now.toISOString()).run();
   return token;
 }
-async function authRoute(request,env,path) {
-  if((path==="/api/auth/register" || path==="/api/auth/login") && request.method==="POST") {
+async function sendVerificationEmail(env,email,token) {
+  if(!env.BREVO_API_KEY || !env.MAIL_FROM || !env.APP_URL) throw new Error("Service e-mail non configuré.");
+  const verifyUrl=new URL("/",env.APP_URL);
+  verifyUrl.searchParams.set("verification_token",token);
+  const result=await fetch("https://api.brevo.com/v3/smtp/email",{
+    method:"POST",
+    headers:{"accept":"application/json","api-key":env.BREVO_API_KEY,"content-type":"application/json"},
+    body:JSON.stringify({
+      sender:{email:env.MAIL_FROM,name:"OpenGuide"},
+      to:[{email}],
+      subject:"Confirmez votre adresse e-mail — OpenGuide",
+      textContent:"Pour confirmer votre adresse e-mail OpenGuide, ouvrez ce lien (valable 30 minutes) : "+verifyUrl.toString()+"\nSi vous n'êtes pas à l'origine de cette demande, ignorez ce message."
+    })
+  });
+  if(!result.ok) throw new Error("Échec du fournisseur e-mail : "+result.status);
+}
+async function authRoute(request,env,path,url) {
+  if((path==="/api/auth/register" || path==="/api/auth/login" || path==="/api/auth/resend-verification") && request.method==="POST") {
     const ip=request.headers.get("CF-Connecting-IP")||"unknown";
     const allowed=await env.AUTH_LIMITER.limit({key:ip+":"+path});
     if(!allowed.success)return response({error:"Trop de tentatives. Attends une minute avant de réessayer."},429);
@@ -49,21 +66,63 @@ async function authRoute(request,env,path) {
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)return response({error:"Adresse e-mail invalide."},400);
     const passwordCheck=validatePassword(password);
     if(!passwordCheck.valid)return response({error:passwordCheck.error},400);
+    if(!env.BREVO_API_KEY || !env.MAIL_FROM || !env.APP_URL)return response({error:"La confirmation e-mail n'est pas encore configurée. Réessaie ultérieurement."},503);
     const exists=await env.DB.prepare("SELECT id FROM users WHERE email=?").bind(email).first();
-    if(exists)return response({error:"Un compte existe déjà avec cette adresse."},409);
-    const id=crypto.randomUUID(), salt=randomToken(16), hash=await passwordHash(password,salt);
-    await env.DB.prepare("INSERT INTO users (id,email,password_hash,created_at,first_name,last_name,display_name,profession) VALUES (?,?,?,?,?,?,?,?)").bind(id,email,salt+":"+hash,new Date().toISOString(),firstName,lastName,displayName,profession).run();
-    const token=await createSession(id,env);
-    return response({user:{id,email,firstName,lastName,displayName,profession,bio:"",avatarData:""}},201,{"Set-Cookie":cookie("og_session",token,SESSION_DAYS*86400)});
+    if(exists)return response({ok:true,verificationRequired:true,message:"Si cette adresse peut être utilisée, un e-mail de confirmation va être envoyé."},202);
+    const id=crypto.randomUUID(),salt=randomToken(16),hash=await passwordHash(password,salt),now=new Date().toISOString();
+    const verification=await createVerificationToken();
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO users (id,email,password_hash,created_at,first_name,last_name,display_name,profession,email_verification_required) VALUES (?,?,?,?,?,?,?,?,1)").bind(id,email,salt+":"+hash,now,firstName,lastName,displayName,profession),
+      env.DB.prepare("INSERT INTO email_verification_tokens (id,user_id,token_hash,expires_at,created_at) VALUES (?,?,?,?,?)").bind(crypto.randomUUID(),id,verification.tokenHash,verification.expiresAt,now)
+    ]);
+    try { await sendVerificationEmail(env,email,verification.token); }
+    catch(error) {
+      await env.DB.prepare("DELETE FROM users WHERE id=? AND email_verification_required=1").bind(id).run();
+      console.error("OpenGuide verification email unavailable",error?.message||error);
+      return response({error:"Impossible d'envoyer l'e-mail de confirmation. Aucun compte n'a été créé ; réessaie plus tard."},503);
+    }
+    return response({ok:true,verificationRequired:true,message:"Un e-mail de confirmation a été envoyé. Le lien est valable 30 minutes."},202);
+  }
+  if(path==="/api/auth/resend-verification" && request.method==="POST") {
+    const body=await request.json(),email=String(body.email||"").trim().toLowerCase();
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)return response({error:"Adresse e-mail invalide."},400);
+    const generic={ok:true,message:"Si un compte en attente correspond à cette adresse, un nouveau lien sera envoyé."};
+    if(!env.BREVO_API_KEY||!env.MAIL_FROM||!env.APP_URL)return response(generic,200);
+    const user=await env.DB.prepare("SELECT id FROM users WHERE email=? AND email_verification_required=1").bind(email).first();
+    if(!user)return response(generic,200);
+    const now=new Date().toISOString();
+    const recent=await env.DB.prepare("SELECT id FROM email_verification_tokens WHERE user_id=? AND created_at>? ORDER BY created_at DESC LIMIT 1").bind(user.id,new Date(Date.now()-60*1000).toISOString()).first();
+    if(recent)return response(generic,200);
+    const verification=await createVerificationToken();
+    await env.DB.batch([
+      env.DB.prepare("UPDATE email_verification_tokens SET used_at=? WHERE user_id=? AND used_at IS NULL").bind(now,user.id),
+      env.DB.prepare("INSERT INTO email_verification_tokens (id,user_id,token_hash,expires_at,created_at) VALUES (?,?,?,?,?)").bind(crypto.randomUUID(),user.id,verification.tokenHash,verification.expiresAt,now)
+    ]);
+    try{await sendVerificationEmail(env,email,verification.token);}catch(error){console.error("OpenGuide verification resend failed",error?.message||error);}
+    return response(generic,200);
+  }
+  if(path==="/api/auth/verify-email" && request.method==="GET") {
+    const token=url.searchParams.get("token")||"";
+    let tokenHash;
+    try{tokenHash=await hashVerificationToken(token);}catch{return Response.redirect(new URL("/?verification=invalid",env.APP_URL||ORIGIN).toString(),302);}
+    const row=await env.DB.prepare("SELECT t.id,t.user_id AS userId,t.token_hash AS tokenHash,t.expires_at AS expiresAt,t.used_at AS usedAt,u.email_verification_required AS required FROM email_verification_tokens t JOIN users u ON u.id=t.user_id WHERE t.token_hash=?").bind(tokenHash).first();
+    const valid=row&&Number(row.required)===1&&await isVerificationTokenUsable({token,tokenHash:row.tokenHash,expiresAt:row.expiresAt,usedAt:row.usedAt});
+    if(!valid)return Response.redirect(new URL("/?verification=invalid",env.APP_URL||ORIGIN).toString(),302);
+    const now=new Date().toISOString();
+    const changed=await env.DB.prepare("UPDATE email_verification_tokens SET used_at=? WHERE id=? AND used_at IS NULL AND expires_at>?").bind(now,row.id,now).run();
+    if(!changed.meta?.changes)return Response.redirect(new URL("/?verification=invalid",env.APP_URL||ORIGIN).toString(),302);
+    await env.DB.prepare("UPDATE users SET email_verified_at=?,email_verification_required=0 WHERE id=? AND email_verification_required=1").bind(now,row.userId).run();
+    return Response.redirect(new URL("/?verification=success",env.APP_URL||ORIGIN).toString(),302);
   }
   if(path==="/api/auth/login" && request.method==="POST") {
     const body=await request.json();
-    const email=String(body.email||"").trim().toLowerCase(), password=String(body.password||"");
-    const user=await env.DB.prepare("SELECT id,email,password_hash FROM users WHERE email=?").bind(email).first();
+    const email=String(body.email||"").trim().toLowerCase(),password=String(body.password||"");
+    const user=await env.DB.prepare("SELECT id,email,password_hash,email_verification_required FROM users WHERE email=?").bind(email).first();
     if(!user)return response({error:"Adresse e-mail ou mot de passe incorrect."},401);
     const [salt,stored]=user.password_hash.split(":");
     const actual=await passwordHash(password,salt);
     if(actual!==stored)return response({error:"Adresse e-mail ou mot de passe incorrect."},401);
+    if(Number(user.email_verification_required)===1)return response({error:"Confirme ton adresse e-mail avant de te connecter.",code:"EMAIL_VERIFICATION_REQUIRED"},403);
     const token=await createSession(user.id,env);
     return response({user:{id:user.id,email:user.email}},200,{"Set-Cookie":cookie("og_session",token,SESSION_DAYS*86400)});
   }
@@ -98,7 +157,6 @@ async function authRoute(request,env,path) {
   }
   return null;
 }
-
 async function logOrganizationActivity(env,organizationId,actorId,action,targetType="",targetId="",details="") {
   await env.DB.prepare("INSERT INTO organization_activity (id,organization_id,actor_user_id,action,target_type,target_id,details,created_at) VALUES (?,?,?,?,?,?,?,?)")
     .bind(crypto.randomUUID(),organizationId,actorId,action,targetType,targetId,String(details).slice(0,240),new Date().toISOString()).run();
@@ -311,7 +369,7 @@ export default {
     if(origin!==ORIGIN)return json({error:"Origine non autorisée."},403);
     const url=new URL(request.url),path=url.pathname;
     try {
-      const auth=await authRoute(request,env,path);if(auth)return auth;
+      const auth=await authRoute(request,env,path,url);if(auth)return auth;
       if(path.startsWith("/api/workspace")){const result=await workspaceRoute(request,env,path);if(result)return result;}
       if(path.startsWith("/api/organization")){const result=await organizationRoute(request,env,path);if(result)return result;}
       if(path==="/api/missions" || path.startsWith("/api/missions/")) {

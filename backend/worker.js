@@ -1,4 +1,5 @@
 import { createMission, createMissionFromTask, getMission, listMissions } from "./core/mission-service.mjs";
+import { validatePassword } from "./core/password-policy.mjs";
 import { resumeMission } from "./core/mission-recovery.mjs";
 import { createResearchMission } from "./core/research-mission.mjs";
 import { createCloudflareAiProvider } from "./core/providers.mjs";
@@ -46,7 +47,8 @@ async function authRoute(request,env,path) {
     if(firstName.length<1||firstName.length>60||lastName.length<1||lastName.length>60)return response({error:"Indique ton prénom et ton nom (60 caractères maximum chacun)."},400);
     if(displayName.length<2||displayName.length>60||profession.length>100)return response({error:"Nom public ou profession invalide."},400);
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)return response({error:"Adresse e-mail invalide."},400);
-    if(password.length<12||password.length>128)return response({error:"Le mot de passe doit contenir entre 12 et 128 caractères."},400);
+    const passwordCheck=validatePassword(password);
+    if(!passwordCheck.valid)return response({error:passwordCheck.error},400);
     const exists=await env.DB.prepare("SELECT id FROM users WHERE email=?").bind(email).first();
     if(exists)return response({error:"Un compte existe déjà avec cette adresse."},409);
     const id=crypto.randomUUID(), salt=randomToken(16), hash=await passwordHash(password,salt);

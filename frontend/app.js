@@ -164,7 +164,7 @@ document.addEventListener("DOMContentLoaded", () => {
     list.replaceChildren();
     if (!visibleDocuments.length) {
       const empty = document.createElement("div"); empty.className="empty-state";
-      empty.innerHTML=documents.length?"<span>⌕</span><strong>Aucun résultat</strong><small>Modifiez votre recherche ou le filtre de projet.</small>":"<span>▤</span><strong>Votre espace est vide</strong><small>Créez un document pour commencer.</small>";
+      empty.innerHTML=documents.length?"<span>⌕</span><strong>Aucun résultat</strong><small>Modifiez votre recherche ou le filtre de projet.</small>":"<span>▤</span><strong>Votre bibliothèque est prête</strong><small>Créez votre premier document ou importez un fichier.</small>";
       list.appendChild(empty);
     } else {
       visibleDocuments.forEach(doc=>{
@@ -194,6 +194,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
   function openDocument(id) {
+    const editorPanel=document.querySelector("#document-editor-panel");if(editorPanel)editorPanel.hidden=false;
     if(documentSaveTimer){clearTimeout(documentSaveTimer);documentSaveTimer=null;saveCurrentDocument(false);}
     const doc=documents.find(item=>item.id===id);if(!doc)return;
     if(currentPdfUrl){URL.revokeObjectURL(currentPdfUrl);currentPdfUrl=null;}
@@ -203,6 +204,12 @@ document.addEventListener("DOMContentLoaded", () => {
     titleInput.value=doc.title;bodyInput.value=doc.body;previewMode=false;if(documentPreview){documentPreview.hidden=true;documentPreview.replaceChildren();}bodyInput.hidden=false;if(previewButton)previewButton.textContent="Aperçu";if(projectSelect){projectSelect.disabled=false;projectSelect.value=doc.projectId||"";}editorStatus.textContent="Dernière modification : "+dateLabel(doc.updatedAt);
     renderDocuments();
   }
+  document.querySelector("#close-document-editor")?.addEventListener("click",()=>{
+    if(documentSaveTimer){clearTimeout(documentSaveTimer);documentSaveTimer=null;saveCurrentDocument(false);}
+    const editorPanel=document.querySelector("#document-editor-panel");if(editorPanel)editorPanel.hidden=true;
+    notify("Éditeur fermé. Votre document reste enregistré.");
+  });
+
   function saveCurrentDocument(showMessage=true) {
     if(!activeId)return;
     const doc=documents.find(item=>item.id===activeId);if(!doc)return;

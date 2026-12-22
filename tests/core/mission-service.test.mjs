@@ -52,7 +52,7 @@ class FakeD1 {
       } else if (sql.startsWith("INSERT INTO mission_events")) {
         this.events.push({id:a[0],mission_id:a[1],event_type:sql.match(/'([^']+)'/)?.[1]||"event",from_status:sql.includes("NULL")?null:(sql.match(/,'([^']+)','([^']+)'/)||[])[1],to_status:null,details_json:a[a.length-2],created_at:a[a.length-1]});
       } else if (sql.startsWith("UPDATE missions SET status='running'")) {
-        const x=this.missions.find(x=>x.id===a[1]); if(x){x.status="running";x.updated_at=a[0];}
+        const x=this.missions.find(x=>x.id===a[4]); if(x){x.status="running";x.updated_at=a[0];x.lease_token=a[1];x.lease_expires_at=a[2];}
       } else if (sql.startsWith("UPDATE missions SET status='verifying'")) {
         const x=this.missions.find(x=>x.id===a[1]); if(x){x.status="verifying";x.updated_at=a[0];}
       } else if (sql.startsWith("UPDATE mission_steps SET status='running'")) {
@@ -60,7 +60,7 @@ class FakeD1 {
       } else if (sql.startsWith("UPDATE mission_steps SET status='completed'")) {
         const x=this.steps.find(x=>x.id===a[4]); if(x){x.status="completed";x.output_json=a[0];x.verification_json=a[1];x.completed_at=a[2];}
       } else if (sql.startsWith("UPDATE missions SET status='completed'")) {
-        const x=this.missions.find(x=>x.id===a[4]); if(x){x.status="completed";x.result_json=a[0];x.verification_json=a[1];x.completed_at=a[2];x.updated_at=a[3];}
+        const x=this.missions.find(x=>x.id===a[5]); if(x){x.status="completed";x.result_json=a[0];x.verification_json=a[1];x.completed_at=a[2];x.updated_at=a[3];x.lease_token=null;x.lease_expires_at=null;}
       }
     }
     return statements.map(()=>({meta:{changes:1}}));

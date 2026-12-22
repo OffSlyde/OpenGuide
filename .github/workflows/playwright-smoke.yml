@@ -1,8 +1,9 @@
 name: OpenGuide browser smoke tests
+# Keep the recovery feature branch in the smoke-test push matrix while PRs are stacked.
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/mission-recovery-runtime]
     paths:
       - "backend/**"
       - "migrations/**"
@@ -12,7 +13,7 @@ on:
       - "package.json"
       - ".github/workflows/**"
   pull_request:
-    branches: [main, core/mission-runtime-mvp]
+    branches: [main, core/mission-runtime-mvp, feat/durable-mission-resume]
     paths:
       - "frontend/**"
       - "backend/**"

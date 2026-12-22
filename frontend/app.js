@@ -816,7 +816,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const commentForm=document.createElement("form");commentForm.className="common-comment-form";const commentInput=document.createElement("input");commentInput.maxLength=3000;commentInput.placeholder="Ajouter un commentaire…";commentInput.required=true;const commentButton=document.createElement("button");commentButton.className="secondary-button";commentButton.textContent="Commenter";commentForm.append(commentInput,commentButton);
       commentForm.addEventListener("submit",async event=>{event.preventDefault();commentButton.disabled=true;try{await apiRequest("/organization/comments",{method:"POST",body:JSON.stringify({postId:post.id,body:commentInput.value})});await loadOrganization();}catch(e){notify(e.message);}finally{commentButton.disabled=false;}});
       comments.append(commentForm);card.append(comments);
-      if(post.userId===accountUser?.id||["owner","admin"].includes(organizationData.organization.role)){const del=document.createElement("button");del.className="text-button";del.textContent="Supprimer";let armed=false;del.addEventListener("click",async()=>{if(!armed){armed=true;del.textContent="Confirmer la suppression ?";notify("Appuie une seconde fois pour supprimer cette publication.");return;}del.disabled=true;try{await apiRequest("/organization/posts/"+encodeURIComponent(post.id),{method:"DELETE"});await loadOrganization();notify("Publication supprimée.");}catch(e){armed=false;del.disabled=false;del.textContent="Supprimer";notify(e.message);}});card.append(del);}
+      if(post.userId===accountUser?.id||["owner","admin","moderator"].includes(organizationData.organization.role)){const del=document.createElement("button");del.className="text-button";del.textContent="Supprimer";let armed=false;del.addEventListener("click",async()=>{if(!armed){armed=true;del.textContent="Confirmer la suppression ?";notify("Appuie une seconde fois pour supprimer cette publication.");return;}del.disabled=true;try{await apiRequest("/organization/posts/"+encodeURIComponent(post.id),{method:"DELETE"});await loadOrganization();notify("Publication supprimée.");}catch(e){armed=false;del.disabled=false;del.textContent="Supprimer";notify(e.message);}});card.append(del);}
       commonFeed.append(card);
     });
   }
@@ -834,7 +834,7 @@ document.addEventListener("DOMContentLoaded", () => {
       card.append(title,desc,meta);
       if(!projectDocs.length){const empty=document.createElement("div");empty.className="shared-project-empty";empty.textContent="Aucun document dans ce projet.";card.append(empty);}
       projectDocs.forEach(doc=>{const item=document.createElement("div");item.className="shared-project-doc";const name=document.createElement("strong");name.textContent=doc.title;const by=document.createElement("small");by.textContent=doc.authorName+" · "+dateLabel(doc.updatedAt);const content=document.createElement("pre");content.textContent=doc.body;item.append(name,by,content);card.append(item);});
-      if(["owner","admin"].includes(organizationData?.organization?.role)){const del=document.createElement("button");del.className="text-button";del.textContent="Supprimer le projet";let armed=false;del.addEventListener("click",async()=>{if(!armed){armed=true;del.textContent="Confirmer la suppression ?";notify("Appuie une seconde fois pour supprimer ce projet partagé.");return;}del.disabled=true;try{await apiRequest("/organization/projects/"+encodeURIComponent(project.id),{method:"DELETE"});await loadOrganization();notify("Projet partagé supprimé.");}catch(error){armed=false;del.disabled=false;del.textContent="Supprimer le projet";notify(error.message);}});card.append(del);}
+      if(["owner","admin","moderator"].includes(organizationData?.organization?.role)){const del=document.createElement("button");del.className="text-button";del.textContent="Supprimer le projet";let armed=false;del.addEventListener("click",async()=>{if(!armed){armed=true;del.textContent="Confirmer la suppression ?";notify("Appuie une seconde fois pour supprimer ce projet partagé.");return;}del.disabled=true;try{await apiRequest("/organization/projects/"+encodeURIComponent(project.id),{method:"DELETE"});await loadOrganization();notify("Projet partagé supprimé.");}catch(error){armed=false;del.disabled=false;del.textContent="Supprimer le projet";notify(error.message);}});card.append(del);}
       list.append(card);
     });
     if(!projects.length){const empty=document.createElement("p");empty.className="shared-project-empty";empty.textContent="Aucun projet partagé. Créez le premier projet de l’équipe.";list.append(empty);}
@@ -843,7 +843,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if(!cloudReady)return;commonLoading.hidden=false;commonNoOrg.hidden=true;commonWorkspace.hidden=true;commonLoading.textContent="Chargement de l’espace commun…";
     try{organizationData=await apiRequest("/organization");commonLoading.hidden=true;if(!organizationData.organization){commonNoOrg.hidden=false;return;}
       commonWorkspace.hidden=false;document.querySelector("#common-company-name").textContent=organizationData.organization.name;
-      document.querySelector("#common-members-count").textContent=(organizationData.members||[]).length+" membre(s) · "+organizationData.organization.role;
+      const roleLabel=organizationData.organization.role==="owner"?"Responsable":organizationData.organization.role==="admin"?"Administrateur":organizationData.organization.role==="moderator"?"Modérateur":"Membre";document.querySelector("#common-members-count").textContent=(organizationData.members||[]).length+" membre(s) · Votre rôle : "+roleLabel;
       document.querySelector("#create-company-invite").hidden=!["owner","admin"].includes(organizationData.organization.role);document.querySelector("#delete-company-space").hidden=organizationData.organization.role!=="owner";
       commonMembers.replaceChildren();(organizationData.members||[]).forEach(m=>{
         const row=document.createElement("div");row.className="common-member-row";
@@ -857,8 +857,8 @@ document.addEventListener("DOMContentLoaded", () => {
         const role=document.createElement("small");role.className="common-member-role";
         role.textContent=m.role==="owner"?"Responsable":m.role==="admin"?"Administrateur":m.role==="moderator"?"Modérateur":"Membre";row.append(role);
         const currentRole=organizationData.organization.role;
-        const canManageRoles=(currentRole==="owner"||currentRole==="admin")&&m.role!=="owner"&&(currentRole==="owner"||m.role!=="admin");
-        const canRemove=(currentRole==="owner"&&m.role!=="owner")||(currentRole==="admin"&&["moderator","member"].includes(m.role))||(currentRole==="moderator"&&m.role==="member");
+        const canManageRoles=(currentRole==="owner"||currentRole==="admin")&&m.role!=="owner";
+        const canRemove=(currentRole==="owner"&&m.role!=="owner")||(currentRole==="admin"&&["admin","moderator","member"].includes(m.role))||(currentRole==="moderator"&&m.role==="member");
         if(canManageRoles||canRemove){
           const controls=document.createElement("div");controls.className="common-member-controls";
           if(canManageRoles){

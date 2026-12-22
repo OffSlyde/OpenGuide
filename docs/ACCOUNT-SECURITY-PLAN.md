@@ -1,11 +1,12 @@
 # Account security implementation plan
 
-**Status:** staged plan; only the password policy and registration UI criteria are implemented in this branch. Email verification, MFA, recovery and session management are not implemented yet.
+**Status:** staged plan. This branch implements the password policy and registration UI criteria, plus an isolated email-verification token primitive with unit tests. The complete email-verification flow, MFA, recovery and session management are not implemented yet.
 
 ## Current baseline
 
 - Registration validates the email format and, in this branch, enforces a password length of 12–128 characters with uppercase, lowercase, a digit and a non-whitespace special character.
 - Registration currently creates the user and immediately creates a session. There is no email ownership verification step.
+- The email-verification module can generate a random 256-bit base64url token, return its SHA-256 digest for storage and calculate a 30-minute default expiry. Its helper checks expiry, prior use and digest match. It is not connected to a D1 table, route, mail provider or account activation flow.
 - Login creates a session after password verification. There is no second factor.
 - Session cookies are HttpOnly, Secure and SameSite=Lax. Session tokens are random and only their SHA-256 hashes are stored in D1. Sessions currently have a fixed 30-day expiry.
 - Password hashes currently use PBKDF2-HMAC-SHA-256 with 100,000 iterations and a per-user salt. This should be reviewed and strengthened with a compatible, migration-aware approach; do not silently invalidate existing hashes.

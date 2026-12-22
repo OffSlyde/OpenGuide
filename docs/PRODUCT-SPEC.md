@@ -10,7 +10,7 @@ The final commercial name is undecided.
 
 ## 2. Target users
 
-Workers, professionals, freelancers, small businesses and organizations that need practical assistance across trades and office work. Initial candidate domains include mechanics, administration, accounting and BTP.
+Workers, professionals, freelancers, small businesses and organizations that need practical assistance across trades and office work. Initial candidate domains include mechanics, secretarial and administrative assistance, general administration, accounting and BTP.
 
 ## 3. Primary product object: mission
 

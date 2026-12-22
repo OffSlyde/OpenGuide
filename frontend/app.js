@@ -137,6 +137,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const recent = document.querySelector("#recent-documents");
   let documents = readDocuments();
   let activeId = null;
+  let pendingDocumentDeleteId = null;
   let documentSaveTimer = null;
 
   function readDocuments() {
@@ -198,7 +199,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if(currentPdfUrl){URL.revokeObjectURL(currentPdfUrl);currentPdfUrl=null;}
     if(pdfPreview){pdfPreview.hidden=true;pdfPreview.removeAttribute("src");}
     bodyInput.hidden=false;
-    activeId=id;titleInput.disabled=false;bodyInput.disabled=false;if(historyButton)historyButton.disabled=false;formatButtons.forEach(button=>button.disabled=false);if(previewButton)previewButton.disabled=false;saveButton.disabled=false;if(askDocumentAI)askDocumentAI.disabled=false;if(exportButton)exportButton.disabled=false;if(printButton)printButton.disabled=false;if(deleteButton){deleteButton.disabled=false;deleteButton.textContent="Supprimer";}
+    activeId=id;pendingDocumentDeleteId=null;titleInput.disabled=false;bodyInput.disabled=false;if(historyButton)historyButton.disabled=false;formatButtons.forEach(button=>button.disabled=false);if(previewButton)previewButton.disabled=false;saveButton.disabled=false;if(askDocumentAI)askDocumentAI.disabled=false;if(exportButton)exportButton.disabled=false;if(printButton)printButton.disabled=false;if(deleteButton){deleteButton.disabled=false;deleteButton.textContent="Supprimer";}
     titleInput.value=doc.title;bodyInput.value=doc.body;previewMode=false;if(documentPreview){documentPreview.hidden=true;documentPreview.replaceChildren();}bodyInput.hidden=false;if(previewButton)previewButton.textContent="Aperçu";if(projectSelect){projectSelect.disabled=false;projectSelect.value=doc.projectId||"";}editorStatus.textContent="Dernière modification : "+dateLabel(doc.updatedAt);
     renderDocuments();
   }
@@ -362,7 +363,13 @@ document.addEventListener("DOMContentLoaded", () => {
     if(currentPdfUrl){URL.revokeObjectURL(currentPdfUrl);currentPdfUrl=null;pdfPreview.hidden=true;pdfPreview.removeAttribute("src");bodyInput.hidden=false;deleteButton.textContent="Supprimer";if(activeId){bodyInput.hidden=false;editorStatus.textContent="Texte extrait disponible dans le document et pour l’assistant.";notify("Aperçu PDF fermé. Le texte extrait reste enregistré.");}else{titleInput.value="";titleInput.disabled=true;bodyInput.value="";bodyInput.disabled=true;printButton.disabled=true;editorStatus.textContent="Aucun document ouvert";notify("Aperçu PDF fermé.");}return;}
     if(!activeId)return;
     const doc=documents.find(item=>item.id===activeId);if(!doc)return;
-    if(!window.confirm("Supprimer définitivement le document « "+(doc.title||"Sans titre")+" » de cet appareil ?"))return;
+    if(pendingDocumentDeleteId!==activeId){
+      pendingDocumentDeleteId=activeId;
+      deleteButton.textContent="Confirmer ?";
+      notify("Appuyez une seconde fois sur « Confirmer ? » pour supprimer ce document.");
+      return;
+    }
+    pendingDocumentDeleteId=null;
     documents=documents.filter(item=>item.id!==activeId);activeId=null;
     if(persistDocuments()){
       titleInput.value="";bodyInput.value="";titleInput.disabled=true;bodyInput.disabled=true;formatButtons.forEach(button=>button.disabled=true);if(previewButton)previewButton.disabled=true;if(projectSelect){projectSelect.value="";projectSelect.disabled=true;}
@@ -568,8 +575,14 @@ document.addEventListener("DOMContentLoaded", () => {
       const createDoc=document.createElement("button");createDoc.type="button";createDoc.className="project-create";createDoc.textContent="＋ Nouveau document";
       createDoc.addEventListener("click",()=>{const doc={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),title:"Nouveau document",body:"",projectId:project.id,projectName:project.name,updatedAt:Date.now()};documents.push(doc);if(persistDocuments()){renderDocuments();openDocument(doc.id);navigate("documents");titleInput.focus();titleInput.select();notify("Document créé dans le projet "+project.name+".");}});
       const remove=document.createElement("button");remove.type="button";remove.className="project-delete";remove.textContent="Supprimer";
+      let projectDeleteArmed=false;
       remove.addEventListener("click",()=>{
-        if(!window.confirm("Supprimer le projet « "+project.name+" » ?"))return;
+        if(!projectDeleteArmed){
+          projectDeleteArmed=true;
+          remove.textContent="Confirmer ?";
+          notify("Appuyez une seconde fois sur « Confirmer ? » pour supprimer ce projet.");
+          return;
+        }
         projects=projects.filter(item=>item.id!==project.id);
         documents.forEach(doc=>{if(doc.projectId===project.id){doc.projectId="";doc.projectName="";}});
         persistDocuments();

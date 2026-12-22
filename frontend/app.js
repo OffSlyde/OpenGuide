@@ -778,6 +778,26 @@ document.addEventListener("DOMContentLoaded", () => {
     setAuthMessage("");
   }
   authTabs.forEach(tab=>tab.addEventListener("click",()=>setAuthMode(tab.dataset.authMode)));
+  function passwordRuleState(value){
+    return {
+      length:value.length>=12&&value.length<=128,
+      upper:/[A-Z]/.test(value),
+      lower:/[a-z]/.test(value),
+      number:/[0-9]/.test(value),
+      special:/[^A-Za-z0-9\\s]/.test(value)
+    };
+  }
+  function updatePasswordRules(){
+    const state=passwordRuleState(authPassword?.value||"");
+    document.querySelectorAll("[data-password-rule]").forEach(item=>{
+      const valid=!!state[item.dataset.passwordRule];
+      item.classList.toggle("is-valid",valid);
+      item.setAttribute("aria-label",(valid?"Validé : ":"À compléter : ")+item.textContent);
+    });
+  }
+  authPassword?.addEventListener("input",updatePasswordRules);
+  updatePasswordRules();
+
   authFirstName?.addEventListener("input",()=>{if(authDisplayName&&!authDisplayName.dataset.edited)authDisplayName.value=[authFirstName.value,authLastName?.value].filter(Boolean).join(" ");});
   authLastName?.addEventListener("input",()=>{if(authDisplayName&&!authDisplayName.dataset.edited)authDisplayName.value=[authFirstName?.value,authLastName.value].filter(Boolean).join(" ");});
   authDisplayName?.addEventListener("input",()=>{authDisplayName.dataset.edited="1";});

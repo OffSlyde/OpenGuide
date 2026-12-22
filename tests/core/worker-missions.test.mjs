@@ -10,6 +10,7 @@ globalThis.crypto ??= webcrypto;
 
 const ORIGIN = "https://openguide.7dwmf9z454.workers.dev";
 const MIGRATION = readFileSync(new URL("../../migrations/0003_mission_runtime.sql", import.meta.url), "utf8");
+const RECOVERY_MIGRATION = readFileSync(new URL("../../migrations/0004_mission_recovery.sql", import.meta.url), "utf8");
 
 class SQLiteD1 {
   constructor() {
@@ -26,6 +27,7 @@ class SQLiteD1 {
       );
     `);
     this.raw.exec(MIGRATION);
+    this.raw.exec(RECOVERY_MIGRATION);
   }
   prepare(sql) {
     const db = this;
@@ -229,6 +231,63 @@ test("mission lists are isolated between accounts", async () => {
   } finally { db.close(); }
 });
 
+
+
+test("resume endpoint recovers an abandoned mission without rerunning verified steps", async () => {
+  const db = new SQLiteD1(), token = "session-token-recovery";
+  await addUser(db, "user-recovery", token);
+  const plan = { version: 1, objective: "Calcul composé", strategy: "Deux étapes séquentielles", steps: [
+    { id: "step-1", order: 1, toolId: "math.calculate", input: { operation: "add", left: 10, right: 5 }, expectedOutput: { value: "number" }, verification: "Recalculer" },
+    { id: "step-2", order: 2, toolId: "math.calculate", input: { operation: "multiply", left: { fromStep: "step-1" }, right: 2 }, expectedOutput: { value: "number" }, verification: "Recalculer" }
+  ] };
+  const env = environment(db, async () => ({ response: JSON.stringify(plan) }));
+  try {
+    const created = await worker.fetch(apiRequest("/api/missions", {
+      method: "POST", token, key: "recoverable-plan", body: { task: "Calcule 10 plus 5 puis multiplie par 2" }
+    }), env);
+    assert.equal(created.status, 201);
+    const missionId = (await json(created)).mission.id;
+    const stale = new Date(Date.now() - 180000).toISOString();
+    db.raw.prepare("UPDATE missions SET status='running',updated_at=? WHERE id=?").run(stale, missionId);
+    db.raw.prepare("UPDATE mission_steps SET status='running',output_json=NULL,verification_json=NULL,completed_at=NULL,updated_at=? WHERE mission_id=? AND step_order=2").run(stale, missionId);
+    const firstBefore = db.raw.prepare("SELECT output_json,attempt_count FROM mission_steps WHERE mission_id=? AND step_order=1").get(missionId);
+    const resumed = await worker.fetch(apiRequest("/api/missions/" + missionId + "/resume", { method: "POST", token }), env);
+    assert.equal(resumed.status, 200);
+    const payload = await json(resumed);
+    assert.equal(payload.mission.status, "completed");
+    assert.deepEqual(payload.mission.result, { value: 30 });
+    assert.deepEqual(payload.mission.steps.map(step => step.status), ["completed", "completed"]);
+    const firstAfter = db.raw.prepare("SELECT output_json,attempt_count FROM mission_steps WHERE mission_id=? AND step_order=1").get(missionId);
+    const secondAfter = db.raw.prepare("SELECT attempt_count FROM mission_steps WHERE mission_id=? AND step_order=2").get(missionId);
+    assert.equal(firstAfter.output_json, firstBefore.output_json);
+    assert.equal(firstAfter.attempt_count, firstBefore.attempt_count);
+    assert.equal(secondAfter.attempt_count, 1);
+    const missionRow = db.raw.prepare("SELECT lease_token,lease_expires_at,recovery_count FROM missions WHERE id=?").get(missionId);
+    assert.equal(missionRow.lease_token, null);
+    assert.equal(missionRow.lease_expires_at, null);
+    assert.equal(missionRow.recovery_count, 1);
+  } finally { db.close(); }
+});
+
+test("resume endpoint is owner-scoped and refuses a fresh running mission", async () => {
+  const db = new SQLiteD1(), token1 = "session-owner-1", token2 = "session-owner-2";
+  await addUser(db, "owner-1", token1);
+  await addUser(db, "owner-2", token2);
+  const plan = createMissionPlan("Calculer 4 + 5", { operation: "add", left: 4, right: 5 });
+  const env = environment(db, async () => ({ response: JSON.stringify(plan) }));
+  try {
+    const created = await worker.fetch(apiRequest("/api/missions", {
+      method: "POST", token: token1, key: "fresh-running", body: { task: "Calcule 4 plus 5" }
+    }), env);
+    const missionId = (await json(created)).mission.id;
+    db.raw.prepare("UPDATE missions SET status='running',updated_at=? WHERE id=?").run(new Date().toISOString(), missionId);
+    const foreign = await worker.fetch(apiRequest("/api/missions/" + missionId + "/resume", { method: "POST", token: token2 }), env);
+    assert.equal(foreign.status, 404);
+    const fresh = await worker.fetch(apiRequest("/api/missions/" + missionId + "/resume", { method: "POST", token: token1 }), env);
+    assert.equal(fresh.status, 409);
+    assert.equal((await json(fresh)).code, "MISSION_NOT_RECOVERABLE");
+  } finally { db.close(); }
+});
 
 const researchQuestion = {
   version: 1,

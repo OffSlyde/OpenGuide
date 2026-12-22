@@ -115,6 +115,11 @@ async function authRoute(request,env,path,url) {
     await env.DB.prepare("UPDATE users SET email_verified_at=?,email_verification_required=0 WHERE id=? AND email_verification_required=1").bind(now,row.userId).run();
     return Response.redirect(new URL("/?verification=success",env.APP_URL||ORIGIN).toString(),302);
   }
+  if(path==="/api/auth/mfa/status" && request.method==="GET") {
+    const user=await currentUser(request,env);if(!user)return response({error:"Connexion requise."},401);
+    const row=await env.DB.prepare("SELECT totp_enabled_at AS enabled FROM users WHERE id=?").bind(user.id).first();
+    return response({enabled:!!row?.enabled},200);
+  }
   if(path==="/api/auth/mfa/enroll/start" && request.method==="POST") {
     const user=await currentUser(request,env);if(!user)return response({error:"Connexion requise."},401);
     if(!env.TOTP_ENCRYPTION_KEY)return response({error:"La configuration sécurisée du MFA sera finalisée avant activation."},503);
@@ -165,7 +170,7 @@ async function authRoute(request,env,path,url) {
     if(step===null)return response({error:"Code MFA invalide."},401);
     const claimed=await env.DB.prepare("UPDATE mfa_login_challenges SET used_at=? WHERE id=? AND used_at IS NULL AND expires_at>?").bind(now,row.id,now).run();
     if(!claimed.meta?.changes)return response({error:"Session MFA déjà utilisée."},401);
-    if(!body.recoveryCode)await env.DB.prepare("UPDATE users SET totp_last_step=? WHERE id=? AND totp_last_step<?").bind(step,row.userId,step).run();
+    if(!body.recoveryCode){const advanced=await env.DB.prepare("UPDATE users SET totp_last_step=? WHERE id=? AND totp_last_step<?").bind(step,row.userId,step).run();if(!advanced.meta?.changes)return response({error:"Ce code a déjà été utilisé."},401);}
     const session=await createSession(row.userId,env);
     return response({user:{id:row.userId,email:row.email}},200,{"Set-Cookie":cookie("og_session",session,SESSION_DAYS*86400)});
   }

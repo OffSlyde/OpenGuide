@@ -718,15 +718,37 @@ document.addEventListener("DOMContentLoaded", () => {
       commonFeed.append(card);
     });
   }
+  function renderSharedProjects(){
+    const projects=organizationData?.sharedProjects||[],docs=organizationData?.sharedDocuments||[];
+    const list=document.querySelector("#shared-project-list"),select=document.querySelector("#shared-document-project");
+    if(!list||!select)return;list.replaceChildren();select.replaceChildren();
+    const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="Choisir un projet";select.append(placeholder);
+    projects.forEach(project=>{
+      const option=document.createElement("option");option.value=project.id;option.textContent=project.name;select.append(option);
+      const card=document.createElement("article");card.className="shared-project-card";
+      const title=document.createElement("h3");title.textContent=project.name;
+      const desc=document.createElement("p");desc.textContent=project.description||"Aucune description.";
+      const meta=document.createElement("small");const projectDocs=docs.filter(doc=>doc.projectId===project.id);meta.textContent=projectDocs.length+" document(s) · mis à jour "+dateLabel(project.updatedAt);
+      card.append(title,desc,meta);
+      if(!projectDocs.length){const empty=document.createElement("div");empty.className="shared-project-empty";empty.textContent="Aucun document dans ce projet.";card.append(empty);}
+      projectDocs.forEach(doc=>{const item=document.createElement("div");item.className="shared-project-doc";const name=document.createElement("strong");name.textContent=doc.title;const by=document.createElement("small");by.textContent=doc.authorEmail+" · "+dateLabel(doc.updatedAt);const content=document.createElement("pre");content.textContent=doc.body;item.append(name,by,content);card.append(item);});
+      list.append(card);
+    });
+    if(!projects.length){const empty=document.createElement("p");empty.className="shared-project-empty";empty.textContent="Aucun projet partagé. Créez le premier projet de l’équipe.";list.append(empty);}
+  }
   async function loadOrganization(){
     if(!cloudReady)return;commonLoading.hidden=false;commonNoOrg.hidden=true;commonWorkspace.hidden=true;commonLoading.textContent="Chargement de l’espace commun…";
     try{organizationData=await apiRequest("/organization");commonLoading.hidden=true;if(!organizationData.organization){commonNoOrg.hidden=false;return;}
       commonWorkspace.hidden=false;document.querySelector("#common-company-name").textContent=organizationData.organization.name;
       document.querySelector("#common-members-count").textContent=(organizationData.members||[]).length+" membre(s) · "+organizationData.organization.role;
       document.querySelector("#create-company-invite").hidden=!["owner","admin"].includes(organizationData.organization.role);
-      commonMembers.replaceChildren();(organizationData.members||[]).forEach(m=>{const row=document.createElement("div");row.className="common-member-row";const email=document.createElement("span");email.textContent=m.email;const role=document.createElement("small");role.textContent=m.role==="owner"?"Responsable":m.role==="admin"?"Administrateur":"Membre";row.append(email,role);commonMembers.append(row);});renderCommonFeed();
+      commonMembers.replaceChildren();(organizationData.members||[]).forEach(m=>{const row=document.createElement("div");row.className="common-member-row";const email=document.createElement("span");email.textContent=m.email;const role=document.createElement("small");role.textContent=m.role==="owner"?"Responsable":m.role==="admin"?"Administrateur":"Membre";row.append(email,role);commonMembers.append(row);});renderCommonFeed();renderSharedProjects();
     }catch(e){commonLoading.hidden=false;commonLoading.textContent=e.message||"Erreur de chargement.";}
   }
+  document.querySelector("#shared-project-form")?.addEventListener("submit",async e=>{e.preventDefault();const button=e.currentTarget.querySelector("button");button.disabled=true;try{await apiRequest("/organization/projects",{method:"POST",body:JSON.stringify({name:document.querySelector("#shared-project-name").value,description:document.querySelector("#shared-project-description").value})});e.currentTarget.reset();await loadOrganization();notify("Projet partagé créé.");}catch(error){notify(error.message);}finally{button.disabled=false;}});
+  document.querySelector("#refresh-shared-projects")?.addEventListener("click",loadOrganization);
+  document.querySelector("#shared-document-form")?.addEventListener("submit",async e=>{e.preventDefault();const button=e.currentTarget.querySelector("button.primary-button");button.disabled=true;const status=document.querySelector("#shared-document-status");try{await apiRequest("/organization/documents",{method:"POST",body:JSON.stringify({projectId:document.querySelector("#shared-document-project").value,title:document.querySelector("#shared-document-title").value,body:document.querySelector("#shared-document-body").value})});e.currentTarget.reset();status.textContent="Document ajouté au projet partagé.";await loadOrganization();}catch(error){status.textContent=error.message;}finally{button.disabled=false;}});
+  document.querySelector("#copy-current-to-shared")?.addEventListener("click",()=>{if(!activeId){document.querySelector("#shared-document-status").textContent="Ouvre un document personnel avant de l’insérer.";return;}saveCurrentDocument(false);const doc=documents.find(x=>x.id===activeId);document.querySelector("#shared-document-title").value=doc.title;document.querySelector("#shared-document-body").value=doc.body;document.querySelector("#shared-document-status").textContent="Vérifie le contenu : il sera partagé avec toute l’entreprise après validation.";});
   document.querySelector("#company-create-form")?.addEventListener("submit",async e=>{e.preventDefault();const b=e.currentTarget.querySelector("button");b.disabled=true;try{await apiRequest("/organization/create",{method:"POST",body:JSON.stringify({name:document.querySelector("#company-name").value})});await loadOrganization();notify("Espace commun créé.");}catch(x){notify(x.message);}finally{b.disabled=false;}});
   document.querySelector("#company-join-form")?.addEventListener("submit",async e=>{e.preventDefault();const b=e.currentTarget.querySelector("button");b.disabled=true;try{await apiRequest("/organization/join",{method:"POST",body:JSON.stringify({inviteCode:document.querySelector("#company-invite-code").value})});await loadOrganization();notify("Entreprise rejointe.");}catch(x){notify(x.message);}finally{b.disabled=false;}});
   document.querySelector("#create-company-invite")?.addEventListener("click",async()=>{try{const d=await apiRequest("/organization/invite",{method:"POST",body:"{}"});inviteValue.textContent=d.inviteCode;inviteStatus.textContent="Valable jusqu’au "+new Intl.DateTimeFormat("fr-FR",{dateStyle:"medium"}).format(new Date(d.expiresAt));invitePanel.hidden=false;}catch(e){notify(e.message);}});

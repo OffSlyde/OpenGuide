@@ -154,7 +154,7 @@ test("le mode recherche affiche les preuves fictives, les contradictions et neut
     generatedAt: "2026-12-22T12:00:00.000Z",
     sources: [
       { id: "source-a", url: "https://docs.example.test/a", title: "Fiche d’entretien A", publisher: "Source fictive A", publishedAt: "2025-01-15T09:00:00.000Z", retrievedAt: "2026-01-01T10:00:00.000Z", scope: { vehicle: "DemoCar 2020" } },
-      { id: "source-b", url: "https://docs.example.test/b", title: "Fiche d’entretien B", publisher: "Source fictive B", publishedAt: "2025-02-10T09:00:00.000Z", retrievedAt: "2026-01-01T10:00:00.000Z", scope: { vehicle: "DemoCar 2020" } }
+      { id: "source-b", url: "javascript:alert(1)", title: "Fiche d’entretien B", publisher: "Source fictive B", publishedAt: "2025-02-10T09:00:00.000Z", retrievedAt: "2026-01-01T10:00:00.000Z", scope: { vehicle: "DemoCar 2020" } }
     ],
     claims: [{
       id: "brake-fluid",
@@ -162,7 +162,7 @@ test("le mode recherche affiche les preuves fictives, les contradictions et neut
       status: "conflicting",
       evidence: [
         { sourceId: "source-a", url: "https://docs.example.test/a", excerpt: "remplacement tous les 24 mois", value: "24 mois", publishedAt: "2025-01-15T09:00:00.000Z" },
-        { sourceId: "source-b", url: "https://docs.example.test/b", excerpt: hostileExcerpt, value: "36 mois", publishedAt: "2025-02-10T09:00:00.000Z" }
+        { sourceId: "source-b", url: "javascript:alert(1)", excerpt: hostileExcerpt, value: "36 mois", publishedAt: "2025-02-10T09:00:00.000Z" }
       ]
     }]
   };
@@ -217,7 +217,10 @@ test("le mode recherche affiche les preuves fictives, les contradictions et neut
 
   await expect(page.locator(".research-status-conflicting").first()).toContainText("Sources contradictoires");
   await expect(page.locator(".research-evidence-value")).toHaveText(["24 mois", "36 mois"]);
-  await expect(page.locator(".research-source-link")).toHaveCount(2);
+  await expect(page.locator(".research-source-link")).toHaveCount(1);
+  await expect(page.locator(".research-evidence-card")).toContainText("Fiche d’entretien B");
+  await expect(page.locator(".research-evidence-card")).toContainText("Lien source indisponible ou non sécurisé.");
+  await expect(page.locator('a[href^="javascript:"]')).toHaveCount(0);
   await expect(page.locator(".research-demo-disclaimer")).toContainText("Aucune page Web réelle");
   await expect(page.locator(".research-evidence-card img")).toHaveCount(0);
   expect(await page.evaluate(() => window.__researchInjected)).toBeUndefined();

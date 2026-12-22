@@ -49,7 +49,7 @@ export async function createMissionFromTask(env, userId, task, idempotencyKey, p
       error: {
         code: proposed.code,
         message: unsupported
-          ? "Cette consigne dépasse les capacités actuelles : seule une opération arithmétique simple est prise en charge."
+          ? "Cette consigne dépasse les capacités actuelles ou contient des étapes/références non prises en charge."
           : "La consigne n’a pas pu être transformée en un plan sûr et vérifiable."
       }
     };
@@ -73,7 +73,7 @@ async function createMissionFromValidatedPlan(env, userId, { goal, plan }, idemp
   const stepIds = new Map(sourceSteps.map(step => [step.id, crypto.randomUUID()]));
   const createdAt = now();
   const persistedSteps = sourceSteps.map(step => ({ ...step, id: stepIds.get(step.id) }));
-  const persistedPlan = { ...checked.value, steps: persistedSteps };
+  const persistedPlan = checked.value;
   const inputJson = JSON.stringify(firstStep.input);
   const planJson = JSON.stringify(persistedPlan);
 

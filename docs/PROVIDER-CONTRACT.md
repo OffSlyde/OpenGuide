@@ -15,10 +15,16 @@ The current adapters are:
 - `createMockProvider()` for deterministic tests.
 - `createCloudflareAiProvider(env)` for the existing Workers AI binding.
 
+## Planner integration boundary
+
+`backend/core/mission-planner.mjs` now requests a JSON mission proposal from any provider implementing this contract. The proposal is parsed strictly and passed to `validateMissionPlan`. The current planner accepts exactly one arithmetic step using `math.calculate`; it rejects unknown tools, invalid inputs, unexpected fields, malformed JSON and multi-step plans.
+
+The planner returns a validated proposal only. It does not execute tools, access D1, or create a mission. It is not yet connected to the public missions API.
+
 ## Security boundary
 
-Provider output is untrusted text. The adapter exposes no tool registry, tool execution, database, or mission mutation capability. A future planner must parse model output as data, validate it against a strict schema, validate every step against the server-side allowlist, and only then hand the validated plan to the mission runtime. Model-generated tool names or arguments must never be executed directly.
+Provider output is untrusted text. The adapter exposes no tool registry, tool execution, database, or mission mutation capability. Model-generated tool names or arguments are never executed directly. Security relies on strict parsing, exact field validation, the server-side allowlist, and independent verification—not on prompt compliance.
 
 ## Limits
 
-This is an adapter contract, not yet an LLM planner. The existing arithmetic mission remains deterministic and does not call a model. Provider selection is server configuration, never a user-controlled request field. Provider calls need explicit timeout, retry, cost, and telemetry policies before being used in production mission flows.
+Provider selection is server configuration, never a user-controlled request field. Provider calls need explicit timeout, retry, cost, and telemetry policies before being used in production mission flows. The current planner is deliberately narrow and does not represent a general professional task planner.

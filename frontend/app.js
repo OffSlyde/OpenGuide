@@ -623,7 +623,7 @@ document.addEventListener("DOMContentLoaded", () => {
     backupStatus.classList.toggle("error",isError);
   }
   exportBackupButton?.addEventListener("click",()=>{
-    const backup={format:"openguide-workspace-backup",version:1,createdAt:new Date().toISOString(),projects,documents};
+    const backup={format:"openguide-workspace-backup",version:2,createdAt:new Date().toISOString(),projects,documents,deletions:workspaceDeletions};
     const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"});
     const url=URL.createObjectURL(blob);
     const link=document.createElement("a");
@@ -639,33 +639,40 @@ document.addEventListener("DOMContentLoaded", () => {
     try{
       if(file.size>20*1024*1024)throw new Error("Le fichier dépasse la limite de 20 Mo.");
       const backup=JSON.parse(await file.text());
-      if(!backup||backup.format!=="openguide-workspace-backup"||backup.version!==1||!Array.isArray(backup.projects)||!Array.isArray(backup.documents))throw new Error("Ce fichier n’est pas une sauvegarde OpenGuide valide.");
+      if(!backup||backup.format!=="openguide-workspace-backup"||![1,2].includes(backup.version)||!Array.isArray(backup.projects)||!Array.isArray(backup.documents)||(backup.version===2&&!Array.isArray(backup.deletions)))throw new Error("Ce fichier n’est pas une sauvegarde OpenGuide valide.");
       if(backup.projects.length>500||backup.documents.length>5000)throw new Error("La sauvegarde contient trop d’éléments.");
       const validProjects=backup.projects.filter(p=>p&&typeof p.id==="string"&&typeof p.name==="string"&&p.name.trim()&&p.name.length<=120&&typeof (p.description||"")==="string");
       const validDocuments=backup.documents.filter(d=>d&&typeof d.id==="string"&&typeof (d.title||"")==="string"&&typeof (d.body||"")==="string"&&(d.title||"").length<=120&&(d.body||"").length<=2000000);
       if(validProjects.length!==backup.projects.length||validDocuments.length!==backup.documents.length)throw new Error("Certains éléments de la sauvegarde sont incomplets ou invalides. Rien n’a été importé.");
       const existingProjectIds=new Set(projects.map(p=>p.id));
       const existingDocumentIds=new Set(documents.map(d=>d.id));
+      const incomingDeletions=backup.version===2?backup.deletions.filter(x=>x&&["project","document"].includes(x.itemType)&&typeof x.itemId==="string").map(x=>({itemType:x.itemType,itemId:x.itemId,deletedAt:asTime(x.deletedAt)})):[];
       const addedProjects=validProjects.filter(p=>!existingProjectIds.has(p.id));
       const addedDocuments=validDocuments.filter(d=>!existingDocumentIds.has(d.id));
-      if(!addedProjects.length&&!addedDocuments.length){setBackupStatus("Cette sauvegarde ne contient aucun nouvel élément à importer.");return;}
-      if(!window.confirm("Ajouter "+addedProjects.length+" projet(s) et "+addedDocuments.length+" document(s) à votre espace actuel ? Les éléments existants ne seront pas remplacés."))return;
+      const addedDeletions=incomingDeletions.filter(x=>!workspaceDeletions.some(y=>y.itemType===x.itemType&&y.itemId===x.itemId));
+      if(!addedProjects.length&&!addedDocuments.length&&!addedDeletions.length){setBackupStatus("Cette sauvegarde ne contient aucun nouvel élément à importer.");return;}
+      if(!window.confirm("Ajouter "+addedProjects.length+" projet(s), "+addedDocuments.length+" document(s) et "+addedDeletions.length+" marqueur(s) de suppression ?"))return;
       const previousProjects=localStorage.getItem(PROJECT_KEY);
       const previousDocuments=localStorage.getItem(DOC_KEY);
+      const previousDeletions=localStorage.getItem(DELETION_KEY);
       try{
         const nextProjects=[...projects,...addedProjects];
         const nextDocuments=[...documents,...addedDocuments];
-        localStorage.setItem(PROJECT_KEY,JSON.stringify(nextProjects));
-        localStorage.setItem(DOC_KEY,JSON.stringify(nextDocuments));
-        projects=nextProjects;documents=nextDocuments;
+        const nextDeletions=[...workspaceDeletions,...addedDeletions];
+        const filtered=applyDeletions(nextProjects,nextDocuments,nextDeletions);
+        localStorage.setItem(PROJECT_KEY,JSON.stringify(filtered.projects));
+        localStorage.setItem(DOC_KEY,JSON.stringify(filtered.documents));
+        localStorage.setItem(DELETION_KEY,JSON.stringify(nextDeletions));
+        projects=filtered.projects;documents=filtered.documents;workspaceDeletions=nextDeletions;
       }catch(error){
         if(previousProjects===null)localStorage.removeItem(PROJECT_KEY);else localStorage.setItem(PROJECT_KEY,previousProjects);
         if(previousDocuments===null)localStorage.removeItem(DOC_KEY);else localStorage.setItem(DOC_KEY,previousDocuments);
+        if(previousDeletions===null)localStorage.removeItem(DELETION_KEY);else localStorage.setItem(DELETION_KEY,previousDeletions);
         throw new Error("Espace de stockage insuffisant. Aucune modification n’a été conservée.");
       }
       renderProjects();renderDocuments();
       if(activeId&&documents.some(d=>d.id===activeId))openDocument(activeId);
-      setBackupStatus("Import terminé : "+addedProjects.length+" projet(s) et "+addedDocuments.length+" document(s) ajoutés.");
+      setBackupStatus("Import terminé : "+addedProjects.length+" projet(s), "+addedDocuments.length+" document(s), "+addedDeletions.length+" suppression(s) synchronisable(s).");
       notify("Sauvegarde importée avec succès.");
     }catch(error){setBackupStatus(error.message||"Impossible de lire cette sauvegarde.",true);}
     finally{importBackupInput.value="";}

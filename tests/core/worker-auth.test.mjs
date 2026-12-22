@@ -10,7 +10,6 @@ globalThis.crypto ??= webcrypto;
 const ORIGIN="https://openguide.7dwmf9z454.workers.dev";
 const MIGRATION=readFileSync(new URL("../../migrations/0005_email_verification.sql",import.meta.url),"utf8");
 const MFA_MIGRATION=readFileSync(new URL("../../migrations/0006_totp_mfa.sql",import.meta.url),"utf8");
-const MFA_MIGRATION=readFileSync(new URL("../../migrations/0006_totp_mfa.sql",import.meta.url),"utf8");
 
 class SQLiteD1 {
   constructor(){
@@ -19,7 +18,6 @@ class SQLiteD1 {
     this.raw.exec(`CREATE TABLE users(id TEXT PRIMARY KEY,email TEXT NOT NULL,password_hash TEXT NOT NULL,created_at TEXT NOT NULL,first_name TEXT,last_name TEXT,display_name TEXT,profession TEXT,bio TEXT,avatar_data TEXT);`);
     this.raw.exec("CREATE TABLE sessions(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),token_hash TEXT NOT NULL,expires_at TEXT NOT NULL,created_at TEXT NOT NULL);");
     this.raw.exec(MIGRATION);
-    this.raw.exec(MFA_MIGRATION);
     this.raw.exec(MFA_MIGRATION);
   }
   prepare(sql){const db=this;return {sql,args:[],bind(...args){this.args=args;return this;},first(){return db.raw.prepare(sql).get(...this.args)||null;},all(){return {results:db.raw.prepare(sql).all(...this.args)};},run(){const r=db.raw.prepare(sql).run(...this.args);return {meta:{changes:Number(r.changes)}};}};}

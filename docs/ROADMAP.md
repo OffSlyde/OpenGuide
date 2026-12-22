@@ -18,22 +18,24 @@ Build a small, reliable mission engine before expanding the number of métiers. 
 
 ## Phase 1 — Intelligence Core foundation
 
-- [ ] Introduce modular Core/orchestrator code without breaking existing routes.
-- [ ] Define mission, step, tool, skill, provider and verification contracts.
-- [ ] Implement a server-side mission state machine.
-- [ ] Add a provider-neutral interface and deterministic mock provider.
-- [ ] Implement a server-owned typed tool registry.
-- [ ] Add one deterministic low-risk tool.
-- [ ] Add authorization, tenant isolation and execution limits.
-- [ ] Add unit and integration tests.
+- [x] Introduce the first modular Core/runtime without removing existing routes.
+- [x] Define the initial mission, step, tool, provider and verification contracts.
+- [x] Implement the initial server-side mission lifecycle (planning, running, verifying, completed/failed).
+- [x] Add a provider-neutral interface and deterministic mock provider.
+- [x] Implement a server-owned allowlisted tool registry.
+- [x] Add the deterministic low-risk math.calculate tool.
+- [x] Add authenticated mission routes, per-user ownership checks, rate limits and execution bounds.
+- [x] Add core and Worker-handler integration tests using disposable in-memory SQLite.
 
-**Exit criteria:** a mission can be planned, execute a registered tool, verify its output and return a structured artifact.
+**Exit criteria:** the first arithmetic-only mission can be planned, execute a registered tool, verify its output and return a structured result. Multi-step and professional workflows remain out of scope.
 
 ## Candidate métiers
 
 Initial candidates include automotive mechanics, secretarial and administrative assistance, general administration and user services, accounting and office management, and BTP/field work. Each skill starts with one narrow task, explicit quality criteria and an evaluation set. Secretarial workflows and a future controlled pilot are detailed in [MASTER-PLAN.md](MASTER-PLAN.md).
 
 ## Phase 2 — First métier skill and reliability
+
+The Missions workspace and arithmetic-only vertical slice are now deployed. The next step is not to label the product as generally capable: it is to harden production behavior and build one narrow professional skill with domain-specific evaluation.
 
 - [ ] Select one narrow métier problem with measurable success criteria.
 - [ ] Package the first versioned skill and evaluation fixtures.

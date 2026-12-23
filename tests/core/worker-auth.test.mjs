@@ -76,13 +76,13 @@ test("TOTP enrollment gates login and recovery codes are single-use",async()=>{
   const login=await worker.fetch(req("/api/auth/login",{method:"POST",body:{email:registration.email,password:registration.password}}),e);
   assert.equal(login.status,200);
   const cookie=login.headers.get("Set-Cookie").split(";")[0];
-  const start=await worker.fetch(new Request("https://api.example.test/api/auth/mfa/enroll/start",{method:"POST",headers:{Cookie:cookie}}),e);
+  const start=await worker.fetch(new Request("https://api.example.test/api/auth/mfa/enroll/start",{method:"POST",headers:{Cookie:cookie,Origin:ORIGIN}}),e);
   assert.equal(start.status,200);const enrollment=await start.json();
   const code=await generateTotpCode(enrollment.secret);
   const confirmed=await worker.fetch(req("/api/auth/mfa/enroll/confirm",{method:"POST",body:{code}}).clone(),{...e});
   // Confirmation requires the authenticated session cookie.
   assert.equal(confirmed.status,401);
-  const confirmRequest=new Request("https://api.example.test/api/auth/mfa/enroll/confirm",{method:"POST",headers:{Cookie:cookie,"Content-Type":"application/json"},body:JSON.stringify({code})});
+  const confirmRequest=new Request("https://api.example.test/api/auth/mfa/enroll/confirm",{method:"POST",headers:{Cookie:cookie,Origin:ORIGIN,"Content-Type":"application/json"},body:JSON.stringify({code})});
   const confirmation=await worker.fetch(confirmRequest,e);assert.equal(confirmation.status,200);
   const recovery=await confirmation.json();assert.equal(recovery.recoveryCodes.length,10);
   const gated=await worker.fetch(req("/api/auth/login",{method:"POST",body:{email:registration.email,password:registration.password}}),e);

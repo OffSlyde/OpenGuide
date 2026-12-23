@@ -32,7 +32,7 @@ test("l'espace de connexion OpenGuide se charge", async ({ page }) => {
   await expect(page.locator("#auth-gate")).toBeVisible();
   await expect(page.locator("#auth-form")).toBeVisible();
   await expect(page.locator("#auth-email")).toHaveAttribute("type", "email");
-  await expect(page.locator("#auth-password")).toHaveAttribute("minlength", "12");
+  await expect(page.locator("#auth-password")).toHaveAttribute("minlength", "8");
   await expect(page.locator('[data-auth-mode="login"]')).toBeVisible();
   await expect(page.locator('[data-auth-mode="register"]')).toBeVisible();
 

@@ -12,54 +12,34 @@ function calculate(operation, left, right) {
 }
 
 export function validateMissionRequest(body) {
-  if (!body || typeof body !== "object" || Array.isArray(body)) {
-    return { ok: false, code: "INVALID_REQUEST", message: "Corps de requête invalide." };
-  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return { ok: false, code: "INVALID_REQUEST", message: "Corps de requête invalide." };
   const title = typeof body.title === "string" ? body.title.trim() : "";
-  if (title.length < 3 || title.length > 120) {
-    return { ok: false, code: "INVALID_TITLE", message: "Le titre doit contenir entre 3 et 120 caractères." };
-  }
+  if (title.length < 3 || title.length > 120) return { ok: false, code: "INVALID_TITLE", message: "Le titre doit contenir entre 3 et 120 caractères." };
   const input = body.input;
-  if (!input || typeof input !== "object" || Array.isArray(input) ||
-      !OPERATIONS.has(input.operation) ||
-      typeof input.left !== "number" || !Number.isFinite(input.left) ||
-      typeof input.right !== "number" || !Number.isFinite(input.right)) {
+  if (!input || typeof input !== "object" || Array.isArray(input) || !OPERATIONS.has(input.operation) ||
+      typeof input.left !== "number" || !Number.isFinite(input.left) || typeof input.right !== "number" || !Number.isFinite(input.right)) {
     return { ok: false, code: "INVALID_TOOL_INPUT", message: "Opération ou opérandes invalides." };
   }
-  if (Math.abs(input.left) > MAX_OPERAND || Math.abs(input.right) > MAX_OPERAND) {
-    return { ok: false, code: "OPERAND_OUT_OF_RANGE", message: "Chaque opérande doit être compris entre -1 000 000 et 1 000 000." };
-  }
-  if (input.operation === "divide" && input.right === 0) {
-    return { ok: false, code: "DIVISION_BY_ZERO", message: "La division par zéro est impossible." };
-  }
+  if (Math.abs(input.left) > MAX_OPERAND || Math.abs(input.right) > MAX_OPERAND) return { ok: false, code: "OPERAND_OUT_OF_RANGE", message: "Chaque opérande doit être compris entre -1 000 000 et 1 000 000." };
+  if (input.operation === "divide" && input.right === 0) return { ok: false, code: "DIVISION_BY_ZERO", message: "La division par zéro est impossible." };
   const normalized = { operation: input.operation, left: input.left, right: input.right };
-  const expected = calculate(normalized.operation, normalized.left, normalized.right);
-  if (!Number.isFinite(expected)) {
-    return { ok: false, code: "RESULT_OUT_OF_RANGE", message: "Le résultat dépasse les limites numériques autorisées." };
-  }
+  if (!Number.isFinite(calculate(normalized.operation, normalized.left, normalized.right))) return { ok: false, code: "RESULT_OUT_OF_RANGE", message: "Le résultat dépasse les limites numériques autorisées." };
   return { ok: true, value: { title, input: normalized } };
 }
 
 export function createMissionPlan(title, input, stepId = "step-1") {
   return {
-    version: 1,
-    objective: title,
-    strategy: "Exécuter une opération arithmétique validée avec l'outil serveur math.calculate, puis contrôler indépendamment le résultat.",
-    steps: [{
-      id: stepId,
-      order: 1,
-      toolId: "math.calculate",
-      input,
+    version: 1, objective: title,
+    strategy: "Exécuter des opérations arithmétiques autorisées dans l'ordre, puis contrôler indépendamment chaque résultat avant réutilisation.",
+    steps: [{ id: stepId, order: 1, toolId: "math.calculate", input,
       expectedOutput: { value: "number" },
-      verification: "Recalculer le résultat à partir des entrées initiales et comparer avec une tolérance numérique stricte."
-    }]
+      verification: "Recalculer le résultat à partir des entrées résolues et comparer avec une tolérance numérique stricte." }]
   };
 }
 
 const toolRegistry = Object.freeze({
   "math.calculate": Object.freeze({
-    version: 1,
-    risk: "compute",
+    version: 1, risk: "compute",
     execute(input) {
       const validation = validateMissionRequest({ title: "Calcul", input });
       if (!validation.ok) throw new Error(validation.code);
@@ -68,9 +48,37 @@ const toolRegistry = Object.freeze({
   })
 });
 
+function isStepReference(value) {
+  return value && typeof value === "object" && !Array.isArray(value) &&
+    Object.keys(value).length === 1 && typeof value.fromStep === "string" &&
+    /^[A-Za-z0-9._:-]{1,128}$/.test(value.fromStep);
+}
+
+/** Resolve only references to earlier, completed and verified steps. */
+export function resolveMissionStepInput(step, completedOutputs) {
+  const resolved = { operation: step.input.operation };
+  for (const key of ["left", "right"]) {
+    const value = step.input[key];
+    if (typeof value === "number" && Number.isFinite(value)) {
+      resolved[key] = value;
+      continue;
+    }
+    if (!isStepReference(value)) throw new Error("INVALID_STEP_REFERENCE");
+    const prior = completedOutputs.get(value.fromStep);
+    if (!prior || prior.verification?.passed !== true ||
+        typeof prior.output?.value !== "number" || !Number.isFinite(prior.output.value)) {
+      throw new Error("STEP_REFERENCE_NOT_VERIFIED");
+    }
+    resolved[key] = prior.output.value;
+  }
+  const validation = validateMissionRequest({ title: "Étape", input: resolved });
+  if (!validation.ok) throw new Error(validation.code);
+  return validation.value.input;
+}
+
 /**
- * Validate model-produced or persisted plans as untrusted data.
- * This function never executes a tool; it only accepts registered IDs and validated inputs.
+ * Validate untrusted plans. References must point strictly backwards, preventing
+ * unknown, forward and cyclic dependencies before anything is persisted or run.
  */
 export function validateMissionPlan(plan) {
   const fail = code => ({ ok: false, code });
@@ -88,33 +96,37 @@ export function validateMissionPlan(plan) {
     const stepKeys = ["id", "order", "toolId", "input", "expectedOutput", "verification"];
     if (Object.keys(step).length !== stepKeys.length || Object.keys(step).some(key => !stepKeys.includes(key))) return fail("INVALID_STEP_FIELDS");
     if (typeof step.id !== "string" || !/^[A-Za-z0-9._:-]{1,128}$/.test(step.id) || ids.has(step.id)) return fail("INVALID_STEP_ID");
-    ids.add(step.id);
     if (step.order !== index + 1) return fail("INVALID_STEP_ORDER");
     if (typeof step.toolId !== "string" || !Object.hasOwn(toolRegistry, step.toolId)) return fail("TOOL_NOT_ALLOWED");
     if (!step.input || typeof step.input !== "object" || Array.isArray(step.input)) return fail("INVALID_STEP_INPUT");
     const inputKeys = ["operation", "left", "right"];
     if (Object.keys(step.input).length !== inputKeys.length || Object.keys(step.input).some(key => !inputKeys.includes(key))) return fail("INVALID_STEP_INPUT_FIELDS");
-    const validatedInput = validateMissionRequest({ title: "Plan valide", input: step.input });
-    if (!validatedInput.ok) return fail(validatedInput.code);
-    if (!step.expectedOutput || typeof step.expectedOutput !== "object" ||
-        Object.keys(step.expectedOutput).length !== 1 || step.expectedOutput.value !== "number") return fail("INVALID_EXPECTED_OUTPUT");
+    if (!OPERATIONS.has(step.input.operation)) return fail("INVALID_TOOL_INPUT");
+    for (const key of ["left", "right"]) {
+      const value = step.input[key];
+      if (typeof value === "number" && Number.isFinite(value)) {
+        if (Math.abs(value) > MAX_OPERAND) return fail("OPERAND_OUT_OF_RANGE");
+      } else if (isStepReference(value)) {
+        if (!ids.has(value.fromStep)) return fail("INVALID_STEP_REFERENCE");
+      } else return fail("INVALID_STEP_INPUT");
+    }
+    if (step.input.operation === "divide" && typeof step.input.right === "number" && step.input.right === 0) return fail("DIVISION_BY_ZERO");
+    if (!step.expectedOutput || typeof step.expectedOutput !== "object" || Object.keys(step.expectedOutput).length !== 1 || step.expectedOutput.value !== "number") return fail("INVALID_EXPECTED_OUTPUT");
     if (typeof step.verification !== "string" || !step.verification.trim() || step.verification.length > 1000) return fail("INVALID_STEP_VERIFICATION");
+    ids.add(step.id);
   }
   return { ok: true, value: plan };
 }
 
 export function executeRegisteredTool(toolId, input) {
   if (typeof toolId !== "string" || !Object.hasOwn(toolRegistry, toolId)) throw new Error("TOOL_NOT_ALLOWED");
-  const tool = toolRegistry[toolId];
-  if (!tool) throw new Error("TOOL_NOT_ALLOWED");
-  return tool.execute(input);
+  return toolRegistry[toolId].execute(input);
 }
 
 export function verifyToolResult(toolId, input, output) {
   if (toolId !== "math.calculate" || !output || typeof output.value !== "number" || !Number.isFinite(output.value)) {
     return { passed: false, code: "OUTPUT_SCHEMA_INVALID", checks: ["output_schema"] };
   }
-  // Deliberately separate from the tool dispatcher: verification recomputes from persisted inputs.
   let expected;
   switch (input.operation) {
     case "add": expected = input.left + input.right; break;
@@ -125,12 +137,7 @@ export function verifyToolResult(toolId, input, output) {
   }
   const tolerance = 1e-10 * Math.max(1, Math.abs(expected));
   const passed = Number.isFinite(expected) && Math.abs(output.value - expected) <= tolerance;
-  return {
-    passed,
-    code: passed ? "VERIFIED" : "RESULT_MISMATCH",
+  return { passed, code: passed ? "VERIFIED" : "RESULT_MISMATCH",
     checks: ["output_schema", "operation_recomputed", "numeric_tolerance"],
-    expected,
-    actual: output.value,
-    tolerance
-  };
+    expected, actual: output.value, tolerance };
 }

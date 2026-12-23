@@ -37,9 +37,12 @@ test("rejects unregistered tools and invalid arithmetic proposed by the model", 
   assert.equal((await generateMissionPlan(providerReturning(JSON.stringify(divideByZero)).provider, "fait ceci")).code, "DIVISION_BY_ZERO");
 });
 
-test("rejects multi-step plans until the runtime supports them", async () => {
+test("accepts validated multi-step plans with backward references", async () => {
   const multi = {...validPlan,steps:[validPlan.steps[0],{...validPlan.steps[0],id:"step-2",order:2}]};
-  assert.equal((await generateMissionPlan(providerReturning(JSON.stringify(multi)).provider, "fait ceci")).code, "UNSUPPORTED_PLAN_COMPLEXITY");
+  multi.steps[1].input={operation:"multiply",left:{fromStep:"step-1"},right:2};
+  const result=await generateMissionPlan(providerReturning(JSON.stringify(multi)).provider,"fait ceci");
+  assert.equal(result.ok,true);
+  assert.equal(result.plan.steps.length,2);
 });
 
 test("rejects empty, oversized and missing provider inputs", async () => {

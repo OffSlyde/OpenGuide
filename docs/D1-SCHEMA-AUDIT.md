@@ -1,13 +1,23 @@
 # Production D1 Schema Audit
 
-**Date:** 2026-12-22  
-**Method:** Read-only Cloudflare D1 API queries against `sqlite_master`. No application rows were selected or modified.
+**Snapshot date:** 2026-12-22 (latest read-only inspection)  
+**Database:** `openguide-production` (EU jurisdiction)  
+**Method:** Cloudflare D1 API read-only queries against `sqlite_master`, `d1_migrations` and `PRAGMA table_info`. No application records were selected. No writes or DDL were executed.
 
 ## Summary
 
-The database currently bound to the API Worker contains **14 application tables plus the internal `_cf_KV` table**. The D1 metadata field `num_tables` returned zero, but that field is deprecated and documented by Cloudflare as inaccurate; the actual SQLite catalog query is the reliable inventory used here.
+The live database contains **17 application tables**, the internal `_cf_KV` table and the `d1_migrations` migration ledger.
 
-No `d1_migrations` table was present in the inspected catalog. The repository currently tracks only `migrations/0002_workspace_sync_token.sql`, so the initial schema creation and migration history are not fully reproducible from Git alone.
+The live migration ledger currently records:
+
+| ID | Migration | Applied at (UTC as stored by D1) |
+|---:|---|---|
+| 1 | `0002_workspace_sync_token.sql` | `2026-12-22 15:54:34` |
+| 2 | `0003_mission_runtime.sql` | `2026-12-22 15:54:34` |
+
+The repository's `0004_mission_recovery.sql` is **not recorded as applied**. Read-only `PRAGMA table_info` checks confirm that the live `missions` table does not yet contain `lease_token`, `lease_expires_at`, `last_heartbeat_at` or `recovery_count`, and `mission_steps` does not yet contain `attempt_count`, `last_error_code` or `execution_key`.
+
+This means the production database is behind the mission-recovery schema expected by the recovery branch. Do not deploy code that depends on those columns until a reviewed migration and rollout are explicitly authorized.
 
 ## Application table inventory
 
@@ -27,13 +37,20 @@ No `d1_migrations` table was present in the inspected catalog. The repository cu
 | `shared_documents` | Documents attached to shared projects |
 | `shared_posts` | Organization posts |
 | `shared_comments` | Comments on shared posts |
+| `missions` | User-owned mission runtime records |
+| `mission_steps` | Ordered tool steps for missions |
+| `mission_events` | Mission status and lifecycle events |
 
-The catalog also contains `_cf_KV`, which is treated as an internal platform table and not an application table.
+The catalog also contains `_cf_KV` (internal platform table) and `d1_migrations` (migration ledger).
 
 ## Observed explicit indexes
 
 - `idx_documents_project`
 - `idx_documents_user_updated`
+- `idx_mission_events_mission_created`
+- `idx_mission_steps_mission_order`
+- `idx_missions_user_created`
+- `idx_missions_user_status`
 - `idx_org_activity_created`
 - `idx_org_invites_org_created`
 - `idx_organization_members_org`
@@ -44,23 +61,24 @@ The catalog also contains `_cf_KV`, which is treated as an internal platform tab
 - `idx_shared_posts_org_date`
 - `idx_shared_projects_org_updated`
 
-Primary keys and unique constraints are defined in the table DDL. Notable observed constraints include unique user email, unique session token hash, one organization membership per user, and constrained organization roles.
+Primary keys and unique constraints are defined in the table DDL. Notable observed constraints include unique user email, unique session token hash, one organization membership per user, unique mission idempotency per user and unique mission step order per mission.
 
-## Important schema observations
+## Security-relevant schema observations
 
+- The `users` table currently has no `email_verified_at`, `mfa_enabled` or TOTP secret columns.
+- The `sessions` table has no factor/authentication-level marker or device/session metadata.
+- No email-verification, password-reset, MFA-factor, recovery-code or session-device tables currently exist.
 - The `documents.project_id` column is not declared as a foreign key in the observed DDL. Do not assume database-level referential integrity for that relationship.
 - Existing project/document ownership is user-scoped. Shared records are organization-scoped and should remain governed by the existing membership/role checks.
-- No mission, mission-step, mission-event, mission-artifact, memory, skill-version, entitlement or subscription tables currently exist.
-- The current schema contains profile fields on `users`; this audit did not inspect personal records.
-- This is a catalog snapshot, not a full data-quality, authorization or privacy audit.
+- This is a catalog and column snapshot, not a full data-quality, authorization or privacy audit. No user rows or secret values were inspected.
 
 ## Required next steps before a migration
 
 1. Preserve a reviewed, sanitized initial schema snapshot in the repository. Exclude all user rows and secret material.
-2. Reconcile the existing manually-applied schema and migration 0002. Do not blindly replay a baseline against production.
-3. Establish a forward-only migration ledger and a repeatable migration process for new environments.
-4. Test additive mission tables against a disposable D1 database.
-5. Review foreign keys, tenant-scoped indexes, deletion behavior and organization authorization before rollout.
-6. Take a verified backup and define rollback/recovery before any production schema change.
+2. Keep the migration ledger and repository migration files reconciled; investigate any migration that is present in Git but absent from the live ledger.
+3. Review `0004_mission_recovery.sql` against the recovery Worker code and test it against a disposable D1 database before considering rollout.
+4. Design email verification as an additive migration only after the account lifecycle and deployment sequence are reviewed.
+5. Establish a repeatable migration process for new environments and forward-only migrations.
+6. Take a verified backup and define recovery steps before any production schema change.
 
 **No DDL, inserts, updates or deletes were executed during this audit.**

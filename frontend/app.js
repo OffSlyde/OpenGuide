@@ -703,6 +703,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const authEmail=document.querySelector("#auth-email");
   const authPassword=document.querySelector("#auth-password");
   const authStatus=document.querySelector("#auth-status");
+  const authResend=document.querySelector("#auth-resend-verification");
+  let pendingMfaChallenge=null;
   const authSubmit=document.querySelector("#auth-submit");
   const authHelp=document.querySelector("#auth-password-help");
   const authTitle=document.querySelector("#auth-title");
@@ -768,16 +770,33 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function setAuthMode(mode){
     authMode=mode;
+    if(authResend)authResend.hidden=true;
     authTabs.forEach(tab=>tab.classList.toggle("active",tab.dataset.authMode===mode));
     authSubmit.innerHTML=mode==="login"?'Se connecter <span>↗</span>':'Créer mon compte <span>↗</span>';
     authPassword.autocomplete=mode==="login"?"current-password":"new-password";
     if(registerFields){registerFields.hidden=mode!=="register";[authFirstName,authLastName,authDisplayName].forEach(input=>{if(input)input.required=mode==="register";});}
-    authHelp.textContent=mode==="login"?"Connectez-vous pour retrouver votre espace.":"12 caractères minimum. Utilisez un mot de passe unique.";
+    if(authHelp)authHelp.hidden=mode!=="register";
     authTitle.textContent=mode==="login"?"Retrouvez votre espace de travail.":"Créez votre espace professionnel.";
     if(authIntro)authIntro.textContent=mode==="login"?"Connectez-vous pour retrouver vos projets et documents sur tous vos appareils.":"Créez votre compte pour sauvegarder vos projets et retrouver vos documents sur tous vos appareils.";
     setAuthMessage("");
   }
   authTabs.forEach(tab=>tab.addEventListener("click",()=>setAuthMode(tab.dataset.authMode)));
+  function passwordRuleState(value){
+    return {
+      length:value.length>=8&&value.length<=128
+    };
+  }
+  function updatePasswordRules(){
+    const state=passwordRuleState(authPassword?.value||"");
+    document.querySelectorAll("[data-password-rule]").forEach(item=>{
+      const valid=!!state[item.dataset.passwordRule];
+      item.classList.toggle("is-valid",valid);
+      item.setAttribute("aria-label",(valid?"Validé : ":"À compléter : ")+item.textContent);
+    });
+  }
+  authPassword?.addEventListener("input",updatePasswordRules);
+  updatePasswordRules();
+
   authFirstName?.addEventListener("input",()=>{if(authDisplayName&&!authDisplayName.dataset.edited)authDisplayName.value=[authFirstName.value,authLastName?.value].filter(Boolean).join(" ");});
   authLastName?.addEventListener("input",()=>{if(authDisplayName&&!authDisplayName.dataset.edited)authDisplayName.value=[authFirstName?.value,authLastName.value].filter(Boolean).join(" ");});
   authDisplayName?.addEventListener("input",()=>{authDisplayName.dataset.edited="1";});
@@ -792,7 +811,7 @@ document.addEventListener("DOMContentLoaded", () => {
   async function apiRequest(path,options={}){
     const response=await fetch(AUTH_URL+path,{...options,credentials:"include",headers:{"Content-Type":"application/json",...(options.headers||{})}});
     const data=await response.json().catch(()=>({}));
-    if(!response.ok){const error=new Error(data.error||"Erreur de connexion ("+response.status+").");error.status=response.status;throw error;}
+    if(!response.ok){const error=new Error(data.error||"Erreur de connexion ("+response.status+").");error.status=response.status;error.code=data.code;throw error;}
     return data;
   }
 
@@ -985,15 +1004,33 @@ document.addEventListener("DOMContentLoaded", () => {
     await loadOrganization();
     notify("Espace synchronisé. Vous êtes connecté.");
   }
+  const verificationParams=new URLSearchParams(window.location.search);
+  if(verificationParams.get("verification")==="success"){authGate.hidden=false;setAuthMode("login");setAuthMessage("Adresse e-mail confirmée. Tu peux maintenant te connecter.");}
+  else if(verificationParams.get("verification")==="invalid"){authGate.hidden=false;setAuthMode("login");setAuthMessage("Ce lien est invalide, expiré ou déjà utilisé. Tu peux demander un nouveau lien.",true);}
+  authResend?.addEventListener("click",async()=>{
+    authResend.disabled=true;
+    try{const result=await apiRequest("/auth/resend-verification",{method:"POST",body:JSON.stringify({email:authEmail.value})});setAuthMessage(result.message||"Si un compte en attente correspond à cette adresse, un nouveau lien sera envoyé.");}
+    catch(error){setAuthMessage(error.message||"Impossible de renvoyer le lien.",true);}
+    finally{authResend.disabled=false;}
+  });
   authForm?.addEventListener("submit",async event=>{
     event.preventDefault();
-    authSubmit.disabled=true;setAuthMessage(authMode==="login"?"Connexion…":"Création du compte…");
+    authSubmit.disabled=true;if(authResend)authResend.hidden=true;
+    setAuthMessage(authMode==="login"?"Connexion…":"Création du compte…");
     try{
       const data=await apiRequest(authMode==="login"?"/auth/login":"/auth/register",{method:"POST",body:JSON.stringify(authMode==="login"?{email:authEmail.value,password:authPassword.value}:{email:authEmail.value,password:authPassword.value,firstName:authFirstName.value,lastName:authLastName.value,displayName:authDisplayName.value,profession:authProfession.value})});
+      if(data.verificationRequired){setAuthMessage(data.message||"Consulte ta boîte mail pour confirmer ton adresse.");if(authResend)authResend.hidden=false;return;}
+      if(data.mfaRequired){pendingMfaChallenge=data.challenge;const code=window.prompt("Authentification multifacteur : entre le code à 6 chiffres de ton application ou un code de récupération.");if(!code)throw new Error("Vérification MFA annulée.");const verified=await apiRequest("/auth/mfa/verify",{method:"POST",body:JSON.stringify({challenge:pendingMfaChallenge,code,recoveryCode:code.includes("-")?code:undefined})});pendingMfaChallenge=null;await activateAccount(verified.user);return;}
       await activateAccount(data.user);
-    }catch(error){setAuthMessage(error.message,true);}
+    }catch(error){setAuthMessage(error.message,true);if(error.code==="EMAIL_VERIFICATION_REQUIRED"&&authResend)authResend.hidden=false;}
     finally{authSubmit.disabled=false;}
   });
+  const mfaStatus=document.querySelector("#mfa-settings-status"),mfaStart=document.querySelector("#mfa-enroll-start"),mfaPanel=document.querySelector("#mfa-enroll-panel"),mfaSecret=document.querySelector("#mfa-secret"),mfaCode=document.querySelector("#mfa-enroll-code"),mfaConfirm=document.querySelector("#mfa-enroll-confirm"),mfaRecovery=document.querySelector("#mfa-recovery-panel"),mfaRecoveryCodes=document.querySelector("#mfa-recovery-codes"),mfaDisablePanel=document.querySelector("#mfa-disable-panel");
+  async function loadMfaStatus(){if(!mfaStatus)return;try{const data=await apiRequest("/auth/mfa/status");mfaStatus.textContent=data.enabled?"MFA activé sur ce compte.":"MFA désactivé.";mfaStart.hidden=!!data.enabled;mfaDisablePanel.hidden=!data.enabled;}catch(error){mfaStatus.textContent=error.message;}}
+  mfaStart?.addEventListener("click",async()=>{mfaStart.disabled=true;try{const data=await apiRequest("/auth/mfa/enroll/start",{method:"POST",body:"{}"});mfaSecret.textContent=data.manualEntryKey;mfaPanel.hidden=false;mfaStatus.textContent="Clé générée. Ajoute-la dans ton application d’authentification.";}catch(error){mfaStatus.textContent=error.message;}finally{mfaStart.disabled=false;}});
+  mfaConfirm?.addEventListener("click",async()=>{mfaConfirm.disabled=true;try{const data=await apiRequest("/auth/mfa/enroll/confirm",{method:"POST",body:JSON.stringify({code:mfaCode.value})});mfaRecoveryCodes.textContent=(data.recoveryCodes||[]).join("\\n");mfaRecovery.hidden=false;mfaPanel.hidden=true;mfaStatus.textContent="MFA activé. Copie tes codes de récupération maintenant.";await loadMfaStatus();}catch(error){mfaStatus.textContent=error.message;}finally{mfaConfirm.disabled=false;}});
+  document.querySelector("#mfa-disable")?.addEventListener("click",async()=>{const button=document.querySelector("#mfa-disable");button.disabled=true;try{await apiRequest("/auth/mfa/disable",{method:"POST",body:JSON.stringify({password:document.querySelector("#mfa-disable-password").value,code:document.querySelector("#mfa-disable-code").value})});mfaRecovery.hidden=true;mfaStatus.textContent="MFA désactivé.";await loadMfaStatus();}catch(error){mfaStatus.textContent=error.message;}finally{button.disabled=false;}});
+  const mfaStatusObserver=document.querySelector('[data-view="settings"]');mfaStatusObserver?.addEventListener("click",loadMfaStatus);
   logoutButton.addEventListener("click",async()=>{
     try{await apiRequest("/auth/logout",{method:"POST",body:"{}"});}catch{}
     cloudReady=false;accountUser=null;workspaceRevision=0;organizationData=null;authGate.hidden=false;profileName.textContent="Mon espace";profileMeta.textContent="Session locale";logoutButton.hidden=true;setAuthMode("login");notify("Vous êtes déconnecté.");

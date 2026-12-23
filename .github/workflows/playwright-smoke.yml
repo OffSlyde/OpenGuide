@@ -3,7 +3,7 @@ name: OpenGuide browser smoke tests
 
 on:
   push:
-    branches: [main, feat/mission-recovery-runtime, feat/account-security, feat/totp-mfa]
+    branches: [main, feat/multi-step-mission-runtime, feat/durable-mission-resume, feat/mission-recovery-runtime, feat/account-security, feat/totp-mfa]
     paths:
       - "backend/**"
       - "migrations/**"
@@ -13,7 +13,7 @@ on:
       - "package.json"
       - ".github/workflows/**"
   pull_request:
-    branches: [main, core/mission-runtime-mvp, feat/durable-mission-resume, feat/account-security]
+    branches: [main, core/mission-runtime-mvp, feat/multi-step-mission-runtime, feat/durable-mission-resume, feat/mission-recovery-runtime, feat/account-security]
     paths:
       - "frontend/**"
       - "backend/**"

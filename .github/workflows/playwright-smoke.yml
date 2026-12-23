@@ -12,7 +12,6 @@ on:
       - "package.json"
       - ".github/workflows/**"
   pull_request:
-    branches: [main, core/mission-runtime-mvp]
     paths:
       - "frontend/**"
       - "backend/**"

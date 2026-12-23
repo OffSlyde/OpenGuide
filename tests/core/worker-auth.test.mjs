@@ -71,7 +71,7 @@ test("TOTP enrollment gates login and recovery codes are single-use",async()=>{
  try{
   const e=env(db);
   const created=await worker.fetch(req("/api/auth/register",{method:"POST",body:registration}),e);assert.equal(created.status,202);
-  const link=new URL(sent.textContent.match(/https:\\/\\/\\S+/)[0]),token=link.searchParams.get("token");
+  const link=new URL(sent.textContent.match(/https:\/\/\S+/)[0]),token=link.searchParams.get("token");
   await worker.fetch(req("/api/auth/verify-email?token="+encodeURIComponent(token)),e);
   const login=await worker.fetch(req("/api/auth/login",{method:"POST",body:{email:registration.email,password:registration.password}}),e);
   assert.equal(login.status,200);

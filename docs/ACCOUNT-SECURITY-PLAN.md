@@ -4,7 +4,7 @@
 
 ## Current baseline
 
-- Registration validates the email format and, in this branch, enforces a password length of 12–128 characters with uppercase, lowercase, a digit and a non-whitespace special character.
+- Registration validates the email format and, in this branch, enforces a password length of 8–128 characters, with no additional composition requirements.
 - New registrations now create a pending account and a hashed, single-use verification token; no session is created until the email is confirmed. Existing accounts with `email_verification_required = 0` remain compatible.
 - The email-verification module generates a random 256-bit base64url token, stores only its SHA-256 digest and applies a 30-minute expiry. Worker routes now cover registration, verification and generic resend responses; login is blocked while verification is required. The Brevo HTTP integration is implemented but requires configuration and has not sent real email.
 - Login now issues a short-lived MFA challenge instead of a session when TOTP is enabled. Enrollment requires an authenticated session and explicit code confirmation. TOTP secrets are AES-GCM encrypted; recovery codes are shown once and stored as SHA-256 hashes. TOTP step replay is rejected. This feature remains unconfigured until a Worker encryption secret and migration are supplied.

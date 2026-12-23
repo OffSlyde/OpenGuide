@@ -783,11 +783,7 @@ document.addEventListener("DOMContentLoaded", () => {
   authTabs.forEach(tab=>tab.addEventListener("click",()=>setAuthMode(tab.dataset.authMode)));
   function passwordRuleState(value){
     return {
-      length:value.length>=12&&value.length<=128,
-      upper:/[A-Z]/.test(value),
-      lower:/[a-z]/.test(value),
-      number:/[0-9]/.test(value),
-      special:/[^A-Za-z0-9\s]/.test(value)
+      length:value.length>=8&&value.length<=128
     };
   }
   function updatePasswordRules(){

@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS ergavo_snapshots (
   previous_content_hash TEXT,
   revision INTEGER NOT NULL CHECK (revision >= 1),
   source_status TEXT NOT NULL CHECK (source_status = 'unverified'),
+  permission_basis TEXT NOT NULL CHECK (length(permission_basis) BETWEEN 10 AND 500),
   PRIMARY KEY (scope_key, snapshot_id),
   UNIQUE (scope_key, source_id, canonical_url, metier)
 );

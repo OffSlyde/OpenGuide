@@ -2,7 +2,7 @@ const ID_PATTERN = /^[A-Za-z0-9._:-]{1,128}$/;
 const METIER_PATTERN = /^[a-z0-9_-]{1,40}$/i;
 const SOURCE_TYPES = new Set(["official", "technical", "reference", "educational", "professional"]);
 const STATUSES = new Set(["pending", "approved", "suspended", "revoked"]);
-const REVIEW_STATES = new Set(["verified", "not-verified", "not-applicable"]);
+const REVIEW_STATES = new Set(["verified", "user-attested", "not-verified", "not-applicable"]);
 
 function validHost(host) {
   return typeof host === "string" && host === host.toLowerCase() &&
@@ -56,7 +56,8 @@ export function createSourceRegistry(entries = []) {
     isApprovedFor(id, host, metier) {
       const source = sources.get(id);
       return Boolean(source && source.status === "approved" &&
-        source.permissionStatus === "verified" && ["verified", "not-applicable"].includes(source.robotsStatus) &&
+        (source.permissionStatus === "verified" || (source.permissionStatus === "user-attested" && source.robotsStatus === "not-applicable")) &&
+        ["verified", "not-applicable"].includes(source.robotsStatus) &&
         source.hosts.includes(host) && (source.metiers.includes(metier) || source.metiers.includes("general")));
     }
   });

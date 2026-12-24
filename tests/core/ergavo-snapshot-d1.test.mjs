@@ -125,12 +125,15 @@ test("Snapshot SQL enforces exact scope and owner relationships", () => {
         scope_key, owner_user_id, snapshot_id, source_id, canonical_url, host,
         title, body_text, metier, collected_at, published_at, content_hash,
         previous_content_hash, revision, source_status, permission_basis
-      ) VALUES (?, ?, ?, 'source', 'https://example.org/page', 'example.org',
+      ) VALUES (?, ?, ?, ?, ?, 'example.org',
         'Title', 'Body', 'administration', '2026-12-24T10:00:00.000Z', NULL,
         ?, NULL, 1, 'unverified', 'Permission confirmed by importer')
     `);
     let sequence = 0;
-    const add = (scope, owner) => insert.run(scope, owner, "snapshot-" + (++sequence), "a".repeat(64));
+    const add = (scope, owner) => {
+      const id = "snapshot-" + (++sequence);
+      return insert.run(scope, owner, id, "source-" + id, "https://example.org/" + id, "a".repeat(64));
+    };
 
     assert.doesNotThrow(() => add("public", null));
     assert.doesNotThrow(() => add("org:tenant-a", null));

@@ -42,6 +42,20 @@ test("requires an authenticated user and a user-scoped repository", async () => 
   assert.equal(allowed.status, 200);
 });
 
+test("rejects pagination outside the public API bounds", async () => {
+  const repo = memoryRepository();
+  for (const query of ["?limit=0", "?limit=51", "?limit=-1", "?offset=-1", "?offset=1000001", "?limit=1.5"]) {
+    const result = await handleSnapshotApi(request("GET", undefined, "/api/snapshots" + query), {
+      userId: "user-1", repository: repo
+    });
+    assert.equal(result.status, 400, query);
+  }
+  const valid = await handleSnapshotApi(request("GET", undefined, "/api/snapshots?limit=50&offset=1000000"), {
+    userId: "user-1", repository: repo
+  });
+  assert.equal(valid.status, 200);
+});
+
 test("requires explicit permission confirmation before storing content", async () => {
   const repo = memoryRepository();
   const result = await handleSnapshotApi(request("POST", { ...payload, permissionConfirmed: false }), {

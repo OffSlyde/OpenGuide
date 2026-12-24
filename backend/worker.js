@@ -324,7 +324,8 @@ export default {
         }
         const repository=createD1SnapshotRepository(env.DB,{userId:user.id});
         const result=await handleSnapshotApi(request,{userId:user.id,repository});
-        return response(result.body,result.status);
+        // Snapshot responses contain private user-owned material; never cache them.
+        return response(result.body,result.status,{"Cache-Control":"private, no-store, max-age=0"});
       }
       if(path==="/api/missions" || path.startsWith("/api/missions/")) {
         const user=await currentUser(request,env);

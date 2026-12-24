@@ -1,6 +1,6 @@
 # Research missions — read-only integration
 
-**Status:** Implemented on a review branch; not merged or deployed.
+**Status:** Implemented on a review branch; not merged or deployed. The Worker route is deliberately unavailable until a compatible provider is wired in.
 
 Research missions use the existing authenticated mission tables and lifecycle while keeping the arithmetic planner and allowlisted math tool unchanged.
 
@@ -20,7 +20,9 @@ The first integration accepts an explicit versioned research question:
 }
 ```
 
-The current implementation uses an injected deterministic fixture provider. It does not search the public web or call an external service.
+The core tests inject a deterministic fixture provider. The public Worker route does not use those fixtures: it requires `env.RESEARCH_PROVIDER` to be a JavaScript-compatible object exposing `search(question)`. When absent or incompatible, it returns `503 RESEARCH_PROVIDER_UNAVAILABLE` before creating a mission.
+
+No compatible provider binding or provider factory is currently configured in this repository. In particular, a normal Cloudflare Worker environment binding is not automatically a JavaScript object with a `search()` method. The integration therefore remains intentionally disabled until the runtime adapter and its configuration are designed and reviewed.
 
 ## Lifecycle and verification
 
@@ -33,4 +35,4 @@ The current implementation uses an injected deterministic fixture provider. It d
 
 ## Safety boundary
 
-No network access, browser fetching, D1 schema migration, knowledge promotion, training, email/calendar action or production deployment is part of this integration. The live-web provider remains a separately reviewed project.
+No network access, browser fetching, D1 schema migration, knowledge promotion, training, email/calendar action or production deployment is part of this integration. The live-web provider remains a separately reviewed project. The next implementation must use an explicit Cloudflare-compatible adapter, bounded network access, SSRF protections, domain policy, timeouts, response-size limits and rate limits. It must not introduce a paid dependency or incur usage charges without approval.

@@ -1,5 +1,4 @@
 import { buildResearchReport } from "./research-pipeline.mjs";
-import { createMockResearchProvider } from "./research-provider.mjs";
 import { validateResearchQuestion } from "./research-schemas.mjs";
 import { getMission } from "./mission-service.mjs";
 
@@ -26,7 +25,7 @@ async function findExisting(env, userId, key) {
  * Research results are persisted in the existing mission lifecycle; source claims
  * remain evidence-linked and are never promoted to long-term knowledge here.
  */
-export async function createResearchMission(env, userId, question, idempotencyKey, provider = createMockResearchProvider()) {
+export async function createResearchMission(env, userId, question, idempotencyKey, provider) {
   const checked = validateResearchQuestion(question);
   if (!checked.ok) return { ok: false, status: 400, error: { code: checked.code, message: "La question de recherche est invalide." } };
   if (typeof idempotencyKey !== "string" || !/^[A-Za-z0-9._:-]{1,128}$/.test(idempotencyKey)) {
@@ -74,7 +73,7 @@ export async function createResearchMission(env, userId, question, idempotencyKe
       env.DB.prepare("INSERT INTO mission_steps (id,mission_id,step_order,tool_id,status,input_json,created_at,updated_at) VALUES (?,?,1,'research.evidence','pending',?,?,?)")
         .bind(stepId, missionId, JSON.stringify(checked.value), createdAt, createdAt),
       env.DB.prepare("INSERT INTO mission_events (id,mission_id,event_type,from_status,to_status,details_json,created_at) VALUES (?,?, 'mission_created',NULL,'planning',?,?)")
-        .bind(crypto.randomUUID(), missionId, JSON.stringify({ planner: "research-fixture", reportVersion: report.version }), createdAt)
+        .bind(crypto.randomUUID(), missionId, JSON.stringify({ planner: "research-pipeline", reportVersion: report.version }), createdAt)
     ]);
   } catch (error) {
     const replay = await findExisting(env, userId, idempotencyKey);

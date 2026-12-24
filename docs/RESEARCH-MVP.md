@@ -1,17 +1,19 @@
 # Research MVP — deterministic evidence pipeline
 
-**Status:** Implemented on a review branch; not connected to production or the public web.
+**Status:** Core pipeline and mission integration are implemented on review branches; not merged or deployed. The core pipeline is tested with deterministic fixtures only. The Worker API returns 503 until a compatible provider adapter is configured.
 
 ## Purpose
 
-This first vertical slice establishes the contracts and verification behavior needed before OpenGuide is allowed to research live professional websites. It uses only deterministic in-repository fixtures.
+This vertical slice establishes the contracts and verification behavior needed before ERGAVO is allowed to research live professional websites. It uses deterministic in-repository fixtures in tests and does not perform external requests.
 
 ## Components
 
 - research-schemas.mjs: strict version-1 validators for research questions, source records and reports.
-- research-provider.mjs: injected mock provider with bounded, deterministic fixtures.
-- research-pipeline.mjs: validates the request, obtains sources from the provider, checks excerpt-to-source linkage, checks requested applicability scope, detects stale evidence and surfaces conflicting values.
-- tests/core/research-pipeline.test.mjs: exercises supported claims, contradictions, fabricated excerpts, scope mismatch, stale sources, hostile source text, provider failures and malformed records.
+- research-provider.mjs: injected mock provider with bounded, deterministic fixtures for tests only.
+- research-pipeline.mjs: validates the request, obtains sources from the injected provider, checks excerpt-to-source linkage, checks requested applicability scope, detects stale evidence and surfaces conflicting values.
+- research-mission.mjs: persists a validated read-only research report through the existing mission lifecycle.
+- Worker route: refuses requests with 503 unless a compatible provider object exposing `search(question)` is explicitly supplied. No provider factory or compatible Cloudflare binding is configured yet.
+- tests/core/research-pipeline.test.mjs and tests/core/worker-missions.test.mjs: exercise supported claims, contradictions, fabricated excerpts, scope mismatch, stale sources, hostile source text, provider failures, malformed records and unavailable-provider behavior.
 
 ## Safety properties
 
@@ -27,11 +29,13 @@ This first vertical slice establishes the contracts and verification behavior ne
 
 ## Current limitations
 
-This MVP does not search the Internet, fetch pages, parse PDFs, ingest knowledge into long-term memory, or connect to /api/missions. It does not provide legal, accounting, mechanical or safety advice. It is an isolated core library for review and automated testing.
+This MVP does not search the Internet, fetch pages, parse PDFs, ingest knowledge into long-term memory or provide live research in the Worker API. It does not provide legal, accounting, mechanical or safety advice.
 
 ## Next steps
 
-1. Pass CI and review the schemas and adversarial tests.
-2. Connect this pipeline to a mission in read-only mode, still using fixtures.
-3. Add a separately reviewed public-web provider with SSRF defenses, domain policies, timeouts, size limits and rate limits.
-4. Evaluate source correctness and citation quality on profession-specific fixtures before any production rollout.
+1. Complete review and CI for the fixture-isolation change.
+2. Design a Cloudflare-compatible provider adapter without assuming environment bindings can carry arbitrary JavaScript objects.
+3. Define URL and domain policy, SSRF defenses, timeouts, response-size limits, redirect handling and rate limits before any page retrieval.
+4. Select only a provider/infrastructure option that fits the approved zero-euro budget; do not activate paid services or usage-based APIs without approval.
+5. Add live-web integration behind explicit configuration and read-only mission execution.
+6. Evaluate source correctness and citation quality on profession-specific and adversarial fixtures before any production rollout.

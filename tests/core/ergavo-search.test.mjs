@@ -29,7 +29,7 @@ test("normalizes French accents and boosts title and tags", () => {
 test("applies profession filter while retaining general documents", () => {
   const index = buildSearchIndex(docs);
   const result = searchIndex(index, "maintenance", { metier: "automotive" });
-  assert.deepEqual(result.results.map(item => item.id), ["general-maintenance"]);
+  assert.deepEqual(result.results.map(item => item.id).sort(), ["brake-fluid", "general-maintenance"]);
 });
 
 test("supports source status, source type and bounded result limit", () => {

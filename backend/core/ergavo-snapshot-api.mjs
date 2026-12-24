@@ -109,7 +109,7 @@ export async function handleSnapshotApi(request, { userId, repository } = {}) {
     metiers: [body.metier],
     sourceType: "reference",
     status: "approved",
-    permissionStatus: "verified",
+    permissionStatus: "user-attested",
     robotsStatus: "not-applicable",
     license: body.permissionBasis.trim(),
     policyNotes: "Import manuel uniquement : aucun accès réseau ni crawler."

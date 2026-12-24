@@ -1,6 +1,7 @@
 import { createMission, createMissionFromTask, getMission, listMissions } from "./core/mission-service.mjs";
 import { resumeMission } from "./core/mission-recovery.mjs";
 import { createResearchMission } from "./core/research-mission.mjs";
+import { createCloudflareResearchProvider } from "./core/research-cloudflare-provider.mjs";
 import { createCloudflareAiProvider } from "./core/providers.mjs";
 
 const ORIGIN = "https://openguide.7dwmf9z454.workers.dev";
@@ -340,8 +341,8 @@ export default {
           const suppliedKey=request.headers.get("Idempotency-Key");
           if(suppliedKey && (suppliedKey.length>128 || !/^[A-Za-z0-9._:-]+$/.test(suppliedKey)))return response({error:"Clé d’idempotence invalide."},400);
           const idempotencyKey=suppliedKey||crypto.randomUUID();
-          const researchProvider=env.RESEARCH_PROVIDER;
-          if(!researchProvider || typeof researchProvider.search!=="function") {
+          const researchProvider=createCloudflareResearchProvider(env);
+          if(!researchProvider) {
             return response({error:"La recherche documentaire en ligne n’est pas encore configurée.",code:"RESEARCH_PROVIDER_UNAVAILABLE"},503);
           }
           const result=await createResearchMission(env,user.id,body.research,idempotencyKey,researchProvider);

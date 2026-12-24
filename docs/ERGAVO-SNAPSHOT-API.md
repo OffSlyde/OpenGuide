@@ -25,7 +25,7 @@ Exemple de corps :
 }
 ```
 
-Le champ `permissionConfirmed` est une attestation explicite de l'utilisateur. `permissionBasis` conserve le motif déclaré. Cette attestation ne constitue pas une vérification juridique indépendante. Le contenu est stocké avec le statut `unverified` jusqu'à une revue séparée.
+Le champ `permissionConfirmed` est une attestation explicite de l'utilisateur. `permissionBasis` conserve le motif déclaré. Le registre technique marque cette permission `user-attested`, et non `verified` : cette attestation ne constitue pas une vérification juridique indépendante et n'autorise aucune collecte automatique. Le contenu est stocké avec le statut `unverified` jusqu'à une revue séparée.
 
 ## Sécurité et limites
 

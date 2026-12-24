@@ -46,6 +46,7 @@
         <button class="nav-item" data-view="assistant"><span class="nav-icon">✧</span><span>Assistant IA</span><span class="nav-beta">BÊTA</span></button>
         <button class="nav-item" data-view="missions"><span class="nav-icon">▶</span><span>Missions</span><span class="nav-beta">NOUVEAU</span></button>
         <button class="nav-item" data-view="documents"><span class="nav-icon">▤</span><span>Documents</span></button>
+        <button class="nav-item" data-view="snapshots"><span class="nav-icon">◈</span><span>Snapshots</span><span class="nav-beta">BÊTA</span></button>
         <button class="nav-item" data-view="projects"><span class="nav-icon">◫</span><span>Projets</span></button><button class="nav-item" data-view="common"><span class="nav-icon">◎</span><span>Commun</span></button>
         <button class="nav-item" data-view="analytics"><span class="nav-icon">▥</span><span>Analyses</span></button>
         <button class="nav-item" data-view="skills"><span class="nav-icon">✳</span><span>Compétences métiers</span></button>
@@ -106,6 +107,31 @@
             <div class="mission-history-heading"><div><h2>Historique</h2><p>Vos 50 dernières missions au maximum.</p></div><button type="button" class="secondary-button" id="refresh-missions">Actualiser</button></div>
             <div id="mission-history-list" class="mission-history-list"><p class="mission-history-empty">Chargement de votre historique…</p></div>
           </section>
+        </section>
+
+        <section class="view" id="view-snapshots">
+          <div class="page-title"><div class="eyebrow">BASE DOCUMENTAIRE PERSONNELLE</div><h1>Snapshots</h1><p class="lead">Importez manuellement des contenus autorisés pour commencer à construire votre base documentaire.</p></div>
+          <div class="notice-box wide-notice"><strong>Import manuel et privé</strong><p>Cette première version ne visite aucun site et ne lance aucun crawler. Vous fournissez vous-même le texte. Chaque import reste privé à votre compte et porte le statut « non vérifié » jusqu’à une revue ultérieure.</p></div>
+          <div class="snapshot-layout">
+            <section class="surface snapshot-form-panel">
+              <div class="section-heading compact"><div><h2>Importer un snapshot</h2><p>Ajoutez un texte et sa provenance.</p></div></div>
+              <form id="snapshot-form" class="snapshot-form">
+                <label for="snapshot-url">URL de provenance</label><input id="snapshot-url" type="url" required maxlength="2048" placeholder="https://exemple.fr/document">
+                <label for="snapshot-title">Titre du document</label><input id="snapshot-title" required maxlength="500" placeholder="Ex. : Guide de procédure administrative">
+                <label for="snapshot-metier">Métier concerné</label><select id="snapshot-metier" required><option value="general">Général</option><option value="automotive">Mécanique automobile</option><option value="administration">Administration / secrétariat</option><option value="btp">BTP & construction</option><option value="accounting">Comptabilité & gestion</option></select>
+                <label for="snapshot-text">Texte du document</label><textarea id="snapshot-text" rows="10" maxlength="60000" required placeholder="Collez ici le texte que vous êtes autorisé à conserver…"></textarea>
+                <label class="snapshot-consent"><input id="snapshot-permission" type="checkbox" required><span>Je confirme posséder les droits nécessaires sur ce contenu ou disposer d’une autorisation permettant son import et sa conservation.</span></label>
+                <label for="snapshot-permission-basis">Base de cette autorisation</label><input id="snapshot-permission-basis" maxlength="500" required placeholder="Ex. : document que j’ai rédigé, licence autorisant la réutilisation…">
+                <div class="snapshot-form-footer"><small>250 Ko maximum par texte. Aucun téléchargement automatique depuis l’URL.</small><button class="primary-button" id="snapshot-submit" type="submit">Enregistrer le snapshot <span>↗</span></button></div>
+                <p id="snapshot-feedback" class="snapshot-feedback" role="status" aria-live="polite"></p>
+              </form>
+            </section>
+            <section class="surface snapshot-list-panel">
+              <div class="section-heading compact"><div><h2>Ma base documentaire</h2><p>Contenus conservés dans votre espace privé.</p></div><button type="button" class="secondary-button" id="refresh-snapshots">Actualiser</button></div>
+              <div id="snapshot-list" class="snapshot-list"><div class="empty-state"><span>◈</span><strong>Aucun snapshot enregistré</strong><small>Votre base documentaire apparaîtra ici.</small></div></div>
+            </section>
+          </div>
+          <p class="disclaimer">Une empreinte SHA-256 permet de détecter les doublons et les changements. Elle ne prouve ni l’exactitude ni la fiabilité du contenu. Les snapshots ne sont pas encore utilisés par le moteur de recherche.</p>
         </section>
 
         <section class="view" id="view-documents">

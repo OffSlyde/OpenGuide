@@ -76,7 +76,7 @@ export async function resumeMission(env, userId, missionId) {
         finalVerification = verified.verification;
         continue;
       }
-      if (foundIncomplete || !["pending", "running"].includes(persisted.status)) throw new Error("MISSION_STEP_STATE_INVALID");
+      if (!["pending", "running"].includes(persisted.status)) throw new Error("MISSION_STEP_STATE_INVALID");
       foundIncomplete = true;
       if (logicalStep.toolId !== "math.calculate") throw new Error("TOOL_NOT_SAFE_TO_RETRY");
       const resolvedInput = resolveMissionStepInput(logicalStep, completedOutputs);

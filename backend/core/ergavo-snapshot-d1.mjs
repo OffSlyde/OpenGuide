@@ -16,8 +16,8 @@ function validateKey(sourceId, url, metier) {
   try { parsed = new URL(url); } catch { throw new TypeError("invalid canonicalUrl"); }
   if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port || parsed.hash ||
       !parsed.hostname || parsed.hostname !== parsed.hostname.toLowerCase() ||
-      /^(?:\\d{1,3}\\.){3}\\d{1,3}$/.test(parsed.hostname) ||
-      /\\.(local|internal|test|example)$/i.test(parsed.hostname)) {
+      /^(?:\d{1,3}\.){3}\d{1,3}$/.test(parsed.hostname) ||
+      /\.(local|internal|test|example)$/i.test(parsed.hostname)) {
     throw new TypeError("invalid canonicalUrl");
   }
   if (typeof metier !== "string" || !METIER_PATTERN.test(metier)) throw new TypeError("invalid metier");

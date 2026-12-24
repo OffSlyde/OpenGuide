@@ -13,7 +13,7 @@ on:
       - "package.json"
       - ".github/workflows/**"
   pull_request:
-    branches: [main, core/mission-runtime-mvp, feat/durable-mission-resume]
+    # Run for stacked feature PRs too, not only the original integration branches.
     paths:
       - "frontend/**"
       - "backend/**"

@@ -105,11 +105,12 @@ async function createMissionFromValidatedPlan(env, userId, { goal, plan }, idemp
   let activeStepId = persistedSteps[0].id;
   try {
     const runningAt = now();
-    await env.DB.batch([
+    const startedMission = await env.DB.batch([
       env.DB.prepare("UPDATE missions SET status='running',updated_at=?,lease_token=?,lease_expires_at=?,last_heartbeat_at=? WHERE id=? AND user_id=? AND status='planning'").bind(runningAt,leaseToken,leaseExpiresAt,runningAt,missionId,userId),
-      env.DB.prepare("INSERT INTO mission_events (id,mission_id,event_type,from_status,to_status,details_json,created_at) VALUES (?,?, 'execution_started','planning','running',?,?)")
-        .bind(crypto.randomUUID(),missionId,JSON.stringify({stepCount:sourceSteps.length}),runningAt)
+      env.DB.prepare("INSERT INTO mission_events (id,mission_id,event_type,from_status,to_status,details_json,created_at) SELECT ?,?,'execution_started','planning','running',?,? WHERE EXISTS (SELECT 1 FROM missions WHERE id=? AND user_id=? AND status='running' AND lease_token=?)")
+        .bind(crypto.randomUUID(),missionId,JSON.stringify({stepCount:sourceSteps.length}),runningAt,missionId,userId,leaseToken)
     ]);
+    if (!startedMission[0]?.meta?.changes) throw new Error("MISSION_LEASE_LOST");
     currentStatus = "running";
 
     const completedOutputs = new Map();
@@ -121,12 +122,13 @@ async function createMissionFromValidatedPlan(env, userId, { goal, plan }, idemp
       activeStepId = persistedStepId;
       const resolvedInput = resolveMissionStepInput(step, completedOutputs);
       const startedAt = now();
-      await env.DB.batch([
+      const startedStep = await env.DB.batch([
         env.DB.prepare("UPDATE mission_steps SET status='running',input_json=?,attempt_count=attempt_count+1,started_at=?,updated_at=? WHERE id=? AND mission_id=? AND status='pending' AND EXISTS (SELECT 1 FROM missions WHERE id=? AND user_id=? AND lease_token=?)")
           .bind(JSON.stringify(resolvedInput),startedAt,startedAt,persistedStepId,missionId,missionId,userId,leaseToken),
-        env.DB.prepare("INSERT INTO mission_events (id,mission_id,event_type,from_status,to_status,details_json,created_at) VALUES (?,?, 'step_started',NULL,'running',?,?)")
-          .bind(crypto.randomUUID(),missionId,JSON.stringify({stepId:step.id,order:index+1,toolId:step.toolId}),startedAt)
+        env.DB.prepare("INSERT INTO mission_events (id,mission_id,event_type,from_status,to_status,details_json,created_at) SELECT ?,?,'step_started',NULL,'running',?,? WHERE EXISTS (SELECT 1 FROM missions WHERE id=? AND user_id=? AND lease_token=?)")
+          .bind(crypto.randomUUID(),missionId,JSON.stringify({stepId:step.id,order:index+1,toolId:step.toolId}),startedAt,missionId,userId,leaseToken)
       ]);
+      if (!startedStep[0]?.meta?.changes) throw new Error("MISSION_LEASE_LOST");
       const output = executeRegisteredTool(step.toolId,resolvedInput);
       const verification = verifyToolResult(step.toolId,resolvedInput,output);
       const verifiedAt = now();
@@ -134,30 +136,33 @@ async function createMissionFromValidatedPlan(env, userId, { goal, plan }, idemp
         await markMissionFailed(env,userId,missionId,persistedStepId,"VERIFICATION_FAILED",verifiedAt,verification,"running",leaseToken);
         return { ok: false, status: 500, error: { code: "VERIFICATION_FAILED", message: "Une étape n'a pas passé les contrôles." } };
       }
-      await env.DB.batch([
+      const completedStep = await env.DB.batch([
         env.DB.prepare("UPDATE mission_steps SET status='completed',output_json=?,verification_json=?,completed_at=?,updated_at=? WHERE id=? AND mission_id=? AND status='running' AND EXISTS (SELECT 1 FROM missions WHERE id=? AND user_id=? AND lease_token=?)")
           .bind(JSON.stringify(output),JSON.stringify(verification),verifiedAt,verifiedAt,persistedStepId,missionId,missionId,userId,leaseToken),
-        env.DB.prepare("INSERT INTO mission_events (id,mission_id,event_type,from_status,to_status,details_json,created_at) VALUES (?,?, 'step_verified','running','completed',?,?)")
-          .bind(crypto.randomUUID(),missionId,JSON.stringify({stepId:step.id,verificationCode:verification.code}),verifiedAt)
+        env.DB.prepare("INSERT INTO mission_events (id,mission_id,event_type,from_status,to_status,details_json,created_at) SELECT ?,?,'step_verified','running','completed',?,? WHERE EXISTS (SELECT 1 FROM missions WHERE id=? AND user_id=? AND lease_token=?)")
+          .bind(crypto.randomUUID(),missionId,JSON.stringify({stepId:step.id,verificationCode:verification.code}),verifiedAt,missionId,userId,leaseToken)
       ]);
+      if (!completedStep[0]?.meta?.changes) throw new Error("MISSION_LEASE_LOST");
       completedOutputs.set(step.id,{output,verification});
       finalOutput = output;
       finalVerification = verification;
     }
 
     const verifyingAt = now();
-    await env.DB.batch([
+    const verificationStart = await env.DB.batch([
       env.DB.prepare("UPDATE missions SET status='verifying',updated_at=? WHERE id=? AND user_id=? AND status='running' AND lease_token=?").bind(verifyingAt,missionId,userId,leaseToken),
-      env.DB.prepare("INSERT INTO mission_events (id,mission_id,event_type,from_status,to_status,details_json,created_at) VALUES (?,?, 'verification_started','running','verifying','{}',?)").bind(crypto.randomUUID(),missionId,verifyingAt)
+      env.DB.prepare("INSERT INTO mission_events (id,mission_id,event_type,from_status,to_status,details_json,created_at) SELECT ?,?,'verification_started','running','verifying','{}',? WHERE EXISTS (SELECT 1 FROM missions WHERE id=? AND user_id=? AND status='verifying' AND lease_token=?)").bind(crypto.randomUUID(),missionId,verifyingAt,missionId,userId,leaseToken)
     ]);
+    if (!verificationStart[0]?.meta?.changes) throw new Error("MISSION_LEASE_LOST");
     currentStatus = "verifying";
     const finishedAt = now();
-    await env.DB.batch([
+    const finalized = await env.DB.batch([
+      env.DB.prepare("INSERT INTO mission_events (id,mission_id,event_type,from_status,to_status,details_json,created_at) SELECT ?,?,'mission_verified','verifying','completed',?,? WHERE EXISTS (SELECT 1 FROM missions WHERE id=? AND user_id=? AND status='verifying' AND lease_token=?)")
+        .bind(crypto.randomUUID(),missionId,JSON.stringify({stepCount:sourceSteps.length,verificationCode:finalVerification.code}),finishedAt,missionId,userId,leaseToken),
       env.DB.prepare("UPDATE missions SET status='completed',result_json=?,verification_json=?,completed_at=?,updated_at=?,lease_token=NULL,lease_expires_at=NULL,last_heartbeat_at=? WHERE id=? AND user_id=? AND status='verifying' AND lease_token=?")
-        .bind(JSON.stringify(finalOutput),JSON.stringify(finalVerification),finishedAt,finishedAt,finishedAt,missionId,userId,leaseToken),
-      env.DB.prepare("INSERT INTO mission_events (id,mission_id,event_type,from_status,to_status,details_json,created_at) VALUES (?,?, 'mission_verified','verifying','completed',?,?)")
-        .bind(crypto.randomUUID(),missionId,JSON.stringify({stepCount:sourceSteps.length,verificationCode:finalVerification.code}),finishedAt)
+        .bind(JSON.stringify(finalOutput),JSON.stringify(finalVerification),finishedAt,finishedAt,finishedAt,missionId,userId,leaseToken)
     ]);
+    if (!finalized[1]?.meta?.changes) throw new Error("MISSION_LEASE_LOST");
     return { ok: true, status: 201, mission: await getMission(env,userId,missionId), replayed: false };
   } catch (error) {
     const failedAt = now();
@@ -170,8 +175,8 @@ async function markMissionFailed(env,userId,missionId,stepId,errorCode,at,verifi
   await env.DB.batch([
     env.DB.prepare("UPDATE mission_steps SET status='skipped',updated_at=? WHERE mission_id=? AND status='pending' AND id<>? AND EXISTS (SELECT 1 FROM missions WHERE id=? AND user_id=? AND lease_token=?)").bind(at,missionId,stepId,missionId,userId,leaseToken),
     env.DB.prepare("UPDATE mission_steps SET status='failed',verification_json=?,completed_at=?,updated_at=? WHERE id=? AND mission_id=? AND status IN ('pending','running') AND EXISTS (SELECT 1 FROM missions WHERE id=? AND user_id=? AND lease_token=?)").bind(JSON.stringify(verification),at,at,stepId,missionId,missionId,userId,leaseToken),
-    env.DB.prepare("UPDATE missions SET status='failed',error_code=?,updated_at=?,lease_token=NULL,lease_expires_at=NULL,last_heartbeat_at=? WHERE id=? AND user_id=? AND status IN ('planning','running','verifying') AND lease_token=?").bind(errorCode,at,at,missionId,userId,leaseToken),
-    env.DB.prepare("INSERT INTO mission_events (id,mission_id,event_type,from_status,to_status,details_json,created_at) VALUES (?,?, 'mission_failed',?,'failed',?,?)").bind(crypto.randomUUID(),missionId,fromStatus,JSON.stringify({errorCode}),at)
+    env.DB.prepare("INSERT INTO mission_events (id,mission_id,event_type,from_status,to_status,details_json,created_at) SELECT ?,?, 'mission_failed',?,'failed',?,? WHERE EXISTS (SELECT 1 FROM missions WHERE id=? AND user_id=? AND status IN ('planning','running','verifying') AND lease_token=?)").bind(crypto.randomUUID(),missionId,fromStatus,JSON.stringify({errorCode}),at,missionId,userId,leaseToken),
+    env.DB.prepare("UPDATE missions SET status='failed',error_code=?,updated_at=?,lease_token=NULL,lease_expires_at=NULL,last_heartbeat_at=? WHERE id=? AND user_id=? AND status IN ('planning','running','verifying') AND lease_token=?").bind(errorCode,at,at,missionId,userId,leaseToken)
   ]);
 }
 

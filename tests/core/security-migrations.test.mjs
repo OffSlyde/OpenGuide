@@ -44,12 +44,10 @@ test("migrations 0004-0006 apply in order and preserve legacy account defaults",
     const legacy = db.prepare(
       "SELECT email_verification_required,totp_last_step,totp_secret_ciphertext,totp_enabled_at FROM users WHERE id=?"
     ).get("legacy-user");
-    assert.deepEqual(legacy, {
-      email_verification_required: 0,
-      totp_last_step: -1,
-      totp_secret_ciphertext: null,
-      totp_enabled_at: null
-    });
+    assert.equal(legacy.email_verification_required, 0);
+    assert.equal(legacy.totp_last_step, -1);
+    assert.equal(legacy.totp_secret_ciphertext, null);
+    assert.equal(legacy.totp_enabled_at, null);
 
     const columns = table => new Set(db.prepare(`PRAGMA table_info(${table})`).all().map(row => row.name));
     for (const column of ["lease_token", "lease_expires_at", "last_heartbeat_at", "recovery_count"]) {

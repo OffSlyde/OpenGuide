@@ -76,7 +76,8 @@ export function createD1SnapshotRepository(db, options = {}) {
           typeof record.host !== "string" || record.host !== parsedUrl.hostname ||
           new TextEncoder().encode(record.text ?? "").byteLength > 250_000 ||
           typeof record.title !== "string" || !record.title.trim() ||
-          typeof record.text !== "string" || !record.text.trim() ||\n          new TextEncoder().encode(record.text).byteLength > 250_000 ||\n          typeof record.permissionBasis !== "string" || record.permissionBasis.trim().length < 10 || record.permissionBasis.length > 500 ||
+          typeof record.text !== "string" || !record.text.trim() ||
+          typeof record.permissionBasis !== "string" || record.permissionBasis.trim().length < 10 || record.permissionBasis.length > 500 ||
           typeof record.contentHash !== "string" || !/^[a-f0-9]{64}$/.test(record.contentHash) ||
           (record.previousContentHash !== null && !/^[a-f0-9]{64}$/.test(record.previousContentHash)) ||
           !Number.isInteger(record.revision) || record.revision < 1 ||
@@ -97,7 +98,7 @@ export function createD1SnapshotRepository(db, options = {}) {
         record.text, record.metier, record.collectedAt, record.publishedAt,
         record.contentHash, record.previousContentHash, record.revision, record.sourceStatus, record.permissionBasis).run();
       return { id: record.id, scope, changes: result?.meta?.changes ?? null };
-    }
+    },
 
     async listSnapshots(options = {}) {
       const limit = Number.isInteger(options.limit) ? Math.min(Math.max(options.limit, 1), 50) : 20;

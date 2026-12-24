@@ -1,5 +1,4 @@
 import { buildResearchReport } from "./research-pipeline.mjs";
-import { createMockResearchProvider } from "./research-provider.mjs";
 import { validateResearchQuestion } from "./research-schemas.mjs";
 import { getMission } from "./mission-service.mjs";
 
@@ -26,7 +25,7 @@ async function findExisting(env, userId, key) {
  * Research results are persisted in the existing mission lifecycle; source claims
  * remain evidence-linked and are never promoted to long-term knowledge here.
  */
-export async function createResearchMission(env, userId, question, idempotencyKey, provider = createMockResearchProvider()) {
+export async function createResearchMission(env, userId, question, idempotencyKey, provider) {
   const checked = validateResearchQuestion(question);
   if (!checked.ok) return { ok: false, status: 400, error: { code: checked.code, message: "La question de recherche est invalide." } };
   if (typeof idempotencyKey !== "string" || !/^[A-Za-z0-9._:-]{1,128}$/.test(idempotencyKey)) {

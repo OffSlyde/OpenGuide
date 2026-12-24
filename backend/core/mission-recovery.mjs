@@ -48,7 +48,8 @@ export async function resumeMission(env, userId, missionId) {
       : { ok: false, status: 404, error: { code: "MISSION_NOT_FOUND", message: "Mission introuvable." } };
   }
 
-  await event(env, missionId, "mission_recovery_claimed", "running", "running", { leaseExpiresAt }, claimedAt).run();
+  await env.DB.prepare("INSERT INTO mission_events (id,mission_id,event_type,from_status,to_status,details_json,created_at) SELECT ?,?,'mission_recovery_claimed','running','running',?,? WHERE EXISTS (SELECT 1 FROM missions WHERE id=? AND user_id=? AND lease_token=? AND status='running')")
+    .bind(crypto.randomUUID(), missionId, JSON.stringify({ leaseExpiresAt }), claimedAt, missionId, userId, leaseToken).run();
   try {
     const mission = await env.DB.prepare("SELECT plan_json AS planJson FROM missions WHERE id=? AND user_id=? AND lease_token=?")
       .bind(missionId, userId, leaseToken).first();
@@ -103,10 +104,13 @@ export async function resumeMission(env, userId, missionId) {
 
     if (!finalOutput || !finalVerification?.passed) throw new Error("MISSION_HAS_NO_VERIFIED_RESULT");
     const finishedAt = now();
-    const finalized = await env.DB.prepare("UPDATE missions SET status='completed',result_json=?,verification_json=?,completed_at=?,updated_at=?,lease_token=NULL,lease_expires_at=NULL,last_heartbeat_at=? WHERE id=? AND user_id=? AND lease_token=? AND status='running'")
-      .bind(JSON.stringify(finalOutput), JSON.stringify(finalVerification), finishedAt, finishedAt, finishedAt, missionId, userId, leaseToken).run();
-    if (!finalized.meta?.changes) throw new Error("MISSION_LEASE_LOST");
-    await event(env, missionId, "mission_recovered", "running", "completed", { verificationCode: finalVerification.code }, finishedAt).run();
+    const finalized = await env.DB.batch([
+      env.DB.prepare("INSERT INTO mission_events (id,mission_id,event_type,from_status,to_status,details_json,created_at) SELECT ?,?,'mission_recovered','running','completed',?,? WHERE EXISTS (SELECT 1 FROM missions WHERE id=? AND user_id=? AND lease_token=? AND status='running')")
+        .bind(crypto.randomUUID(), missionId, JSON.stringify({ verificationCode: finalVerification.code }), finishedAt, missionId, userId, leaseToken),
+      env.DB.prepare("UPDATE missions SET status='completed',result_json=?,verification_json=?,completed_at=?,updated_at=?,lease_token=NULL,lease_expires_at=NULL,last_heartbeat_at=? WHERE id=? AND user_id=? AND lease_token=? AND status='running'")
+        .bind(JSON.stringify(finalOutput), JSON.stringify(finalVerification), finishedAt, finishedAt, finishedAt, missionId, userId, leaseToken)
+    ]);
+    if (!finalized[1]?.meta?.changes) throw new Error("MISSION_LEASE_LOST");
     return { ok: true, status: 200, mission: await getMission(env, userId, missionId), replayed: false };
   } catch (error) {
     const failedAt = now();

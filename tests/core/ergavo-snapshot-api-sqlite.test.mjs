@@ -59,7 +59,7 @@ test("Snapshot API persists private imports and isolates users through SQLite", 
     const bobRepo = createD1SnapshotRepository(d1, { userId: "bob" });
 
     const aliceCreate = await handleSnapshotApi(
-      request("POST", payload("Contenu privé rédigé par Alice.")),
+      request("POST", payload("A".repeat(300))),
       { userId: "alice", repository: aliceRepo }
     );
     const bobCreate = await handleSnapshotApi(
@@ -76,7 +76,7 @@ test("Snapshot API persists private imports and isolates users through SQLite", 
     const bobList = await handleSnapshotApi(request("GET"), { userId: "bob", repository: bobRepo });
     assert.equal(aliceList.body.snapshots.length, 1);
     assert.equal(bobList.body.snapshots.length, 1);
-    assert.equal(aliceList.body.snapshots[0].text, undefined);
+    assert.equal(aliceList.body.snapshots[0].text.length, 240);
     assert.equal(aliceList.body.snapshots[0].id, aliceCreate.body.snapshot.id);
     assert.equal(bobList.body.snapshots[0].id, bobCreate.body.snapshot.id);
 

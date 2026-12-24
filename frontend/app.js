@@ -796,6 +796,71 @@ document.addEventListener("DOMContentLoaded", () => {
     return data;
   }
 
+  // Snapshots : imports manuels, privés et explicitement autorisés.
+  const snapshotForm=document.querySelector("#snapshot-form");
+  const snapshotList=document.querySelector("#snapshot-list");
+  const snapshotFeedback=document.querySelector("#snapshot-feedback");
+  const snapshotSubmit=document.querySelector("#snapshot-submit");
+  function renderSnapshots(items){
+    if(!snapshotList)return;
+    snapshotList.replaceChildren();
+    if(!Array.isArray(items)||!items.length){
+      const empty=document.createElement("div");empty.className="empty-state";
+      const icon=document.createElement("span");icon.textContent="◈";
+      const title=document.createElement("strong");title.textContent="Aucun snapshot enregistré";
+      const note=document.createElement("small");note.textContent="Importez votre premier contenu autorisé pour commencer.";
+      empty.append(icon,title,note);snapshotList.append(empty);return;
+    }
+    items.forEach(item=>{
+      const card=document.createElement("article");card.className="snapshot-card";
+      const head=document.createElement("div");head.className="snapshot-card-head";
+      const title=document.createElement("strong");title.textContent=item.title||"Document sans titre";
+      const status=document.createElement("span");status.className="snapshot-state";status.textContent="Non vérifié";
+      head.append(title,status);
+      const meta=document.createElement("small");meta.className="snapshot-meta";
+      meta.textContent=(item.metier||"general")+" · Révision "+(item.revision||1)+" · "+dateLabel(item.collectedAt);
+      const link=document.createElement("a");link.className="snapshot-source";link.href=item.url;link.target="_blank";link.rel="noopener noreferrer";link.textContent=item.url;
+      const preview=document.createElement("p");preview.className="snapshot-preview";preview.textContent=(item.text||"").slice(0,240)+(item.text?.length>240?"…":"");
+      const hash=document.createElement("small");hash.className="snapshot-hash";hash.textContent="SHA-256 · "+(item.contentHash||"").slice(0,20)+"…";
+      const remove=document.createElement("button");remove.type="button";remove.className="text-button member-remove";remove.textContent="Supprimer";
+      remove.addEventListener("click",async()=>{
+        if(!window.confirm("Supprimer définitivement ce snapshot de votre espace privé ?"))return;
+        remove.disabled=true;
+        try{await apiRequest("/snapshots/"+encodeURIComponent(item.id),{method:"DELETE"});await loadSnapshots();notify("Snapshot supprimé.");}
+        catch(error){snapshotFeedback.textContent=error.message||"Suppression impossible.";remove.disabled=false;}
+      });
+      card.append(head,meta,link,preview,hash,remove);snapshotList.append(card);
+    });
+  }
+  async function loadSnapshots(){
+    if(!snapshotList||!cloudReady)return;
+    snapshotList.replaceChildren();
+    const loading=document.createElement("p");loading.className="mission-history-empty";loading.textContent="Chargement de votre base documentaire…";snapshotList.append(loading);
+    try{const data=await apiRequest("/snapshots?limit=50");renderSnapshots(data.snapshots||[]);}
+    catch(error){snapshotList.replaceChildren();const message=document.createElement("p");message.className="snapshot-feedback error";message.textContent=error.message||"Impossible de charger les snapshots.";snapshotList.append(message);}
+  }
+  snapshotForm?.addEventListener("submit",async event=>{
+    event.preventDefault();
+    if(!cloudReady){snapshotFeedback.textContent="Connectez-vous pour enregistrer un snapshot.";return;}
+    snapshotSubmit.disabled=true;snapshotFeedback.textContent="Validation et enregistrement…";snapshotFeedback.classList.remove("error");
+    try{
+      const data=await apiRequest("/snapshots",{method:"POST",body:JSON.stringify({
+        url:document.querySelector("#snapshot-url").value.trim(),
+        title:document.querySelector("#snapshot-title").value.trim(),
+        text:document.querySelector("#snapshot-text").value,
+        metier:document.querySelector("#snapshot-metier").value,
+        permissionConfirmed:document.querySelector("#snapshot-permission").checked,
+        permissionBasis:document.querySelector("#snapshot-permission-basis").value.trim()
+      })});
+      const state=data.snapshot?.status;
+      snapshotFeedback.textContent=state==="unchanged"?"Ce contenu existe déjà : aucun doublon créé.":state==="updated"?"Contenu modifié : nouvelle révision enregistrée.":"Snapshot enregistré dans votre espace privé.";
+      snapshotForm.reset();await loadSnapshots();
+    }catch(error){snapshotFeedback.textContent=error.message||"Impossible d’enregistrer ce snapshot.";snapshotFeedback.classList.add("error");}
+    finally{snapshotSubmit.disabled=false;}
+  });
+  document.querySelector("#refresh-snapshots")?.addEventListener("click",loadSnapshots);
+  document.querySelector('[data-view="snapshots"]')?.addEventListener("click",loadSnapshots);
+
   const commonLoading=document.querySelector("#common-loading"),commonNoOrg=document.querySelector("#common-no-org"),commonWorkspace=document.querySelector("#common-workspace");
   const commonFeed=document.querySelector("#common-feed"),commonMembers=document.querySelector("#common-members");
   const invitePanel=document.querySelector("#common-invite-panel"),inviteValue=document.querySelector("#common-invite-value"),inviteStatus=document.querySelector("#common-invite-status");
@@ -983,6 +1048,7 @@ document.addEventListener("DOMContentLoaded", () => {
     await syncWorkspace();
     authGate.hidden=true;
     await loadOrganization();
+    await loadSnapshots();
     notify("Espace synchronisé. Vous êtes connecté.");
   }
   authForm?.addEventListener("submit",async event=>{

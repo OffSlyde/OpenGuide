@@ -2,6 +2,7 @@
 -- Documentation artifact only: never apply to production without explicit approval.
 CREATE TABLE IF NOT EXISTS ergavo_snapshots (
   scope_key TEXT NOT NULL,
+  owner_user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
   snapshot_id TEXT NOT NULL,
   source_id TEXT NOT NULL,
   canonical_url TEXT NOT NULL,
@@ -17,6 +18,8 @@ CREATE TABLE IF NOT EXISTS ergavo_snapshots (
   source_status TEXT NOT NULL CHECK (source_status = 'unverified'),
   permission_basis TEXT NOT NULL CHECK (length(permission_basis) BETWEEN 10 AND 500),
   PRIMARY KEY (scope_key, snapshot_id),
+  CHECK (scope_key <> 'public' OR owner_user_id IS NULL),
+  CHECK (scope_key NOT LIKE 'user:%' OR owner_user_id IS NOT NULL),
   UNIQUE (scope_key, source_id, canonical_url, metier)
 );
 

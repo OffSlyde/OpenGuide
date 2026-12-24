@@ -90,3 +90,41 @@ test("migration constraints reject invalid recovery counters and duplicate secur
     db.close();
   }
 });
+
+
+test("security migrations preserve existing production-schema accounts and missions", () => {
+  const db = databaseBeforeSecurityMigrations();
+  try {
+    db.prepare("INSERT INTO users (id,email,password_hash,created_at) VALUES (?,?,?,?)")
+      .run("existing-user", "existing@example.test", "existing-hash", "2026-01-01T00:00:00.000Z");
+    db.prepare(`INSERT INTO missions
+      (id,user_id,idempotency_key,title,goal,status,tool_id,input_json,plan_json,created_at,updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
+      .run("existing-mission", "existing-user", "existing-key", "Existing mission", "Preserve existing data",
+        "completed", "math.calculate", "{}", "{}", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z");
+    db.prepare(`INSERT INTO mission_steps
+      (id,mission_id,step_order,tool_id,status,input_json,created_at,updated_at)
+      VALUES (?,?,?,?,?,?,?,?)`)
+      .run("existing-step", "existing-mission", 1, "math.calculate", "completed", "{}",
+        "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z");
+
+    db.exec(migration("0004_mission_recovery.sql"));
+    db.exec(migration("0005_email_verification.sql"));
+    db.exec(migration("0006_totp_mfa.sql"));
+
+    const mission = db.prepare("SELECT recovery_count,lease_token,lease_expires_at FROM missions WHERE id=?")
+      .get("existing-mission");
+    const step = db.prepare("SELECT attempt_count,last_error_code,execution_key FROM mission_steps WHERE id=?")
+      .get("existing-step");
+    assert.equal(mission.recovery_count, 0);
+    assert.equal(mission.lease_token, null);
+    assert.equal(mission.lease_expires_at, null);
+    assert.equal(step.attempt_count, 0);
+    assert.equal(step.last_error_code, null);
+    assert.equal(step.execution_key, null);
+    assert.equal(db.prepare("SELECT COUNT(*) AS count FROM users WHERE id=?").get("existing-user").count, 1);
+    assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+  } finally {
+    db.close();
+  }
+});

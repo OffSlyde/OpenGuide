@@ -17,7 +17,7 @@ Une source n'est exploitable que si :
 
 L'API Snapshot actuelle crée une entrée temporaire par requête pour un contenu fourni manuellement par un utilisateur authentifié, sur la base de son attestation de droits. Cette entrée temporaire n'est pas le registre central persistant des sources web ; elle ne permet aucune collecte automatique.
 
-La validité HTTPS d'une URL ne vaut jamais autorisation de collecte. Les entrées du registre doivent être examinées humainement et les licences, conditions d'utilisation, robots.txt, droits d'auteur et obligations RGPD doivent être évalués avant toute collecte.
+La validité HTTPS d'une URL ne vaut jamais autorisation de collecte. Une permission `user-attested` n'est acceptée que pour un import manuel avec robots déclaré non applicable ; elle ne vaut pas revue indépendante et ne permet pas le crawling. Les entrées destinées à une collecte automatisée doivent être examinées humainement et les licences, conditions d'utilisation, robots.txt, droits d'auteur et obligations RGPD doivent être évalués.
 
 ## Snapshots contrôlés
 

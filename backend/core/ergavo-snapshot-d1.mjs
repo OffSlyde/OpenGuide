@@ -14,7 +14,10 @@ function validateKey(sourceId, url, metier) {
   if (typeof url !== "string" || url.length > 2048) throw new TypeError("invalid canonicalUrl");
   let parsed;
   try { parsed = new URL(url); } catch { throw new TypeError("invalid canonicalUrl"); }
-  if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port || parsed.hash) {
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port || parsed.hash ||
+      !parsed.hostname || parsed.hostname !== parsed.hostname.toLowerCase() ||
+      /^(?:\\d{1,3}\\.){3}\\d{1,3}$/.test(parsed.hostname) ||
+      /\\.(local|internal|test|example)$/i.test(parsed.hostname)) {
     throw new TypeError("invalid canonicalUrl");
   }
   if (typeof metier !== "string" || !METIER_PATTERN.test(metier)) throw new TypeError("invalid metier");
@@ -60,8 +63,10 @@ export function createD1SnapshotRepository(db, options = {}) {
     async upsertSnapshot(record) {
       if (!record || typeof record !== "object" || Array.isArray(record)) throw new TypeError("invalid snapshot record");
       validateKey(record.sourceId, record.url, record.metier);
+      const parsedUrl = new URL(record.url);
       if (typeof record.id !== "string" || !ID_PATTERN.test(record.id) ||
-          typeof record.host !== "string" || !record.host ||
+          typeof record.host !== "string" || record.host !== parsedUrl.hostname ||
+          new TextEncoder().encode(record.text ?? "").byteLength > 250_000 ||
           typeof record.title !== "string" || !record.title.trim() ||
           typeof record.text !== "string" || !record.text.trim() ||
           typeof record.contentHash !== "string" || !/^[a-f0-9]{64}$/.test(record.contentHash) ||

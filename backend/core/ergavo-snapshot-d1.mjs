@@ -58,6 +58,7 @@ function mapRow(row) {
 export function createD1SnapshotRepository(db, options = {}) {
   if (!db || typeof db.prepare !== "function") throw new TypeError("A Cloudflare D1-compatible database is required");
   const scope = scopeKey(options);
+  const ownerUserId = options.userId ?? null;
 
   return Object.freeze({
     async getSnapshot(sourceId, canonicalUrl, metier) {
@@ -86,15 +87,15 @@ export function createD1SnapshotRepository(db, options = {}) {
           record.sourceStatus !== "unverified") throw new TypeError("invalid snapshot record");
       const result = await db.prepare(
         `INSERT INTO ergavo_snapshots
-          (scope_key,snapshot_id,source_id,canonical_url,host,title,body_text,metier,collected_at,published_at,content_hash,previous_content_hash,revision,source_status,permission_basis)
-          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+          (scope_key,owner_user_id,snapshot_id,source_id,canonical_url,host,title,body_text,metier,collected_at,published_at,content_hash,previous_content_hash,revision,source_status,permission_basis)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
           ON CONFLICT(scope_key,source_id,canonical_url,metier) DO UPDATE SET
             snapshot_id=excluded.snapshot_id,host=excluded.host,title=excluded.title,
             body_text=excluded.body_text,collected_at=excluded.collected_at,
             published_at=excluded.published_at,content_hash=excluded.content_hash,
             previous_content_hash=excluded.previous_content_hash,revision=excluded.revision,
             source_status=excluded.source_status,permission_basis=excluded.permission_basis`
-      ).bind(scope, record.id, record.sourceId, record.url, record.host, record.title,
+      ).bind(scope, ownerUserId, record.id, record.sourceId, record.url, record.host, record.title,
         record.text, record.metier, record.collectedAt, record.publishedAt,
         record.contentHash, record.previousContentHash, record.revision, record.sourceStatus, record.permissionBasis).run();
       return { id: record.id, scope, changes: result?.meta?.changes ?? null };

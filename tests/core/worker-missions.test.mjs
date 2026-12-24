@@ -236,7 +236,7 @@ test("mission lists are isolated between accounts", async () => {
 test("resume endpoint recovers an abandoned mission without rerunning verified steps", async () => {
   const db = new SQLiteD1(), token = "session-token-recovery";
   await addUser(db, "user-recovery", token);
-  const plan = { version: 1, objective: "Calcul composé", strategy: "Deux étapes séquentielles", steps: [
+  const plan = { version: 1, objective: "Calcul composé", strategy: "Trois étapes séquentielles", steps: [
     { id: "step-1", order: 1, toolId: "math.calculate", input: { operation: "add", left: 10, right: 5 }, expectedOutput: { value: "number" }, verification: "Recalculer" },
     { id: "step-2", order: 2, toolId: "math.calculate", input: { operation: "multiply", left: { fromStep: "step-1" }, right: 2 }, expectedOutput: { value: "number" }, verification: "Recalculer" },
     { id: "step-3", order: 3, toolId: "math.calculate", input: { operation: "add", left: { fromStep: "step-2" }, right: 30 }, expectedOutput: { value: "number" }, verification: "Recalculer" }
@@ -251,6 +251,8 @@ test("resume endpoint recovers an abandoned mission without rerunning verified s
     const stale = new Date(Date.now() - 180000).toISOString();
     db.raw.prepare("UPDATE missions SET status='running',updated_at=?,lease_token=NULL,lease_expires_at=NULL WHERE id=?").run(stale, missionId);
     db.raw.prepare("UPDATE mission_steps SET status='running',output_json=NULL,verification_json=NULL,completed_at=NULL,attempt_count=1,updated_at=? WHERE mission_id=? AND step_order=2").run(stale, missionId);
+    db.raw.prepare("UPDATE mission_steps SET status='pending',input_json=?,output_json=NULL,verification_json=NULL,started_at=NULL,completed_at=NULL,attempt_count=0,last_error_code=NULL,updated_at=? WHERE mission_id=? AND step_order=3")
+      .run(JSON.stringify(plan.steps[2].input), stale, missionId);
     const firstBefore = db.raw.prepare("SELECT output_json,attempt_count FROM mission_steps WHERE mission_id=? AND step_order=1").get(missionId);
     const resumed = await worker.fetch(apiRequest("/api/missions/" + missionId + "/resume", { method: "POST", token }), env);
     assert.equal(resumed.status, 200);

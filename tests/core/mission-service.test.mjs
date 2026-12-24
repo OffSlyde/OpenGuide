@@ -183,3 +183,23 @@ test("recovery claim and completion events require the recovery lease", async ()
   }
   assert.ok(source.indexOf("'mission_recovered'") < source.indexOf("UPDATE missions SET status='completed'"));
 });
+
+
+test("mission failure handling reports lease loss when the terminal update changes no row", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../../backend/core/mission-service.mjs", import.meta.url), "utf8");
+  assert.match(source, /const results = await env\.DB\.batch\(\[/);
+  assert.match(source, /return \{ missionUpdated: Boolean\(results\[3\]\?\.meta\?\.changes\) \}/);
+  assert.match(source, /if \(!failure\.missionUpdated\) throw new Error\("MISSION_LEASE_LOST"\)/);
+  assert.match(source, /status: 409, error: \{ code: "MISSION_LEASE_LOST"/);
+});
+
+test("recovery claim event is handled inside the recovery failure boundary", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../../backend/core/mission-recovery.mjs", import.meta.url), "utf8");
+  const claimEvent = source.indexOf("const claimedEvent = await");
+  const recoveryTry = source.indexOf("  try {", source.indexOf("export async function resumeMission"));
+  const recoveryCatch = source.indexOf("  } catch (error) {", recoveryTry);
+  assert.ok(claimEvent > recoveryTry && claimEvent < recoveryCatch);
+  assert.match(source, /if \(!claimedEvent\.meta\?\.changes\) throw new Error\("MISSION_LEASE_LOST"\)/);
+});

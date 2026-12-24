@@ -133,7 +133,10 @@ async function createMissionFromValidatedPlan(env, userId, { goal, plan }, idemp
       const verification = verifyToolResult(step.toolId,resolvedInput,output);
       const verifiedAt = now();
       if (!verification.passed) {
-        await markMissionFailed(env,userId,missionId,persistedStepId,"VERIFICATION_FAILED",verifiedAt,verification,"running",leaseToken);
+        const failure = await markMissionFailed(env,userId,missionId,persistedStepId,"VERIFICATION_FAILED",verifiedAt,verification,"running",leaseToken);
+        if (!failure.missionUpdated) {
+          return { ok: false, status: 409, error: { code: "MISSION_LEASE_LOST", message: "La mission a été reprise par un autre processus. Recharge son état." } };
+        }
         return { ok: false, status: 500, error: { code: "VERIFICATION_FAILED", message: "Une étape n'a pas passé les contrôles." } };
       }
       const completedStep = await env.DB.batch([
@@ -166,18 +169,20 @@ async function createMissionFromValidatedPlan(env, userId, { goal, plan }, idemp
     return { ok: true, status: 201, mission: await getMission(env,userId,missionId), replayed: false };
   } catch (error) {
     const failedAt = now();
-    await markMissionFailed(env,userId,missionId,activeStepId,error.message || "TOOL_EXECUTION_FAILED",failedAt,{passed:false},currentStatus,leaseToken);
+    const failure = await markMissionFailed(env,userId,missionId,activeStepId,error.message || "TOOL_EXECUTION_FAILED",failedAt,{passed:false},currentStatus,leaseToken);
+    if (!failure.missionUpdated) throw new Error("MISSION_LEASE_LOST");
     throw error;
   }
 }
 
 async function markMissionFailed(env,userId,missionId,stepId,errorCode,at,verification,fromStatus,leaseToken) {
-  await env.DB.batch([
+  const results = await env.DB.batch([
     env.DB.prepare("UPDATE mission_steps SET status='skipped',updated_at=? WHERE mission_id=? AND status='pending' AND id<>? AND EXISTS (SELECT 1 FROM missions WHERE id=? AND user_id=? AND lease_token=?)").bind(at,missionId,stepId,missionId,userId,leaseToken),
     env.DB.prepare("UPDATE mission_steps SET status='failed',verification_json=?,completed_at=?,updated_at=? WHERE id=? AND mission_id=? AND status IN ('pending','running') AND EXISTS (SELECT 1 FROM missions WHERE id=? AND user_id=? AND lease_token=?)").bind(JSON.stringify(verification),at,at,stepId,missionId,missionId,userId,leaseToken),
     env.DB.prepare("INSERT INTO mission_events (id,mission_id,event_type,from_status,to_status,details_json,created_at) SELECT ?,?, 'mission_failed',?,'failed',?,? WHERE EXISTS (SELECT 1 FROM missions WHERE id=? AND user_id=? AND status IN ('planning','running','verifying') AND lease_token=?)").bind(crypto.randomUUID(),missionId,fromStatus,JSON.stringify({errorCode}),at,missionId,userId,leaseToken),
     env.DB.prepare("UPDATE missions SET status='failed',error_code=?,updated_at=?,lease_token=NULL,lease_expires_at=NULL,last_heartbeat_at=? WHERE id=? AND user_id=? AND status IN ('planning','running','verifying') AND lease_token=?").bind(errorCode,at,at,missionId,userId,leaseToken)
   ]);
+  return { missionUpdated: Boolean(results[3]?.meta?.changes) };
 }
 
 async function getMissionByIdempotencyKey(env,userId,key) {

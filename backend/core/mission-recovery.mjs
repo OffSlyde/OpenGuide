@@ -48,9 +48,10 @@ export async function resumeMission(env, userId, missionId) {
       : { ok: false, status: 404, error: { code: "MISSION_NOT_FOUND", message: "Mission introuvable." } };
   }
 
-  await env.DB.prepare("INSERT INTO mission_events (id,mission_id,event_type,from_status,to_status,details_json,created_at) SELECT ?,?,'mission_recovery_claimed','running','running',?,? WHERE EXISTS (SELECT 1 FROM missions WHERE id=? AND user_id=? AND lease_token=? AND status='running')")
-    .bind(crypto.randomUUID(), missionId, JSON.stringify({ leaseExpiresAt }), claimedAt, missionId, userId, leaseToken).run();
   try {
+    const claimedEvent = await env.DB.prepare("INSERT INTO mission_events (id,mission_id,event_type,from_status,to_status,details_json,created_at) SELECT ?,?,'mission_recovery_claimed','running','running',?,? WHERE EXISTS (SELECT 1 FROM missions WHERE id=? AND user_id=? AND lease_token=? AND status='running')")
+      .bind(crypto.randomUUID(), missionId, JSON.stringify({ leaseExpiresAt }), claimedAt, missionId, userId, leaseToken).run();
+    if (!claimedEvent.meta?.changes) throw new Error("MISSION_LEASE_LOST");
     const mission = await env.DB.prepare("SELECT plan_json AS planJson FROM missions WHERE id=? AND user_id=? AND lease_token=?")
       .bind(missionId, userId, leaseToken).first();
     const checked = validateMissionPlan(parse(mission?.planJson));

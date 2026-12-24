@@ -169,3 +169,17 @@ test("terminal mission events are inserted before releasing the lease", async ()
   assert.ok(completedEvent >= 0 && completedUpdate > completedEvent);
   assert.ok(failedEvent >= 0 && failedUpdate > failedEvent);
 });
+
+test("recovery claim and completion events require the recovery lease", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../../backend/core/mission-recovery.mjs", import.meta.url), "utf8");
+  for (const eventType of ["mission_recovery_claimed", "mission_recovered"]) {
+    const statement = source.split("\n").find(line =>
+      line.includes("INSERT INTO mission_events") && line.includes(eventType)
+    );
+    assert.ok(statement, `missing recovery event insert for ${eventType}`);
+    assert.match(statement, /INSERT INTO mission_events.*SELECT/);
+    assert.match(statement, /lease_token=\?/);
+  }
+  assert.ok(source.indexOf("'mission_recovered'") < source.indexOf("UPDATE missions SET status='completed'"));
+});

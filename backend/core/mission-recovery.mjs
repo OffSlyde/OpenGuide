@@ -84,7 +84,8 @@ export async function resumeMission(env, userId, missionId) {
       const started = await env.DB.prepare("UPDATE mission_steps SET status='running',input_json=?,attempt_count=attempt_count+1,last_error_code=NULL,started_at=COALESCE(started_at,?),updated_at=? WHERE id=? AND mission_id=? AND status IN ('pending','running') AND EXISTS (SELECT 1 FROM missions WHERE id=? AND user_id=? AND lease_token=?)")
         .bind(JSON.stringify(resolvedInput), startedAt, startedAt, persisted.id, missionId, missionId, userId, leaseToken).run();
       if (!started.meta?.changes) throw new Error("MISSION_LEASE_LOST");
-      await event(env, missionId, "step_recovery_started", persisted.status, "running", { stepId: logicalStep.id, persistedStepId: persisted.id, order: index + 1, toolId: logicalStep.toolId }, startedAt).run();
+      await env.DB.prepare("INSERT INTO mission_events (id,mission_id,event_type,from_status,to_status,details_json,created_at) SELECT ?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM missions WHERE id=? AND user_id=? AND lease_token=? AND status='running')")
+        .bind(crypto.randomUUID(), missionId, "step_recovery_started", persisted.status, "running", JSON.stringify({ stepId: logicalStep.id, persistedStepId: persisted.id, order: index + 1, toolId: logicalStep.toolId }), startedAt, missionId, userId, leaseToken).run();
 
       const output = executeRegisteredTool(logicalStep.toolId, resolvedInput);
       const verification = verifyToolResult(logicalStep.toolId, resolvedInput, output);
@@ -93,7 +94,8 @@ export async function resumeMission(env, userId, missionId) {
       const saved = await env.DB.prepare("UPDATE mission_steps SET status='completed',output_json=?,verification_json=?,completed_at=?,updated_at=?,last_error_code=NULL WHERE id=? AND mission_id=? AND status='running' AND EXISTS (SELECT 1 FROM missions WHERE id=? AND user_id=? AND lease_token=?)")
         .bind(JSON.stringify(output), JSON.stringify(verification), completedAt, completedAt, persisted.id, missionId, missionId, userId, leaseToken).run();
       if (!saved.meta?.changes) throw new Error("MISSION_LEASE_LOST");
-      await event(env, missionId, "step_recovered_and_verified", "running", "completed", { stepId: logicalStep.id, order: index + 1, verificationCode: verification.code }, completedAt).run();
+      await env.DB.prepare("INSERT INTO mission_events (id,mission_id,event_type,from_status,to_status,details_json,created_at) SELECT ?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM missions WHERE id=? AND user_id=? AND lease_token=? AND status='running')")
+        .bind(crypto.randomUUID(), missionId, "step_recovered_and_verified", "running", "completed", JSON.stringify({ stepId: logicalStep.id, order: index + 1, verificationCode: verification.code }), completedAt, missionId, userId, leaseToken).run();
       completedOutputs.set(logicalStep.id, { output, verification });
       finalOutput = output;
       finalVerification = verification;
@@ -113,7 +115,8 @@ export async function resumeMission(env, userId, missionId) {
       env.DB.prepare("UPDATE mission_steps SET status='failed',last_error_code=?,updated_at=? WHERE mission_id=? AND status='running' AND EXISTS (SELECT 1 FROM missions WHERE id=? AND user_id=? AND lease_token=?)").bind(code, failedAt, missionId, missionId, userId, leaseToken),
       env.DB.prepare("UPDATE mission_steps SET status='skipped',updated_at=? WHERE mission_id=? AND status='pending' AND EXISTS (SELECT 1 FROM missions WHERE id=? AND user_id=? AND lease_token=?)").bind(failedAt, missionId, missionId, userId, leaseToken),
       env.DB.prepare("UPDATE missions SET status='failed',error_code=?,updated_at=?,lease_token=NULL,lease_expires_at=NULL,last_heartbeat_at=? WHERE id=? AND user_id=? AND lease_token=? AND status='running'").bind(code, failedAt, failedAt, missionId, userId, leaseToken),
-      event(env, missionId, "mission_recovery_failed", "running", "failed", { errorCode: code }, failedAt)
+      env.DB.prepare("INSERT INTO mission_events (id,mission_id,event_type,from_status,to_status,details_json,created_at) SELECT ?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM missions WHERE id=? AND user_id=? AND lease_token=? AND status='running')")
+        .bind(crypto.randomUUID(), missionId, "mission_recovery_failed", "running", "failed", JSON.stringify({ errorCode: code }), failedAt, missionId, userId, leaseToken)
     ]);
     if (code === "MISSION_LEASE_LOST") return { ok: false, status: 409, error: { code, message: "La mission a été reprise par un autre processus. Recharge son état." } };
     return { ok: false, status: 500, error: { code, message: "La reprise a échoué et la mission a été arrêtée par sécurité." } };

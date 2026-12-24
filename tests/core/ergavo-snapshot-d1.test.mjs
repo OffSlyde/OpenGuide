@@ -195,7 +195,8 @@ test("D1 adapter integration isolates real SQLite snapshots between users", asyn
     assert.equal((await alice.listSnapshots()).length, 1);
     assert.equal((await bob.listSnapshots()).length, 1);
 
-    const owners = db.prepare("SELECT scope_key, owner_user_id FROM ergavo_snapshots ORDER BY scope_key").all();
+    const owners = db.prepare("SELECT scope_key, owner_user_id FROM ergavo_snapshots ORDER BY scope_key").all()
+      .map(row => ({ scope_key: row.scope_key, owner_user_id: row.owner_user_id }));
     assert.deepEqual(owners, [
       { scope_key: "user:alice", owner_user_id: "alice" },
       { scope_key: "user:bob", owner_user_id: "bob" }

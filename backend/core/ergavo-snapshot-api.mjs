@@ -25,8 +25,9 @@ export async function handleSnapshotApi(request, { userId, repository } = {}) {
   if (request.method === "GET" && url.pathname === "/api/snapshots") {
     const limit = Number(url.searchParams.get("limit") || 20);
     const offset = Number(url.searchParams.get("offset") || 0);
-    if (!Number.isInteger(limit) || !Number.isInteger(offset) || offset < 0) {
-      return result({ error: "Pagination invalide." }, 400);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 50 ||
+        !Number.isInteger(offset) || offset < 0 || offset > 1_000_000) {
+      return result({ error: "Pagination invalide. Limite : 1 à 50 résultats ; décalage maximal : 1 000 000." }, 400);
     }
     const snapshots = await repository.listSnapshots({ limit, offset });
     return result({ snapshots });

@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS ergavo_snapshots (
   CHECK (
     (scope_key = 'public' AND owner_user_id IS NULL) OR
     (substr(scope_key, 1, 4) = 'org:' AND length(scope_key) > 4 AND owner_user_id IS NULL) OR
-    (substr(scope_key, 1, 5) = 'user:' AND length(scope_key) > 5 AND owner_user_id = substr(scope_key, 6))
+    (substr(scope_key, 1, 5) = 'user:' AND length(scope_key) > 5 AND owner_user_id IS NOT NULL AND owner_user_id = substr(scope_key, 6))
   )
 );
 

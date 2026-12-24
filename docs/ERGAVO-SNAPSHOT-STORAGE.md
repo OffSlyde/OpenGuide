@@ -12,7 +12,7 @@ Never construct an organization-scoped repository from an untrusted request-body
 
 ## Persistence model
 
-The proposed D1 table uses a unique key across scope, source, canonical URL and profession. A changed snapshot updates the current record while preserving the previous content fingerprint and incrementing the revision in the ingestion layer. A future history table may be needed if full version retention is required.
+The D1 table uses a unique key across scope, source, canonical URL and profession. Private snapshots carry an owner user ID foreign key and are deleted when that account is deleted. A changed snapshot updates the current record while preserving the previous content fingerprint and incrementing the revision in the ingestion layer. A future history table may be needed if full version retention is required.
 
 The SQL file is a proposal only. The adapter contains no DDL and does not apply migrations.
 

@@ -16,14 +16,18 @@ function fakeD1() {
             calls.push({ kind: "first", sql, values: this.values });
             return saved;
           },
+          async all() {
+            calls.push({ kind: "all", sql, values: this.values });
+            return { results: saved ? [{ ...saved, body_text: String(saved.body_text).slice(0, 240) }] : [] };
+          },
           async run() {
             calls.push({ kind: "run", sql, values: this.values });
             saved = {
-              snapshot_id: this.values[1], source_id: this.values[2], canonical_url: this.values[3],
-              host: this.values[4], title: this.values[5], body_text: this.values[6],
-              metier: this.values[7], collected_at: this.values[8], published_at: this.values[9],
-              content_hash: this.values[10], previous_content_hash: this.values[11],
-              revision: this.values[12], source_status: this.values[13]
+              snapshot_id: this.values[2], source_id: this.values[3], canonical_url: this.values[4],
+              host: this.values[5], title: this.values[6], body_text: this.values[7],
+              metier: this.values[8], collected_at: this.values[9], published_at: this.values[10],
+              content_hash: this.values[11], previous_content_hash: this.values[12],
+              revision: this.values[13], source_status: this.values[14], permission_basis: this.values[15]
             };
             return { meta: { changes: 1 } };
           }
@@ -39,7 +43,8 @@ const record = {
   host: "www.service-public.fr", title: "Démarches administratives",
   text: "Contenu de test", metier: "administration",
   collectedAt: "2026-12-24T10:00:00.000Z", publishedAt: null,
-  contentHash: "a".repeat(64), previousContentHash: null, revision: 1, sourceStatus: "unverified"
+  contentHash: "a".repeat(64), previousContentHash: null, revision: 1, sourceStatus: "unverified",
+  permissionBasis: "Contenu dont je possède les droits."
 };
 
 test("persists and retrieves a snapshot inside its fixed scope", async () => {
@@ -51,7 +56,9 @@ test("persists and retrieves a snapshot inside its fixed scope", async () => {
   assert.equal(write.changes, 1);
   assert.equal(read.contentHash, record.contentHash);
   assert.equal(read.text, record.text);
+  assert.equal(read.permissionBasis, record.permissionBasis);
   assert.equal(fake.calls[0].values[0], "public");
+  assert.equal(fake.calls[0].values[1], null);
   assert.equal(fake.calls[1].values[0], "public");
 });
 
@@ -72,4 +79,31 @@ test("rejects malformed records and invalid tenant identifiers", async () => {
   await assert.rejects(repo.upsertSnapshot({ ...record, contentHash: "not-a-hash" }), /invalid snapshot record/);
   assert.throws(() => createD1SnapshotRepository(fake.db, { organizationId: "../other" }), /invalid organizationId/);
   await assert.rejects(repo.getSnapshot("source", "http://insecure.example.org", "general"), /invalid canonicalUrl/);
+});
+
+test("stores private snapshots under a server-selected user scope", async () => {
+  const fake = fakeD1();
+  const repo = createD1SnapshotRepository(fake.db, { userId: "account-123" });
+  const saved = await repo.upsertSnapshot(record);
+  assert.equal(saved.scope, "user:account-123");
+  assert.equal(fake.calls[0].values[0], "user:account-123");
+  assert.equal(fake.calls[0].values[1], "account-123");
+});
+
+test("rejects ambiguous user and organization scope", () => {
+  const fake = fakeD1();
+  assert.throws(() => createD1SnapshotRepository(fake.db, {
+    userId: "account-123", organizationId: "tenant-a"
+  }), /choose either/);
+});
+
+test("lists only snapshots in the fixed user scope with bounded pagination", async () => {
+  const fake = fakeD1();
+  const repo = createD1SnapshotRepository(fake.db, { userId: "account-123" });
+  await repo.upsertSnapshot(record);
+  const items = await repo.listSnapshots({ limit: 500, offset: 0 });
+  assert.equal(items.length, 1);
+  assert.equal(items[0].id, record.id);
+  assert.equal(fake.calls.at(-1).values[0], "user:account-123");
+  assert.equal(fake.calls.at(-1).values[1], 50);
 });

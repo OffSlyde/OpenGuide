@@ -2,6 +2,8 @@ import { createMission, createMissionFromTask, getMission, listMissions } from "
 import { resumeMission } from "./core/mission-recovery.mjs";
 import { createResearchMission } from "./core/research-mission.mjs";
 import { createCloudflareAiProvider } from "./core/providers.mjs";
+import { createD1SnapshotRepository } from "./core/ergavo-snapshot-d1.mjs";
+import { handleSnapshotApi } from "./core/ergavo-snapshot-api.mjs";
 
 const ORIGIN = "https://openguide.7dwmf9z454.workers.dev";
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
@@ -312,6 +314,18 @@ export default {
       const auth=await authRoute(request,env,path);if(auth)return auth;
       if(path.startsWith("/api/workspace")){const result=await workspaceRoute(request,env,path);if(result)return result;}
       if(path.startsWith("/api/organization")){const result=await organizationRoute(request,env,path);if(result)return result;}
+      if(path==="/api/snapshots" || path.startsWith("/api/snapshots/")) {
+        const user=await currentUser(request,env);
+        if(!user)return response({error:"Connexion requise pour accéder aux snapshots."},401);
+        if(!["GET","POST","DELETE"].includes(request.method))return response({error:"Méthode non autorisée."},405);
+        if(request.method==="POST") {
+          const allowed=await env.CHAT_LIMITER.limit({key:user.id});
+          if(!allowed.success)return response({error:"Tu as atteint la limite temporaire d’imports. Réessaie dans une minute."},429);
+        }
+        const repository=createD1SnapshotRepository(env.DB,{userId:user.id});
+        const result=await handleSnapshotApi(request,{userId:user.id,repository});
+        return response(result.body,result.status);
+      }
       if(path==="/api/missions" || path.startsWith("/api/missions/")) {
         const user=await currentUser(request,env);
         if(!user)return response({error:"Connexion requise pour créer et consulter des missions."},401);

@@ -56,7 +56,7 @@ export function createSourceRegistry(entries = []) {
     isApprovedFor(id, host, metier) {
       const source = sources.get(id);
       return Boolean(source && source.status === "approved" &&
-        source.permissionStatus === "verified" && source.robotsStatus === "verified" &&
+        source.permissionStatus === "verified" && ["verified", "not-applicable"].includes(source.robotsStatus) &&
         source.hosts.includes(host) && (source.metiers.includes(metier) || source.metiers.includes("general")));
     }
   });

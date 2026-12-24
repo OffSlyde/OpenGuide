@@ -16,6 +16,10 @@ function fakeD1() {
             calls.push({ kind: "first", sql, values: this.values });
             return saved;
           },
+          async all() {
+            calls.push({ kind: "all", sql, values: this.values });
+            return { results: saved ? [{ ...saved, body_text: String(saved.body_text).slice(0, 240) }] : [] };
+          },
           async run() {
             calls.push({ kind: "run", sql, values: this.values });
             saved = {
@@ -91,4 +95,15 @@ test("rejects ambiguous user and organization scope", () => {
   assert.throws(() => createD1SnapshotRepository(fake.db, {
     userId: "account-123", organizationId: "tenant-a"
   }), /choose either/);
+});
+
+test("lists only snapshots in the fixed user scope with bounded pagination", async () => {
+  const fake = fakeD1();
+  const repo = createD1SnapshotRepository(fake.db, { userId: "account-123" });
+  await repo.upsertSnapshot(record);
+  const items = await repo.listSnapshots({ limit: 500, offset: 0 });
+  assert.equal(items.length, 1);
+  assert.equal(items[0].id, record.id);
+  assert.equal(fake.calls.at(-1).values[0], "user:account-123");
+  assert.equal(fake.calls.at(-1).values[1], 50);
 });

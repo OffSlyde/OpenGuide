@@ -7,28 +7,10 @@ const migration = name => readFileSync(new URL(`../../migrations/${name}`, impor
 
 function databaseBeforeSecurityMigrations() {
   const db = new DatabaseSync(":memory:");
-  db.exec("PRAGMA foreign_keys = ON;");
-  // Minimal pre-0004 schema contract: these are the parent tables and columns
-  // referenced by migrations 0004-0006. No production rows or secrets are used.
-  db.exec(`
-    CREATE TABLE users (
-      id TEXT PRIMARY KEY,
-      email TEXT NOT NULL UNIQUE,
-      password_hash TEXT NOT NULL,
-      created_at TEXT NOT NULL
-    );
-    CREATE TABLE missions (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      status TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
-    CREATE TABLE mission_steps (
-      id TEXT PRIMARY KEY,
-      mission_id TEXT NOT NULL REFERENCES missions(id) ON DELETE CASCADE,
-      status TEXT NOT NULL
-    );
-  `);
+  const baseline = readFileSync(new URL("../fixtures/production-schema-before-security.sql", import.meta.url), "utf8");
+  // This sanitized schema snapshot reflects production after migrations 0002/0003.
+  // It contains schema only: no user rows, credentials, tokens or secrets.
+  db.exec(baseline);
   return db;
 }
 

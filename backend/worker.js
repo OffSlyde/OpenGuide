@@ -315,17 +315,17 @@ export default {
       if(path.startsWith("/api/workspace")){const result=await workspaceRoute(request,env,path);if(result)return result;}
       if(path.startsWith("/api/organization")){const result=await organizationRoute(request,env,path);if(result)return result;}
       if(path==="/api/snapshots" || path.startsWith("/api/snapshots/")) {
+        const snapshotResponse=(data,status=200)=>response(data,status,{"Cache-Control":"private, no-store, max-age=0"});
         const user=await currentUser(request,env);
-        if(!user)return response({error:"Connexion requise pour accéder aux snapshots."},401);
-        if(!["GET","POST","DELETE"].includes(request.method))return response({error:"Méthode non autorisée."},405);
+        if(!user)return snapshotResponse({error:"Connexion requise pour accéder aux snapshots."},401);
+        if(!["GET","POST","DELETE"].includes(request.method))return snapshotResponse({error:"Méthode non autorisée."},405);
         if(request.method==="POST") {
           const allowed=await env.CHAT_LIMITER.limit({key:user.id});
-          if(!allowed.success)return response({error:"Tu as atteint la limite temporaire d’imports. Réessaie dans une minute."},429);
+          if(!allowed.success)return snapshotResponse({error:"Tu as atteint la limite temporaire d’imports. Réessaie dans une minute."},429);
         }
         const repository=createD1SnapshotRepository(env.DB,{userId:user.id});
         const result=await handleSnapshotApi(request,{userId:user.id,repository});
-        // Snapshot responses contain private user-owned material; never cache them.
-        return response(result.body,result.status,{"Cache-Control":"private, no-store, max-age=0"});
+        return snapshotResponse(result.body,result.status);
       }
       if(path==="/api/missions" || path.startsWith("/api/missions/")) {
         const user=await currentUser(request,env);

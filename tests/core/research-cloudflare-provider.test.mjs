@@ -28,9 +28,11 @@ test("returns null when the Cloudflare Service Binding is not configured", () =>
 
 test("calls the internal service binding with a fixed URL and versioned question", async () => {
   let captured;
+  const source = structuredClone(MOCK_RESEARCH_FIXTURES[0]);
+  source.url = "https://docs.example.com/maintenance/interval-a";
   const provider = createCloudflareResearchProvider(service(async request => {
     captured = request;
-    return jsonResponse({ version: 1, sources: [MOCK_RESEARCH_FIXTURES[0]] });
+    return jsonResponse({ version: 1, sources: [source] });
   }));
   const result = await provider.search(question);
   assert.equal(result.length, 1);

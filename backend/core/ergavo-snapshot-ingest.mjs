@@ -50,7 +50,8 @@ export function createSnapshotIngestor({ registry, repository, maxBytes = DEFAUL
       if (typeof text !== "string" || !text.trim()) throw new TypeError("invalid snapshot text");
       const content = text.normalize("NFC").replace(/\r\n?/g, "\n");
       if (new TextEncoder().encode(content).byteLength > maxBytes) throw new RangeError("snapshot exceeds maxBytes");
-      if (permissionBasis !== null && (typeof permissionBasis !== "string" || permissionBasis.trim().length < 10 || permissionBasis.length > 500)) throw new TypeError("invalid permissionBasis");\n      if (!validDate(collectedAt) || (publishedAt !== null && !validDate(publishedAt))) {
+      if (permissionBasis !== null && (typeof permissionBasis !== "string" || permissionBasis.trim().length < 10 || permissionBasis.length > 500)) throw new TypeError("invalid permissionBasis");
+      if (!validDate(collectedAt) || (publishedAt !== null && !validDate(publishedAt))) {
         throw new TypeError("invalid snapshot date");
       }
 
@@ -64,7 +65,7 @@ export function createSnapshotIngestor({ registry, repository, maxBytes = DEFAUL
       const record = Object.freeze({
         id: sourceId + ":" + contentHash.slice(0, 24),
         sourceId, url: canonicalUrl, host: url.hostname, title: title.trim(),
-        text: content, metier, collectedAt, publishedAt, contentHash,
+        text: content, metier, collectedAt, publishedAt, permissionBasis, contentHash,
         previousContentHash: previous?.contentHash ?? null,
         revision: Number.isInteger(previous?.revision) ? previous.revision + 1 : 1,
         sourceStatus: "unverified",

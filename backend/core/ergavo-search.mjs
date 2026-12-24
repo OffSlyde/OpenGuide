@@ -2,10 +2,10 @@ const MAX_DOCUMENTS = 10000;
 const MAX_QUERY_LENGTH = 256;
 const MAX_TEXT_LENGTH = 100000;
 const MAX_RESULTS = 100;
-const TOKEN_PATTERN = /[\\p{L}\\p{N}]+/gu;
+const TOKEN_PATTERN = /[\p{L}\p{N}]+/gu;
 
 function tokens(value) {
-  return String(value ?? "").normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").toLocaleLowerCase("fr")
+  return String(value ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("fr")
     .match(TOKEN_PATTERN) || [];
 }
 
@@ -26,7 +26,8 @@ function validateDocument(input) {
     const parsed = new URL(url);
     if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port ||
       parsed.hash || !parsed.hostname || parsed.hostname === "localhost" ||
-      !parsed.hostname.includes(".") || /\\.(local|internal|test|example)$/i.test(parsed.hostname)) return null;
+      /^(?:\\d{1,3}\\.){3}\\d{1,3}$/.test(parsed.hostname) || parsed.hostname.includes(":") ||
+      !parsed.hostname.includes(".") || /\.(local|internal|test|example)$/i.test(parsed.hostname)) return null;
   } catch { return null; }
   if (typeof metier !== "string" || !/^[a-z0-9_-]{1,40}$/i.test(metier)) return null;
   if (!Array.isArray(tags) || tags.length > 30 || tags.some(tag => typeof tag !== "string" || tag.length > 60)) return null;

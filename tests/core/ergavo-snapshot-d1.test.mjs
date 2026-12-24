@@ -26,7 +26,7 @@ function createSnapshotSqlite() {
   db.exec("PRAGMA foreign_keys = ON");
   db.exec("CREATE TABLE users (id TEXT PRIMARY KEY)");
   db.exec("INSERT INTO users (id) VALUES ('alice'), ('bob')");
-  db.exec(readFileSync(new URL("../../migrations/0004_ergavo_snapshots.sql", import.meta.url), "utf8"));
+  db.exec(readFileSync(new URL("../../migrations/0005_ergavo_snapshots.sql", import.meta.url), "utf8"));
   return db;
 }
 
@@ -145,7 +145,7 @@ test("Snapshot SQL enforces exact scope and owner relationships", () => {
     db.exec("PRAGMA foreign_keys = ON");
     db.exec("CREATE TABLE users (id TEXT PRIMARY KEY)");
     db.exec("INSERT INTO users (id) VALUES ('alice'), ('bob')");
-    const migration = readFileSync(new URL("../../migrations/0004_ergavo_snapshots.sql", import.meta.url), "utf8");
+    const migration = readFileSync(new URL("../../migrations/0005_ergavo_snapshots.sql", import.meta.url), "utf8");
     db.exec(migration);
 
     const insert = db.prepare(`

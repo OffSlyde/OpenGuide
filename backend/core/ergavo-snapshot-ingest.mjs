@@ -38,7 +38,7 @@ export function createSnapshotIngestor({ registry, repository, maxBytes = DEFAUL
   return Object.freeze({
     async ingest(input) {
       if (!input || typeof input !== "object" || Array.isArray(input)) throw new TypeError("invalid snapshot");
-      const { sourceId, url: rawUrl, title, text, metier, collectedAt = now(), publishedAt = null } = input;
+      const { sourceId, url: rawUrl, title, text, metier, collectedAt = now(), publishedAt = null, permissionBasis = null } = input;
       if (typeof sourceId !== "string" || !ID_PATTERN.test(sourceId)) throw new TypeError("invalid sourceId");
       if (typeof metier !== "string" || !METIER_PATTERN.test(metier)) throw new TypeError("invalid metier");
       const url = parseSnapshotUrl(rawUrl);
@@ -50,7 +50,7 @@ export function createSnapshotIngestor({ registry, repository, maxBytes = DEFAUL
       if (typeof text !== "string" || !text.trim()) throw new TypeError("invalid snapshot text");
       const content = text.normalize("NFC").replace(/\r\n?/g, "\n");
       if (new TextEncoder().encode(content).byteLength > maxBytes) throw new RangeError("snapshot exceeds maxBytes");
-      if (!validDate(collectedAt) || (publishedAt !== null && !validDate(publishedAt))) {
+      if (permissionBasis !== null && (typeof permissionBasis !== "string" || permissionBasis.trim().length < 10 || permissionBasis.length > 500)) throw new TypeError("invalid permissionBasis");\n      if (!validDate(collectedAt) || (publishedAt !== null && !validDate(publishedAt))) {
         throw new TypeError("invalid snapshot date");
       }
 

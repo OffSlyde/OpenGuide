@@ -1,7 +1,14 @@
 const ID_PATTERN = /^[A-Za-z0-9._:-]{1,128}$/;
 const METIER_PATTERN = /^[a-z0-9_-]{1,40}$/i;
 
-function scopeKey(organizationId) {
+function scopeKey({ organizationId, userId } = {}) {
+  if (organizationId !== undefined && organizationId !== null && userId !== undefined && userId !== null) {
+    throw new TypeError("choose either organizationId or userId");
+  }
+  if (userId !== undefined && userId !== null) {
+    if (typeof userId !== "string" || !ID_PATTERN.test(userId)) throw new TypeError("invalid userId");
+    return "user:" + userId;
+  }
   if (organizationId === undefined || organizationId === null) return "public";
   if (typeof organizationId !== "string" || !ID_PATTERN.test(organizationId)) {
     throw new TypeError("invalid organizationId");
@@ -38,7 +45,8 @@ function mapRow(row) {
     contentHash: row.content_hash,
     previousContentHash: row.previous_content_hash,
     revision: row.revision,
-    sourceStatus: row.source_status
+    sourceStatus: row.source_status,
+    permissionBasis: row.permission_basis
   };
 }
 
@@ -49,13 +57,13 @@ function mapRow(row) {
  */
 export function createD1SnapshotRepository(db, options = {}) {
   if (!db || typeof db.prepare !== "function") throw new TypeError("A Cloudflare D1-compatible database is required");
-  const scope = scopeKey(options.organizationId);
+  const scope = scopeKey(options);
 
   return Object.freeze({
     async getSnapshot(sourceId, canonicalUrl, metier) {
       validateKey(sourceId, canonicalUrl, metier);
       const row = await db.prepare(
-        "SELECT snapshot_id,source_id,canonical_url,host,title,body_text,metier,collected_at,published_at,content_hash,previous_content_hash,revision,source_status FROM ergavo_snapshots WHERE scope_key=? AND source_id=? AND canonical_url=? AND metier=?"
+        "SELECT snapshot_id,source_id,canonical_url,host,title,body_text,metier,collected_at,published_at,content_hash,previous_content_hash,revision,source_status,permission_basis FROM ergavo_snapshots WHERE scope_key=? AND source_id=? AND canonical_url=? AND metier=?"
       ).bind(scope, sourceId, canonicalUrl, metier).first();
       return mapRow(row);
     },
@@ -68,7 +76,7 @@ export function createD1SnapshotRepository(db, options = {}) {
           typeof record.host !== "string" || record.host !== parsedUrl.hostname ||
           new TextEncoder().encode(record.text ?? "").byteLength > 250_000 ||
           typeof record.title !== "string" || !record.title.trim() ||
-          typeof record.text !== "string" || !record.text.trim() ||
+          typeof record.text !== "string" || !record.text.trim() ||\n          new TextEncoder().encode(record.text).byteLength > 250_000 ||\n          typeof record.permissionBasis !== "string" || record.permissionBasis.trim().length < 10 || record.permissionBasis.length > 500 ||
           typeof record.contentHash !== "string" || !/^[a-f0-9]{64}$/.test(record.contentHash) ||
           (record.previousContentHash !== null && !/^[a-f0-9]{64}$/.test(record.previousContentHash)) ||
           !Number.isInteger(record.revision) || record.revision < 1 ||
@@ -77,18 +85,35 @@ export function createD1SnapshotRepository(db, options = {}) {
           record.sourceStatus !== "unverified") throw new TypeError("invalid snapshot record");
       const result = await db.prepare(
         `INSERT INTO ergavo_snapshots
-          (scope_key,snapshot_id,source_id,canonical_url,host,title,body_text,metier,collected_at,published_at,content_hash,previous_content_hash,revision,source_status)
-          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+          (scope_key,snapshot_id,source_id,canonical_url,host,title,body_text,metier,collected_at,published_at,content_hash,previous_content_hash,revision,source_status,permission_basis)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
           ON CONFLICT(scope_key,source_id,canonical_url,metier) DO UPDATE SET
             snapshot_id=excluded.snapshot_id,host=excluded.host,title=excluded.title,
             body_text=excluded.body_text,collected_at=excluded.collected_at,
             published_at=excluded.published_at,content_hash=excluded.content_hash,
             previous_content_hash=excluded.previous_content_hash,revision=excluded.revision,
-            source_status=excluded.source_status`
+            source_status=excluded.source_status,permission_basis=excluded.permission_basis`
       ).bind(scope, record.id, record.sourceId, record.url, record.host, record.title,
         record.text, record.metier, record.collectedAt, record.publishedAt,
-        record.contentHash, record.previousContentHash, record.revision, record.sourceStatus).run();
+        record.contentHash, record.previousContentHash, record.revision, record.sourceStatus, record.permissionBasis).run();
       return { id: record.id, scope, changes: result?.meta?.changes ?? null };
+    }
+
+    async listSnapshots(options = {}) {
+      const limit = Number.isInteger(options.limit) ? Math.min(Math.max(options.limit, 1), 50) : 20;
+      const offset = Number.isInteger(options.offset) ? Math.max(options.offset, 0) : 0;
+      const result = await db.prepare(
+        "SELECT snapshot_id,source_id,canonical_url,host,title,body_text,metier,collected_at,published_at,content_hash,previous_content_hash,revision,source_status,permission_basis FROM ergavo_snapshots WHERE scope_key=? ORDER BY collected_at DESC, snapshot_id ASC LIMIT ? OFFSET ?"
+      ).bind(scope, limit, offset).all();
+      return (result?.results || []).map(mapRow);
+    },
+
+    async deleteSnapshot(snapshotId) {
+      if (typeof snapshotId !== "string" || !ID_PATTERN.test(snapshotId)) return { changes: 0 };
+      const result = await db.prepare(
+        "DELETE FROM ergavo_snapshots WHERE scope_key=? AND snapshot_id=?"
+      ).bind(scope, snapshotId).run();
+      return { changes: result?.meta?.changes ?? 0 };
     }
   });
 }

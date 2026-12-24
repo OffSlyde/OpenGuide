@@ -141,3 +141,31 @@ test("executes a dependent two-step plan and persists both verified outputs", as
   assert.deepEqual(result.mission.steps.map(x=>x.status),["completed","completed"]);
   assert.deepEqual(result.mission.steps[1].input,{operation:"multiply",left:15,right:2});
 });
+
+test("mission transition events are guarded by the active lease", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../../backend/core/mission-service.mjs", import.meta.url), "utf8");
+  const guardedEvents = [
+    "execution_started", "step_started", "step_verified",
+    "verification_started", "mission_verified", "mission_failed"
+  ];
+  for (const eventType of guardedEvents) {
+    const statement = source.split("\n").find(line =>
+      line.includes("INSERT INTO mission_events") && line.includes(eventType)
+    );
+    assert.ok(statement, `missing event insert for ${eventType}`);
+    assert.match(statement, /INSERT INTO mission_events.*SELECT/);
+    assert.match(statement, /lease_token=\?/);
+  }
+});
+
+test("terminal mission events are inserted before releasing the lease", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../../backend/core/mission-service.mjs", import.meta.url), "utf8");
+  const completedEvent = source.indexOf("'mission_verified'");
+  const completedUpdate = source.indexOf("UPDATE missions SET status='completed'");
+  const failedEvent = source.indexOf("'mission_failed'");
+  const failedUpdate = source.indexOf("UPDATE missions SET status='failed'");
+  assert.ok(completedEvent >= 0 && completedUpdate > completedEvent);
+  assert.ok(failedEvent >= 0 && failedUpdate > failedEvent);
+});

@@ -340,7 +340,11 @@ export default {
           const suppliedKey=request.headers.get("Idempotency-Key");
           if(suppliedKey && (suppliedKey.length>128 || !/^[A-Za-z0-9._:-]+$/.test(suppliedKey)))return response({error:"Clé d’idempotence invalide."},400);
           const idempotencyKey=suppliedKey||crypto.randomUUID();
-          const result=await createResearchMission(env,user.id,body.research,idempotencyKey);
+          const researchProvider=env.RESEARCH_PROVIDER;
+          if(!researchProvider || typeof researchProvider.search!=="function") {
+            return response({error:"La recherche documentaire en ligne n’est pas encore configurée.",code:"RESEARCH_PROVIDER_UNAVAILABLE"},503);
+          }
+          const result=await createResearchMission(env,user.id,body.research,idempotencyKey,researchProvider);
           if(!result.ok)return response({error:result.error.message,code:result.error.code},result.status);
           return response({mission:result.mission,replayed:!!result.replayed},result.status);
         }

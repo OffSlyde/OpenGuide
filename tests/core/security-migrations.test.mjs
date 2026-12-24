@@ -7,28 +7,10 @@ const migration = name => readFileSync(new URL(`../../migrations/${name}`, impor
 
 function databaseBeforeSecurityMigrations() {
   const db = new DatabaseSync(":memory:");
-  db.exec("PRAGMA foreign_keys = ON;");
-  // Minimal pre-0004 schema contract: these are the parent tables and columns
-  // referenced by migrations 0004-0006. No production rows or secrets are used.
-  db.exec(`
-    CREATE TABLE users (
-      id TEXT PRIMARY KEY,
-      email TEXT NOT NULL UNIQUE,
-      password_hash TEXT NOT NULL,
-      created_at TEXT NOT NULL
-    );
-    CREATE TABLE missions (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      status TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
-    CREATE TABLE mission_steps (
-      id TEXT PRIMARY KEY,
-      mission_id TEXT NOT NULL REFERENCES missions(id) ON DELETE CASCADE,
-      status TEXT NOT NULL
-    );
-  `);
+  const baseline = readFileSync(new URL("../fixtures/production-schema-before-security.sql", import.meta.url), "utf8");
+  // This sanitized schema snapshot reflects production after migrations 0002/0003.
+  // It contains schema only: no user rows, credentials, tokens or secrets.
+  db.exec(baseline);
   return db;
 }
 
@@ -96,14 +78,52 @@ test("migration constraints reject invalid recovery counters and duplicate secur
     db.exec(migration("0006_totp_mfa.sql"));
     db.prepare("INSERT INTO users (id,email,password_hash,created_at) VALUES (?,?,?,?)")
       .run("user-1", "user@example.test", "test-hash", "2026-01-01T00:00:00.000Z");
-    db.prepare("INSERT INTO missions (id,user_id,status,updated_at) VALUES (?,?,?,?)")
-      .run("mission-1", "user-1", "running", "2026-01-01T00:00:00.000Z");
+    db.prepare("INSERT INTO missions (id,user_id,idempotency_key,title,goal,status,tool_id,input_json,plan_json,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+      .run("mission-1", "user-1", "mission-key-1", "Test mission", "Validate constraints", "running", "math.calculate", "{}", "{}", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z");
     assert.throws(() => db.prepare("UPDATE missions SET recovery_count=-1 WHERE id=?").run("mission-1"));
     assert.throws(() => db.prepare("UPDATE users SET email_verification_required=2 WHERE id=?").run("user-1"));
 
     const insertToken = db.prepare("INSERT INTO email_verification_tokens (id,user_id,token_hash,expires_at,created_at) VALUES (?,?,?,?,?)");
     insertToken.run("token-1", "user-1", "same-hash", "2026-01-02T00:00:00.000Z", "2026-01-01T00:00:00.000Z");
     assert.throws(() => insertToken.run("token-2", "user-1", "same-hash", "2026-01-02T00:00:00.000Z", "2026-01-01T00:00:00.000Z"));
+  } finally {
+    db.close();
+  }
+});
+
+
+test("security migrations preserve existing production-schema accounts and missions", () => {
+  const db = databaseBeforeSecurityMigrations();
+  try {
+    db.prepare("INSERT INTO users (id,email,password_hash,created_at) VALUES (?,?,?,?)")
+      .run("existing-user", "existing@example.test", "existing-hash", "2026-01-01T00:00:00.000Z");
+    db.prepare(`INSERT INTO missions
+      (id,user_id,idempotency_key,title,goal,status,tool_id,input_json,plan_json,created_at,updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
+      .run("existing-mission", "existing-user", "existing-key", "Existing mission", "Preserve existing data",
+        "completed", "math.calculate", "{}", "{}", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z");
+    db.prepare(`INSERT INTO mission_steps
+      (id,mission_id,step_order,tool_id,status,input_json,created_at,updated_at)
+      VALUES (?,?,?,?,?,?,?,?)`)
+      .run("existing-step", "existing-mission", 1, "math.calculate", "completed", "{}",
+        "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z");
+
+    db.exec(migration("0004_mission_recovery.sql"));
+    db.exec(migration("0005_email_verification.sql"));
+    db.exec(migration("0006_totp_mfa.sql"));
+
+    const mission = db.prepare("SELECT recovery_count,lease_token,lease_expires_at FROM missions WHERE id=?")
+      .get("existing-mission");
+    const step = db.prepare("SELECT attempt_count,last_error_code,execution_key FROM mission_steps WHERE id=?")
+      .get("existing-step");
+    assert.equal(mission.recovery_count, 0);
+    assert.equal(mission.lease_token, null);
+    assert.equal(mission.lease_expires_at, null);
+    assert.equal(step.attempt_count, 0);
+    assert.equal(step.last_error_code, null);
+    assert.equal(step.execution_key, null);
+    assert.equal(db.prepare("SELECT COUNT(*) AS count FROM users WHERE id=?").get("existing-user").count, 1);
+    assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
   } finally {
     db.close();
   }

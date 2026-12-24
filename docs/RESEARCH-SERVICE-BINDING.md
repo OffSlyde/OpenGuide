@@ -37,7 +37,7 @@ This hostname is an internal request URL used with the Service Binding; it is no
   "sources": [
     {
       "id": "source-001",
-      "url": "https://manufacturer.example/technical-document",
+      "url": "https://manufacturer.example.com/technical-document",
       "title": "Technical document",
       "publisher": "Manufacturer",
       "publishedAt": "2026-01-15T09:00:00.000Z",

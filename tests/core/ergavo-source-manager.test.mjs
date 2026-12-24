@@ -24,6 +24,13 @@ function setup(maxBytes) {
   return { ingestor: createSnapshotIngestor({ registry, repository, maxBytes }), records };
 }
 
+test("manual user attestation is distinct from independently verified permission", () => {
+  const attested = createSourceRegistry([{ ...approved, permissionStatus: "user-attested", robotsStatus: "not-applicable" }]);
+  assert.equal(attested.isApprovedFor(approved.id, approved.hosts[0], "administration"), true);
+  const attestedForCrawl = createSourceRegistry([{ ...approved, permissionStatus: "user-attested", robotsStatus: "verified" }]);
+  assert.equal(attestedForCrawl.isApprovedFor(approved.id, approved.hosts[0], "administration"), false);
+});
+
 test("source approval requires explicit permission and robots review", () => {
   const pending = createSourceRegistry([{ ...approved, status: "pending" }]);
   assert.equal(pending.isApprovedFor(approved.id, approved.hosts[0], "administration"), false);
@@ -42,7 +49,7 @@ test("rejects host mismatch and profession outside source scope", async () => {
 test("rejects invalid URLs, invalid dates and oversized snapshots", async () => {
   const { ingestor } = setup(10);
   await assert.rejects(ingestor.ingest({ ...snapshot, url: "http://www.service-public.fr/" }), /safe HTTPS/);
-  await assert.rejects(ingestor.ingest({ ...snapshot, collectedAt: "yesterday" }), /snapshot date/);
+  await assert.rejects(ingestor.ingest({ ...snapshot, text: "court", collectedAt: "yesterday" }), /snapshot date/);
   await assert.rejects(ingestor.ingest({ ...snapshot, text: "ce contenu est trop long" }), /maxBytes/);
 });
 

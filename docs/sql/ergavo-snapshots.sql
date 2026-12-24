@@ -1,0 +1,26 @@
+-- ERGAVO controlled snapshot storage.
+-- Documentation artifact only: never apply to production without explicit approval.
+CREATE TABLE IF NOT EXISTS ergavo_snapshots (
+  scope_key TEXT NOT NULL,
+  snapshot_id TEXT NOT NULL,
+  source_id TEXT NOT NULL,
+  canonical_url TEXT NOT NULL,
+  host TEXT NOT NULL,
+  title TEXT NOT NULL,
+  body_text TEXT NOT NULL,
+  metier TEXT NOT NULL,
+  collected_at TEXT NOT NULL,
+  published_at TEXT,
+  content_hash TEXT NOT NULL,
+  previous_content_hash TEXT,
+  revision INTEGER NOT NULL CHECK (revision >= 1),
+  source_status TEXT NOT NULL CHECK (source_status = 'unverified'),
+  PRIMARY KEY (scope_key, snapshot_id),
+  UNIQUE (scope_key, source_id, canonical_url, metier)
+);
+
+CREATE INDEX IF NOT EXISTS idx_ergavo_snapshots_scope_metier
+  ON ergavo_snapshots (scope_key, metier, collected_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_ergavo_snapshots_source
+  ON ergavo_snapshots (scope_key, source_id, canonical_url);

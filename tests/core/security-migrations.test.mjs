@@ -78,8 +78,8 @@ test("migration constraints reject invalid recovery counters and duplicate secur
     db.exec(migration("0006_totp_mfa.sql"));
     db.prepare("INSERT INTO users (id,email,password_hash,created_at) VALUES (?,?,?,?)")
       .run("user-1", "user@example.test", "test-hash", "2026-01-01T00:00:00.000Z");
-    db.prepare("INSERT INTO missions (id,user_id,status,updated_at) VALUES (?,?,?,?)")
-      .run("mission-1", "user-1", "running", "2026-01-01T00:00:00.000Z");
+    db.prepare("INSERT INTO missions (id,user_id,idempotency_key,title,goal,status,tool_id,input_json,plan_json,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+      .run("mission-1", "user-1", "mission-key-1", "Test mission", "Validate constraints", "running", "math.calculate", "{}", "{}", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z");
     assert.throws(() => db.prepare("UPDATE missions SET recovery_count=-1 WHERE id=?").run("mission-1"));
     assert.throws(() => db.prepare("UPDATE users SET email_verification_required=2 WHERE id=?").run("user-1"));
 

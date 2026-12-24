@@ -19,11 +19,11 @@ function fakeD1() {
           async run() {
             calls.push({ kind: "run", sql, values: this.values });
             saved = {
-              snapshot_id: this.values[1], source_id: this.values[2], canonical_url: this.values[3],
-              host: this.values[4], title: this.values[5], body_text: this.values[6],
-              metier: this.values[7], collected_at: this.values[8], published_at: this.values[9],
-              content_hash: this.values[10], previous_content_hash: this.values[11],
-              revision: this.values[12], source_status: this.values[13]
+              snapshot_id: this.values[2], source_id: this.values[3], canonical_url: this.values[4],
+              host: this.values[5], title: this.values[6], body_text: this.values[7],
+              metier: this.values[8], collected_at: this.values[9], published_at: this.values[10],
+              content_hash: this.values[11], previous_content_hash: this.values[12],
+              revision: this.values[13], source_status: this.values[14], permission_basis: this.values[15]
             };
             return { meta: { changes: 1 } };
           }
@@ -39,7 +39,8 @@ const record = {
   host: "www.service-public.fr", title: "Démarches administratives",
   text: "Contenu de test", metier: "administration",
   collectedAt: "2026-12-24T10:00:00.000Z", publishedAt: null,
-  contentHash: "a".repeat(64), previousContentHash: null, revision: 1, sourceStatus: "unverified"
+  contentHash: "a".repeat(64), previousContentHash: null, revision: 1, sourceStatus: "unverified",
+  permissionBasis: "Contenu dont je possède les droits."
 };
 
 test("persists and retrieves a snapshot inside its fixed scope", async () => {
@@ -51,7 +52,9 @@ test("persists and retrieves a snapshot inside its fixed scope", async () => {
   assert.equal(write.changes, 1);
   assert.equal(read.contentHash, record.contentHash);
   assert.equal(read.text, record.text);
+  assert.equal(read.permissionBasis, record.permissionBasis);
   assert.equal(fake.calls[0].values[0], "public");
+  assert.equal(fake.calls[0].values[1], null);
   assert.equal(fake.calls[1].values[0], "public");
 });
 

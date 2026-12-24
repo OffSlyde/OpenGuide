@@ -49,4 +49,4 @@ Contenu modifié : HTTP 200 avec `status: "updated"` et la nouvelle révision.
 
 ## Déploiement
 
-La migration `0004_ergavo_snapshots.sql` est additive et doit être testée sur une base D1 jetable. Cette PR ne l'applique pas et ne modifie aucun binding ni environnement Cloudflare. L'écran frontend est présent dans la branche, mais reste non déployé. Avant un test utilisateur, il faut exécuter les tests, préparer un environnement non-production et appliquer la migration uniquement sur sa base D1 de test.
+La migration `0005_ergavo_snapshots.sql` est additive et doit être testée sur une base D1 jetable. Cette PR ne l'applique pas et ne modifie aucun binding ni environnement Cloudflare. L'écran frontend est présent dans la branche, mais reste non déployé. Avant un test utilisateur, il faut exécuter les tests, préparer un environnement non-production et appliquer la migration uniquement sur sa base D1 de test.

@@ -18,9 +18,12 @@ CREATE TABLE IF NOT EXISTS ergavo_snapshots (
   source_status TEXT NOT NULL CHECK (source_status = 'unverified'),
   permission_basis TEXT NOT NULL CHECK (length(permission_basis) BETWEEN 10 AND 500),
   PRIMARY KEY (scope_key, snapshot_id),
-  CHECK (scope_key <> 'public' OR owner_user_id IS NULL),
-  CHECK (scope_key NOT LIKE 'user:%' OR owner_user_id IS NOT NULL),
-  UNIQUE (scope_key, source_id, canonical_url, metier)
+  UNIQUE (scope_key, source_id, canonical_url, metier),
+  CHECK (
+    (scope_key = 'public' AND owner_user_id IS NULL) OR
+    (substr(scope_key, 1, 4) = 'org:' AND length(scope_key) > 4 AND owner_user_id IS NULL) OR
+    (substr(scope_key, 1, 5) = 'user:' AND length(scope_key) > 5 AND owner_user_id IS NOT NULL AND owner_user_id = substr(scope_key, 6))
+  )
 );
 
 CREATE INDEX IF NOT EXISTS idx_ergavo_snapshots_scope_metier

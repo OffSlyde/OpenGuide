@@ -1,5 +1,35 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+
+function sqliteD1(db) {
+  return {
+    prepare(sql) {
+      let values = [];
+      const statement = db.prepare(sql);
+      return {
+        bind(...args) { values = args; return this; },
+        async first() { return statement.get(...values) ?? null; },
+        async all() { return { results: statement.all(...values) }; },
+        async run() {
+          const result = statement.run(...values);
+          return { meta: { changes: Number(result.changes) } };
+        }
+      };
+    }
+  };
+}
+
+function createSnapshotSqlite() {
+  const db = new DatabaseSync(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+  db.exec("CREATE TABLE users (id TEXT PRIMARY KEY)");
+  db.exec("INSERT INTO users (id) VALUES ('alice'), ('bob')");
+  db.exec(readFileSync(new URL("../../migrations/0005_ergavo_snapshots.sql", import.meta.url), "utf8"));
+  return db;
+}
+
 import { createD1SnapshotRepository } from "../../backend/core/ergavo-snapshot-d1.mjs";
 
 function fakeD1() {
@@ -106,4 +136,87 @@ test("lists only snapshots in the fixed user scope with bounded pagination", asy
   assert.equal(items[0].id, record.id);
   assert.equal(fake.calls.at(-1).values[0], "user:account-123");
   assert.equal(fake.calls.at(-1).values[1], 50);
+});
+
+
+test("Snapshot SQL enforces exact scope and owner relationships", () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec("PRAGMA foreign_keys = ON");
+    db.exec("CREATE TABLE users (id TEXT PRIMARY KEY)");
+    db.exec("INSERT INTO users (id) VALUES ('alice'), ('bob')");
+    const migration = readFileSync(new URL("../../migrations/0005_ergavo_snapshots.sql", import.meta.url), "utf8");
+    db.exec(migration);
+
+    const insert = db.prepare(`
+      INSERT INTO ergavo_snapshots (
+        scope_key, owner_user_id, snapshot_id, source_id, canonical_url, host,
+        title, body_text, metier, collected_at, published_at, content_hash,
+        previous_content_hash, revision, source_status, permission_basis
+      ) VALUES (?, ?, ?, ?, ?, 'example.org',
+        'Title', 'Body', 'administration', '2026-12-24T10:00:00.000Z', NULL,
+        ?, NULL, 1, 'unverified', 'Permission confirmed by importer')
+    `);
+    let sequence = 0;
+    const add = (scope, owner) => {
+      const id = "snapshot-" + (++sequence);
+      return insert.run(scope, owner, id, "source-" + id, "https://example.org/" + id, "a".repeat(64));
+    };
+
+    assert.doesNotThrow(() => add("public", null));
+    assert.doesNotThrow(() => add("org:tenant-a", null));
+    assert.doesNotThrow(() => add("user:alice", "alice"));
+
+    assert.throws(() => add("public", "alice"), /CHECK constraint failed/);
+    assert.throws(() => add("org:tenant-a", "alice"), /CHECK constraint failed/);
+    assert.throws(() => add("user:alice", "bob"), /CHECK constraint failed/);
+    assert.throws(() => add("user:alice", null), /CHECK constraint failed/);
+    assert.throws(() => add("unknown", null), /CHECK constraint failed/);
+  } finally {
+    db.close();
+  }
+});
+
+
+test("D1 adapter integration isolates real SQLite snapshots between users", async () => {
+  const db = createSnapshotSqlite();
+  try {
+    const d1 = sqliteD1(db);
+    const alice = createD1SnapshotRepository(d1, { userId: "alice" });
+    const bob = createD1SnapshotRepository(d1, { userId: "bob" });
+    const aliceRecord = { ...record, id: "alice-snapshot" };
+    const bobRecord = { ...record, id: "bob-snapshot", text: "Bob's private content", contentHash: "b".repeat(64) };
+
+    await alice.upsertSnapshot(aliceRecord);
+    await bob.upsertSnapshot(bobRecord);
+
+    assert.equal((await alice.getSnapshot(record.sourceId, record.url, record.metier)).text, record.text);
+    assert.equal((await bob.getSnapshot(record.sourceId, record.url, record.metier)).text, bobRecord.text);
+    assert.equal((await alice.listSnapshots()).length, 1);
+    assert.equal((await bob.listSnapshots()).length, 1);
+
+    const owners = db.prepare("SELECT scope_key, owner_user_id FROM ergavo_snapshots ORDER BY scope_key").all()
+      .map(row => ({ scope_key: row.scope_key, owner_user_id: row.owner_user_id }));
+    assert.deepEqual(owners, [
+      { scope_key: "user:alice", owner_user_id: "alice" },
+      { scope_key: "user:bob", owner_user_id: "bob" }
+    ]);
+
+    assert.equal((await alice.deleteSnapshot("alice-snapshot")).changes, 1);
+    assert.equal(await alice.getSnapshot(record.sourceId, record.url, record.metier), null);
+    assert.equal((await bob.getSnapshot(record.sourceId, record.url, record.metier)).text, bobRecord.text);
+  } finally {
+    db.close();
+  }
+});
+
+test("D1 adapter integration rejects a repository for a nonexistent user", async () => {
+  const db = createSnapshotSqlite();
+  try {
+    const repo = createD1SnapshotRepository(sqliteD1(db), { userId: "charlie" });
+    await assert.rejects(repo.upsertSnapshot({ ...record, id: "orphan-snapshot" }));
+    assert.equal(db.prepare("SELECT COUNT(*) AS count FROM ergavo_snapshots").get().count, 0);
+  } finally {
+    db.close();
+  }
 });

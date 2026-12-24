@@ -33,7 +33,9 @@ export async function handleSnapshotApi(request, { userId, repository } = {}) {
   }
 
   if (request.method === "DELETE" && url.pathname.startsWith("/api/snapshots/")) {
-    const id = decodeURIComponent(url.pathname.slice("/api/snapshots/".length));
+    let id;
+    try { id = decodeURIComponent(url.pathname.slice("/api/snapshots/".length)); }
+    catch { return result({ error: "Snapshot introuvable." }, 404); }
     if (!id || id.includes("/")) return result({ error: "Snapshot introuvable." }, 404);
     const deleted = await repository.deleteSnapshot(id);
     return deleted.changes ? result({ ok: true }) : result({ error: "Snapshot introuvable." }, 404);
@@ -64,6 +66,7 @@ export async function handleSnapshotApi(request, { userId, repository } = {}) {
   try { parsed = new URL(body.url); } catch { return result({ error: "URL de provenance invalide." }, 400); }
   if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port || parsed.hash ||
       !parsed.hostname || parsed.hostname !== parsed.hostname.toLowerCase() ||
+      !parsed.hostname.includes(".") || parsed.hostname.includes(":") ||
       /^(?:\d{1,3}\.){3}\d{1,3}$/.test(parsed.hostname) ||
       /\.(local|internal|test|example)$/i.test(parsed.hostname)) {
     return result({ error: "Utilise une URL HTTPS publique valide, sans identifiant ni port." }, 400);

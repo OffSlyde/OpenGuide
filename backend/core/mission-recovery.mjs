@@ -114,9 +114,9 @@ export async function resumeMission(env, userId, missionId) {
     await env.DB.batch([
       env.DB.prepare("UPDATE mission_steps SET status='failed',last_error_code=?,updated_at=? WHERE mission_id=? AND status='running' AND EXISTS (SELECT 1 FROM missions WHERE id=? AND user_id=? AND lease_token=?)").bind(code, failedAt, missionId, missionId, userId, leaseToken),
       env.DB.prepare("UPDATE mission_steps SET status='skipped',updated_at=? WHERE mission_id=? AND status='pending' AND EXISTS (SELECT 1 FROM missions WHERE id=? AND user_id=? AND lease_token=?)").bind(failedAt, missionId, missionId, userId, leaseToken),
-      env.DB.prepare("UPDATE missions SET status='failed',error_code=?,updated_at=?,lease_token=NULL,lease_expires_at=NULL,last_heartbeat_at=? WHERE id=? AND user_id=? AND lease_token=? AND status='running'").bind(code, failedAt, failedAt, missionId, userId, leaseToken),
       env.DB.prepare("INSERT INTO mission_events (id,mission_id,event_type,from_status,to_status,details_json,created_at) SELECT ?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM missions WHERE id=? AND user_id=? AND lease_token=? AND status='running')")
-        .bind(crypto.randomUUID(), missionId, "mission_recovery_failed", "running", "failed", JSON.stringify({ errorCode: code }), failedAt, missionId, userId, leaseToken)
+        .bind(crypto.randomUUID(), missionId, "mission_recovery_failed", "running", "failed", JSON.stringify({ errorCode: code }), failedAt, missionId, userId, leaseToken),
+      env.DB.prepare("UPDATE missions SET status='failed',error_code=?,updated_at=?,lease_token=NULL,lease_expires_at=NULL,last_heartbeat_at=? WHERE id=? AND user_id=? AND lease_token=? AND status='running'").bind(code, failedAt, failedAt, missionId, userId, leaseToken)
     ]);
     if (code === "MISSION_LEASE_LOST") return { ok: false, status: 409, error: { code, message: "La mission a été reprise par un autre processus. Recharge son état." } };
     return { ok: false, status: 500, error: { code, message: "La reprise a échoué et la mission a été arrêtée par sécurité." } };

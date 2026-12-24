@@ -26,7 +26,7 @@ function validateDocument(input) {
     const parsed = new URL(url);
     if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port ||
       parsed.hash || !parsed.hostname || parsed.hostname === "localhost" ||
-      /^(?:\\d{1,3}\\.){3}\\d{1,3}$/.test(parsed.hostname) || parsed.hostname.includes(":") ||
+      /^(?:\d{1,3}\.){3}\d{1,3}$/.test(parsed.hostname) || parsed.hostname.includes(":") ||
       !parsed.hostname.includes(".") || /\.(local|internal|test|example)$/i.test(parsed.hostname)) return null;
   } catch { return null; }
   if (typeof metier !== "string" || !/^[a-z0-9_-]{1,40}$/i.test(metier)) return null;

@@ -76,3 +76,19 @@ test("rejects malformed records and invalid tenant identifiers", async () => {
   assert.throws(() => createD1SnapshotRepository(fake.db, { organizationId: "../other" }), /invalid organizationId/);
   await assert.rejects(repo.getSnapshot("source", "http://insecure.example.org", "general"), /invalid canonicalUrl/);
 });
+
+test("stores private snapshots under a server-selected user scope", async () => {
+  const fake = fakeD1();
+  const repo = createD1SnapshotRepository(fake.db, { userId: "account-123" });
+  const saved = await repo.upsertSnapshot(record);
+  assert.equal(saved.scope, "user:account-123");
+  assert.equal(fake.calls[0].values[0], "user:account-123");
+  assert.equal(fake.calls[0].values[1], "account-123");
+});
+
+test("rejects ambiguous user and organization scope", () => {
+  const fake = fakeD1();
+  assert.throws(() => createD1SnapshotRepository(fake.db, {
+    userId: "account-123", organizationId: "tenant-a"
+  }), /choose either/);
+});

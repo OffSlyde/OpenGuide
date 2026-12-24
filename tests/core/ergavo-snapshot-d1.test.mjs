@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import { createD1SnapshotRepository } from "../../backend/core/ergavo-snapshot-d1.mjs";
 
 function fakeD1() {
@@ -106,4 +108,40 @@ test("lists only snapshots in the fixed user scope with bounded pagination", asy
   assert.equal(items[0].id, record.id);
   assert.equal(fake.calls.at(-1).values[0], "user:account-123");
   assert.equal(fake.calls.at(-1).values[1], 50);
+});
+
+
+test("Snapshot SQL enforces exact scope and owner relationships", () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec("PRAGMA foreign_keys = ON");
+    db.exec("CREATE TABLE users (id TEXT PRIMARY KEY)");
+    db.exec("INSERT INTO users (id) VALUES ('alice'), ('bob')");
+    const migration = readFileSync(new URL("../../migrations/0004_ergavo_snapshots.sql", import.meta.url), "utf8");
+    db.exec(migration);
+
+    const insert = db.prepare(`
+      INSERT INTO ergavo_snapshots (
+        scope_key, owner_user_id, snapshot_id, source_id, canonical_url, host,
+        title, body_text, metier, collected_at, published_at, content_hash,
+        previous_content_hash, revision, source_status, permission_basis
+      ) VALUES (?, ?, ?, 'source', 'https://example.org/page', 'example.org',
+        'Title', 'Body', 'administration', '2026-12-24T10:00:00.000Z', NULL,
+        ?, NULL, 1, 'unverified', 'Permission confirmed by importer')
+    `);
+    let sequence = 0;
+    const add = (scope, owner) => insert.run(scope, owner, "snapshot-" + (++sequence), "a".repeat(64));
+
+    assert.doesNotThrow(() => add("public", null));
+    assert.doesNotThrow(() => add("org:tenant-a", null));
+    assert.doesNotThrow(() => add("user:alice", "alice"));
+
+    assert.throws(() => add("public", "alice"), /CHECK constraint failed/);
+    assert.throws(() => add("org:tenant-a", "alice"), /CHECK constraint failed/);
+    assert.throws(() => add("user:alice", "bob"), /CHECK constraint failed/);
+    assert.throws(() => add("user:alice", null), /CHECK constraint failed/);
+    assert.throws(() => add("unknown", null), /CHECK constraint failed/);
+  } finally {
+    db.close();
+  }
 });

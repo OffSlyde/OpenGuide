@@ -105,7 +105,7 @@ export function createD1SnapshotRepository(db, options = {}) {
       const limit = Number.isInteger(options.limit) ? Math.min(Math.max(options.limit, 1), 50) : 20;
       const offset = Number.isInteger(options.offset) ? Math.max(options.offset, 0) : 0;
       const result = await db.prepare(
-        "SELECT snapshot_id,source_id,canonical_url,host,title,body_text,metier,collected_at,published_at,content_hash,previous_content_hash,revision,source_status,permission_basis FROM ergavo_snapshots WHERE scope_key=? ORDER BY collected_at DESC, snapshot_id ASC LIMIT ? OFFSET ?"
+        "SELECT snapshot_id,source_id,canonical_url,host,title,substr(body_text,1,240) AS body_text,metier,collected_at,published_at,content_hash,previous_content_hash,revision,source_status FROM ergavo_snapshots WHERE scope_key=? ORDER BY collected_at DESC, snapshot_id ASC LIMIT ? OFFSET ?"
       ).bind(scope, limit, offset).all();
       return (result?.results || []).map(mapRow);
     },

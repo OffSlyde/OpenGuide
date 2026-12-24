@@ -171,3 +171,11 @@
 .mission-tool-card{border-color:#8faeff3b}
 @media(max-width:980px){.mission-layout{grid-template-columns:1fr}}
 @media(max-width:760px){.mission-create-panel,.mission-result-panel,.mission-history-panel{padding:14px}.mission-submit-row{align-items:stretch;flex-direction:column}.mission-submit-row p{max-width:none}.mission-submit-row button{width:100%}.mission-panel-heading{align-items:flex-start}.mission-panel-heading>div{align-items:flex-start}.mission-hero-cta{margin:8px 0 0}.mission-history-item{align-items:flex-start;flex-direction:column}.mission-history-state{margin-left:0}}
+
+.auth-password-rules{margin:8px 0 14px;padding:10px 12px;border:1px solid rgba(148,163,184,.18);border-radius:10px;background:rgba(15,23,42,.35);font-size:12px;color:#aab7ca}
+.auth-password-rules p{margin:0 0 7px}
+.auth-password-rules ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px;list-style:none;padding:0;margin:0}
+.auth-password-rules li{color:#aab7ca}
+.auth-password-rules li::before{content:"○";display:inline-block;width:17px;color:#e5b76d}
+.auth-password-rules li.is-valid{color:#a7e4c1}
+.auth-password-rules li.is-valid::before{content:"✓";color:#55c98a}

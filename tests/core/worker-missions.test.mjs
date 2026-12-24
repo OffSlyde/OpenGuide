@@ -238,7 +238,8 @@ test("resume endpoint recovers an abandoned mission without rerunning verified s
   await addUser(db, "user-recovery", token);
   const plan = { version: 1, objective: "Calcul composé", strategy: "Deux étapes séquentielles", steps: [
     { id: "step-1", order: 1, toolId: "math.calculate", input: { operation: "add", left: 10, right: 5 }, expectedOutput: { value: "number" }, verification: "Recalculer" },
-    { id: "step-2", order: 2, toolId: "math.calculate", input: { operation: "multiply", left: { fromStep: "step-1" }, right: 2 }, expectedOutput: { value: "number" }, verification: "Recalculer" }
+    { id: "step-2", order: 2, toolId: "math.calculate", input: { operation: "multiply", left: { fromStep: "step-1" }, right: 2 }, expectedOutput: { value: "number" }, verification: "Recalculer" },
+    { id: "step-3", order: 3, toolId: "math.calculate", input: { operation: "add", left: { fromStep: "step-2" }, right: 30 }, expectedOutput: { value: "number" }, verification: "Recalculer" }
   ] };
   const env = environment(db, async () => ({ response: JSON.stringify(plan) }));
   try {
@@ -255,13 +256,15 @@ test("resume endpoint recovers an abandoned mission without rerunning verified s
     assert.equal(resumed.status, 200);
     const payload = await json(resumed);
     assert.equal(payload.mission.status, "completed");
-    assert.deepEqual(payload.mission.result, { value: 30 });
-    assert.deepEqual(payload.mission.steps.map(step => step.status), ["completed", "completed"]);
+    assert.deepEqual(payload.mission.result, { value: 60 });
+    assert.deepEqual(payload.mission.steps.map(step => step.status), ["completed", "completed", "completed"]);
     const firstAfter = db.raw.prepare("SELECT output_json,attempt_count FROM mission_steps WHERE mission_id=? AND step_order=1").get(missionId);
     const secondAfter = db.raw.prepare("SELECT attempt_count FROM mission_steps WHERE mission_id=? AND step_order=2").get(missionId);
+    const thirdAfter = db.raw.prepare("SELECT attempt_count FROM mission_steps WHERE mission_id=? AND step_order=3").get(missionId);
     assert.equal(firstAfter.output_json, firstBefore.output_json);
     assert.equal(firstAfter.attempt_count, firstBefore.attempt_count);
     assert.equal(secondAfter.attempt_count, 2);
+    assert.equal(thirdAfter.attempt_count, 1);
     const missionRow = db.raw.prepare("SELECT lease_token,lease_expires_at,recovery_count FROM missions WHERE id=?").get(missionId);
     assert.equal(missionRow.lease_token, null);
     assert.equal(missionRow.lease_expires_at, null);

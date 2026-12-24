@@ -14,7 +14,7 @@ function validDate(value) {
   return Number.isFinite(Date.parse(value));
 }
 
-function validateDocument(input) {
+export function normalizeSearchDocument(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) return null;
   const { id, title, text, url, metier = "general", tags = [], collectedAt, publishedAt = null,
     sourceStatus = "unverified", sourceType = "web" } = input;
@@ -49,7 +49,7 @@ export function buildSearchIndex(documents = []) {
   const normalized = [];
   const ids = new Set();
   for (const raw of documents) {
-    const doc = validateDocument(raw);
+    const doc = normalizeSearchDocument(raw);
     if (!doc) throw new TypeError("invalid search document");
     if (ids.has(doc.id)) throw new TypeError("duplicate document id");
     ids.add(doc.id);

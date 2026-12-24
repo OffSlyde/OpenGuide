@@ -69,6 +69,10 @@ export async function handleSnapshotApi(request, { userId, repository } = {}) {
     return result({ error: "Utilise une URL HTTPS publique valide, sans identifiant ni port." }, 400);
   }
 
+  if (typeof body.metier !== "string" || !/^[a-z0-9_-]{1,40}$/i.test(body.metier)) {
+    return result({ error: "Métier invalide." }, 400);
+  }
+
   const sourceId = "manual-" + userId;
   const registry = createSourceRegistry([{
     id: sourceId,

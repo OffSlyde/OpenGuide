@@ -73,7 +73,7 @@ export async function createResearchMission(env, userId, question, idempotencyKe
       env.DB.prepare("INSERT INTO mission_steps (id,mission_id,step_order,tool_id,status,input_json,created_at,updated_at) VALUES (?,?,1,'research.evidence','pending',?,?,?)")
         .bind(stepId, missionId, JSON.stringify(checked.value), createdAt, createdAt),
       env.DB.prepare("INSERT INTO mission_events (id,mission_id,event_type,from_status,to_status,details_json,created_at) VALUES (?,?, 'mission_created',NULL,'planning',?,?)")
-        .bind(crypto.randomUUID(), missionId, JSON.stringify({ planner: "research-fixture", reportVersion: report.version }), createdAt)
+        .bind(crypto.randomUUID(), missionId, JSON.stringify({ planner: "research-pipeline", reportVersion: report.version }), createdAt)
     ]);
   } catch (error) {
     const replay = await findExisting(env, userId, idempotencyKey);

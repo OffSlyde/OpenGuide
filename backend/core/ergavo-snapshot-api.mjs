@@ -46,10 +46,34 @@ export async function handleSnapshotApi(request, { userId, repository } = {}) {
     return result({ error: "Route introuvable." }, 404);
   }
 
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) {
+  const declaredLength = request.headers.get("Content-Length");
+  if (declaredLength !== null && /^\d+$/.test(declaredLength) && Number(declaredLength) > MAX_BODY_BYTES) {
     return result({ error: "Snapshot trop volumineux." }, 413);
   }
+
+  // Read incrementally so requests without Content-Length cannot bypass the memory bound.
+  const reader = request.body?.getReader();
+  const chunks = [];
+  let totalBytes = 0;
+  if (reader) {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_BODY_BYTES) {
+        await reader.cancel();
+        return result({ error: "Snapshot trop volumineux." }, 413);
+      }
+      chunks.push(value);
+    }
+  }
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  const raw = new TextDecoder().decode(bytes);
   let body;
   try { body = JSON.parse(raw); } catch { return result({ error: "Corps JSON invalide." }, 400); }
   if (!body || typeof body !== "object" || Array.isArray(body) ||

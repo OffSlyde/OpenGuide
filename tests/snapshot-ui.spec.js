@@ -70,6 +70,9 @@ test("l’import Snapshot fonctionne dans l’espace authentifié, y compris sur
 
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(page.locator("#auth-gate")).toBeHidden();
+  // On narrow viewports the sidebar is intentionally off-canvas until opened.
+  const mobileMenu = page.locator("#mobile-menu");
+  if (await mobileMenu.isVisible()) await mobileMenu.click();
   await page.locator('[data-view="snapshots"]').click();
   await expect(page.locator("#snapshot-form")).toBeVisible();
   await expect(page.locator("#snapshot-list")).toContainText("Aucun snapshot enregistré");

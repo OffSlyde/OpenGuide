@@ -64,3 +64,22 @@ Primary keys and unique constraints are defined in the table DDL. Notable observ
 6. Take a verified backup and define rollback/recovery before any production schema change.
 
 **No DDL, inserts, updates or deletes were executed during this audit.**
+
+## Follow-up audit — 2026-12-25
+
+A second read-only catalog inspection was performed against the current production D1 database. This addendum supersedes the earlier statement above that no migration ledger was present.
+
+- A `d1_migrations` table now exists.
+- Its recorded entries are `0002_workspace_sync_token.sql` and `0003_mission_runtime.sql`.
+- The production `missions` table does not yet contain `lease_token`, `lease_expires_at`, `last_heartbeat_at` or `recovery_count`.
+- The production `mission_steps` table does not yet contain `attempt_count`, `last_error_code` or `execution_key`.
+- Therefore `0004_mission_recovery.sql` remains pending in production.
+- No `ergavo_snapshots` table exists yet; `0005_ergavo_snapshots.sql` remains pending.
+- No application rows were selected. No DDL, inserts, updates or deletes were executed.
+
+The separate disposable D1 test database is not currently an exact production clone: it contains mission recovery columns and additional MFA tables, but has no `d1_migrations` ledger and no Snapshot table. It must not be treated as a reproducible staging baseline without reconciliation.
+
+A schema-only production fixture was added at `tests/fixtures/d1-production-schema-2026-12-25.sql`. It contains no application rows or secrets and is used only by automated tests. The new `tests/core/d1-production-migration-chain.test.mjs` test applies pending migrations 0004 and 0005 to that in-memory schema and checks the migration ledger sequence, expected columns, Snapshot ownership constraint and foreign-key integrity.
+
+This fixture is a test snapshot, not a production baseline migration and must never be applied to a live database.
+

@@ -74,12 +74,14 @@ A second read-only catalog inspection was performed against the current producti
 - The production `missions` table does not yet contain `lease_token`, `lease_expires_at`, `last_heartbeat_at` or `recovery_count`.
 - The production `mission_steps` table does not yet contain `attempt_count`, `last_error_code` or `execution_key`.
 - Therefore `0004_mission_recovery.sql` remains pending in production.
-- No `ergavo_snapshots` table exists yet; `0005_ergavo_snapshots.sql` remains pending.
+- No `ergavo_snapshots` table exists yet; `0007_ergavo_snapshots.sql` remains pending.
+- `0005_email_verification.sql` and `0006_totp_mfa.sql` are also pending in production; the separate security-test branch defines their exact contents.
+- The unified forward sequence is `0004_mission_recovery.sql`, `0005_email_verification.sql`, `0006_totp_mfa.sql`, then `0007_ergavo_snapshots.sql`.
 - No application rows were selected. No DDL, inserts, updates or deletes were executed.
 
 The separate disposable D1 test database is not currently an exact production clone: it contains mission recovery columns and additional MFA tables, but has no `d1_migrations` ledger and no Snapshot table. It must not be treated as a reproducible staging baseline without reconciliation.
 
-A schema-only production fixture was added at `tests/fixtures/d1-production-schema-2026-12-25.sql`. It contains no application rows or secrets and is used only by automated tests. The new `tests/core/d1-production-migration-chain.test.mjs` test applies pending migrations 0004 and 0005 to that in-memory schema and checks the migration ledger sequence, expected columns, Snapshot ownership constraint and foreign-key integrity.
+A schema-only production fixture was added at `tests/fixtures/d1-production-schema-2026-12-25.sql`. It contains no application rows or secrets and is used only by automated tests. The new `tests/core/d1-production-migration-chain.test.mjs` test applies pending migrations 0004 through 0007 to that in-memory schema and checks the migration ledger sequence, expected columns, Snapshot ownership constraint and foreign-key integrity.
 
 This fixture is a test snapshot, not a production baseline migration and must never be applied to a live database.
 

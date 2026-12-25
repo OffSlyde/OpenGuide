@@ -28,7 +28,7 @@ function createDatabase() {
   db.exec("PRAGMA foreign_keys = ON");
   db.exec("CREATE TABLE users (id TEXT PRIMARY KEY)");
   db.exec("INSERT INTO users (id) VALUES ('alice'), ('bob')");
-  db.exec(readFileSync(new URL("../../migrations/0005_ergavo_snapshots.sql", import.meta.url), "utf8"));
+  db.exec(readFileSync(new URL("../../migrations/0007_ergavo_snapshots.sql", import.meta.url), "utf8"));
   return db;
 }
 

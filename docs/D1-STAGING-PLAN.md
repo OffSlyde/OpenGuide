@@ -53,3 +53,16 @@ An iPhone test is not ready until all of these are true:
 4. The real Worker API passes authenticated Snapshot import, list, delete and cross-account isolation checks.
 
 No merge, production migration, production deployment, or live-data test is authorized by this document.
+
+## Deployed Worker metadata check
+
+A read-only Cloudflare metadata check of the currently deployed `openguide` Worker (latest inspected version 96) reported `bindings: []`; its runtime metadata also indicates direct asset serving. Do not assume that this deployed script is already running the backend API from this Git branch or has D1, rate-limiter or AI bindings.
+
+A real preview deployment therefore needs its own explicit binding setup at minimum:
+
+- `DB`: the approved isolated D1 database;
+- `CHAT_LIMITER`: required by Snapshot POST rate limiting;
+- `AUTH_LIMITER`: required by registration/login rate limiting;
+- static assets from `frontend/`.
+
+The `AI` binding is needed for chat and natural-language missions, but is not called by the Snapshot import flow. No binding has been added or changed.

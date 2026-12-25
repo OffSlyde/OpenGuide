@@ -11,6 +11,8 @@ globalThis.crypto ??= webcrypto;
 const ORIGIN = "https://openguide.7dwmf9z454.workers.dev";
 const MIGRATION = readFileSync(new URL("../../migrations/0003_mission_runtime.sql", import.meta.url), "utf8");
 const RECOVERY_MIGRATION = readFileSync(new URL("../../migrations/0004_mission_recovery.sql", import.meta.url), "utf8");
+const SNAPSHOT_MIGRATION = readFileSync(new URL("../../migrations/0007_ergavo_snapshots.sql", import.meta.url), "utf8");
+const PREVIEW_ORIGIN = "https://ergavo-preview.7dwmf9z454.workers.dev";
 
 class SQLiteD1 {
   constructor() {
@@ -28,6 +30,7 @@ class SQLiteD1 {
     `);
     this.raw.exec(MIGRATION);
     this.raw.exec(RECOVERY_MIGRATION);
+    this.raw.exec(SNAPSHOT_MIGRATION);
   }
   prepare(sql) {
     const db = this;
@@ -73,16 +76,17 @@ async function addUser(db, id, token) {
     .run("session-" + id, id, await sha256(token), new Date(Date.now() + 3600000).toISOString(), now);
 }
 
-function environment(db, aiRun) {
+function environment(db, aiRun, allowedOrigin) {
   return {
     DB: db,
+    ALLOWED_ORIGIN: allowedOrigin,
     CHAT_LIMITER: { async limit() { return { success: true }; } },
     AI: { async run(model, payload) { return aiRun(model, payload); } }
   };
 }
 
-function apiRequest(path, { method = "GET", token, body, key } = {}) {
-  const headers = { Origin: ORIGIN };
+function apiRequest(path, { method = "GET", token, body, key, origin = ORIGIN } = {}) {
+  const headers = { Origin: origin };
   if (token) headers.Cookie = "og_session=" + token;
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (key) headers["Idempotency-Key"] = key;
@@ -391,5 +395,79 @@ test("recovery failure event is persisted before the lease is released", async (
     assert.equal(failureEvent.from_status, "running");
     assert.equal(failureEvent.to_status, "failed");
     assert.deepEqual(JSON.parse(failureEvent.details_json), { errorCode: "PERSISTED_PLAN_INVALID" });
+  } finally { db.close(); }
+});
+
+test("preview origin is explicitly configurable without accepting the production origin", async () => {
+  const db = new SQLiteD1(), token = "session-preview-origin";
+  await addUser(db, "preview-user", token);
+  const env = environment(db, () => { throw new Error("AI must not be called"); }, PREVIEW_ORIGIN);
+  try {
+    const preview = await worker.fetch(apiRequest("/api/missions", { token, origin: PREVIEW_ORIGIN }), env);
+    assert.equal(preview.status, 200);
+    assert.equal(preview.headers.get("Access-Control-Allow-Origin"), PREVIEW_ORIGIN);
+    assert.equal(preview.headers.get("Access-Control-Allow-Credentials"), "true");
+
+    const production = await worker.fetch(apiRequest("/api/missions", { token, origin: ORIGIN }), env);
+    assert.equal(production.status, 403);
+
+    const preflight = await worker.fetch(new Request("https://ergavo-preview.workers.dev/api/missions", {
+      method: "OPTIONS", headers: { Origin: PREVIEW_ORIGIN }
+    }), env);
+    assert.equal(preflight.status, 204);
+    assert.equal(preflight.headers.get("Access-Control-Allow-Origin"), PREVIEW_ORIGIN);
+  } finally { db.close(); }
+});
+
+test("Snapshot Worker route persists only authenticated user-owned imports", async () => {
+  const db = new SQLiteD1();
+  const aliceToken = "snapshot-worker-alice";
+  const bobToken = "snapshot-worker-bob";
+  await addUser(db, "snapshot-alice", aliceToken);
+  await addUser(db, "snapshot-bob", bobToken);
+  const env = environment(db, () => { throw new Error("Snapshot import must not call AI"); });
+  const payload = {
+    url: "https://docs.example.org/guide",
+    title: "Guide documentaire",
+    text: "Contenu privé importé manuellement.",
+    metier: "administration",
+    permissionConfirmed: true,
+    permissionBasis: "Document rédigé par moi et autorisé à être conservé."
+  };
+  try {
+    const created = await worker.fetch(apiRequest("/api/snapshots", {
+      method: "POST", token: aliceToken, body: payload
+    }), env);
+    assert.equal(created.status, 201);
+    assert.equal(created.headers.get("Cache-Control"), "private, no-store, max-age=0");
+
+    const aliceList = await worker.fetch(apiRequest("/api/snapshots", { token: aliceToken }), env);
+    const bobList = await worker.fetch(apiRequest("/api/snapshots", { token: bobToken }), env);
+    assert.equal(aliceList.status, 200);
+    assert.equal(bobList.status, 200);
+    assert.equal(aliceList.headers.get("Cache-Control"), "private, no-store, max-age=0");
+    assert.equal((await json(aliceList)).snapshots.length, 1);
+    assert.equal((await json(bobList)).snapshots.length, 0);
+
+    const owner = db.raw.prepare("SELECT scope_key, owner_user_id, source_status FROM ergavo_snapshots").get();
+    assert.equal(owner.scope_key, "user:snapshot-alice");
+    assert.equal(owner.owner_user_id, "snapshot-alice");
+    assert.equal(owner.source_status, "unverified");
+  } finally { db.close(); }
+});
+
+test("invalid preview origin configuration falls back to the production origin", async () => {
+  const db = new SQLiteD1(), token = "session-invalid-preview-origin";
+  await addUser(db, "invalid-preview-user", token);
+  const env = environment(db, () => { throw new Error("AI must not be called"); }, "http://not-https.example/path");
+  try {
+    const production = await worker.fetch(apiRequest("/api/missions", { token, origin: ORIGIN }), env);
+    assert.equal(production.status, 200);
+    assert.equal(production.headers.get("Access-Control-Allow-Origin"), ORIGIN);
+
+    const invalid = await worker.fetch(apiRequest("/api/missions", {
+      token, origin: "http://not-https.example/path"
+    }), env);
+    assert.equal(invalid.status, 403);
   } finally { db.close(); }
 });

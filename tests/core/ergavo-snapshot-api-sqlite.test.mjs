@@ -69,8 +69,13 @@ test("Snapshot API persists private imports and isolates users through SQLite", 
 
     assert.equal(aliceCreate.status, 201);
     assert.equal(bobCreate.status, 201);
-    assert.equal(aliceCreate.body.snapshot.sourceStatus, "unverified");
-    assert.equal(bobCreate.body.snapshot.sourceStatus, "unverified");
+    const storedStatuses = db.prepare(
+      "SELECT snapshot_id, source_status FROM ergavo_snapshots ORDER BY snapshot_id"
+    ).all().map(row => ({ snapshot_id: row.snapshot_id, source_status: row.source_status }));
+    assert.deepEqual(storedStatuses, [
+      { snapshot_id: aliceCreate.body.snapshot.id, source_status: "unverified" },
+      { snapshot_id: bobCreate.body.snapshot.id, source_status: "unverified" }
+    ].sort((a, b) => a.snapshot_id.localeCompare(b.snapshot_id)));
 
     const aliceList = await handleSnapshotApi(request("GET"), { userId: "alice", repository: aliceRepo });
     const bobList = await handleSnapshotApi(request("GET"), { userId: "bob", repository: bobRepo });

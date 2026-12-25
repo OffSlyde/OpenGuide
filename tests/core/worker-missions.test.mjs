@@ -455,3 +455,19 @@ test("Snapshot Worker route persists only authenticated user-owned imports", asy
     assert.equal(owner.source_status, "unverified");
   } finally { db.close(); }
 });
+
+test("invalid preview origin configuration falls back to the production origin", async () => {
+  const db = new SQLiteD1(), token = "session-invalid-preview-origin";
+  await addUser(db, "invalid-preview-user", token);
+  const env = environment(db, () => { throw new Error("AI must not be called"); }, "http://not-https.example/path");
+  try {
+    const production = await worker.fetch(apiRequest("/api/missions", { token, origin: ORIGIN }), env);
+    assert.equal(production.status, 200);
+    assert.equal(production.headers.get("Access-Control-Allow-Origin"), ORIGIN);
+
+    const invalid = await worker.fetch(apiRequest("/api/missions", {
+      token, origin: "http://not-https.example/path"
+    }), env);
+    assert.equal(invalid.status, 403);
+  } finally { db.close(); }
+});

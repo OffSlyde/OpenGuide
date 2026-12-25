@@ -14,6 +14,7 @@
 The database named `openguide-migrations-test-20261224` is the closest existing staging candidate. A read-only `sqlite_master` comparison found:
 
 - It has the same production application tables except `d1_migrations`, which is absent.
+- The schema effects of migrations 0002 and 0003 are present too: `workspace_state.sync_token`, the mission runtime tables and their original indexes exist.
 - Its `missions`, `mission_steps` and `users` tables already contain the columns added by migrations 0004–0006.
 - It already has the indexes from migrations 0004–0006 and the `email_verification_tokens`, `mfa_login_challenges` and `mfa_recovery_codes` tables.
 - It does not yet have `ergavo_snapshots` or the two Snapshot indexes.

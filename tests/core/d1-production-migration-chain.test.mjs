@@ -10,7 +10,11 @@ function columns(db, table) {
   return db.prepare("PRAGMA table_info(" + table + ")").all().map(row => row.name);
 }
 
-test("production D1 schema accepts pending mission recovery and Snapshot migrations", () => {
+function tableExists(db, table) {
+  return Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table));
+}
+
+test("production D1 schema accepts the unified recovery, security and Snapshot migration sequence", () => {
   const db = new DatabaseSync(":memory:");
   try {
     db.exec(readFileSync(fixture, "utf8"));
@@ -19,10 +23,16 @@ test("production D1 schema accepts pending mission recovery and Snapshot migrati
       ["0002_workspace_sync_token.sql", "0003_mission_runtime.sql"]
     );
 
-    db.exec(migration("0004_mission_recovery.sql"));
-    db.prepare("INSERT INTO d1_migrations (name) VALUES (?)").run("0004_mission_recovery.sql");
-    db.exec(migration("0005_ergavo_snapshots.sql"));
-    db.prepare("INSERT INTO d1_migrations (name) VALUES (?)").run("0005_ergavo_snapshots.sql");
+    const orderedMigrations = [
+      "0004_mission_recovery.sql",
+      "0005_email_verification.sql",
+      "0006_totp_mfa.sql",
+      "0007_ergavo_snapshots.sql"
+    ];
+    for (const name of orderedMigrations) {
+      db.exec(migration(name));
+      db.prepare("INSERT INTO d1_migrations (name) VALUES (?)").run(name);
+    }
 
     for (const column of ["lease_token", "lease_expires_at", "last_heartbeat_at", "recovery_count"]) {
       assert.ok(columns(db, "missions").includes(column), "missions must contain " + column);
@@ -30,17 +40,19 @@ test("production D1 schema accepts pending mission recovery and Snapshot migrati
     for (const column of ["attempt_count", "last_error_code", "execution_key"]) {
       assert.ok(columns(db, "mission_steps").includes(column), "mission_steps must contain " + column);
     }
+    for (const column of ["email_verified_at", "email_verification_required", "totp_secret_ciphertext", "totp_enabled_at", "totp_last_step"]) {
+      assert.ok(columns(db, "users").includes(column), "users must contain " + column);
+    }
 
-    assert.ok(db.prepare(
-      "SELECT 1 FROM sqlite_master WHERE type='table' AND name='ergavo_snapshots'"
-    ).get());
+    for (const table of ["email_verification_tokens", "mfa_login_challenges", "mfa_recovery_codes", "ergavo_snapshots"]) {
+      assert.ok(tableExists(db, table), table + " must exist");
+    }
     assert.deepEqual(
       db.prepare("SELECT name FROM d1_migrations ORDER BY id").all().map(row => row.name),
       [
         "0002_workspace_sync_token.sql",
         "0003_mission_runtime.sql",
-        "0004_mission_recovery.sql",
-        "0005_ergavo_snapshots.sql"
+        ...orderedMigrations
       ]
     );
 

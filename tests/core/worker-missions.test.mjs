@@ -450,10 +450,8 @@ test("Snapshot Worker route persists only authenticated user-owned imports", asy
     assert.equal((await json(bobList)).snapshots.length, 0);
 
     const owner = db.raw.prepare("SELECT scope_key, owner_user_id, source_status FROM ergavo_snapshots").get();
-    assert.deepEqual(owner, {
-      scope_key: "user:snapshot-alice",
-      owner_user_id: "snapshot-alice",
-      source_status: "unverified"
-    });
+    assert.equal(owner.scope_key, "user:snapshot-alice");
+    assert.equal(owner.owner_user_id, "snapshot-alice");
+    assert.equal(owner.source_status, "unverified");
   } finally { db.close(); }
 });

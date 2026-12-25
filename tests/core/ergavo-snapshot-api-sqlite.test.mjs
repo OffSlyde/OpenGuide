@@ -69,24 +69,35 @@ test("Snapshot API persists private imports and isolates users through SQLite", 
 
     assert.equal(aliceCreate.status, 201);
     assert.equal(bobCreate.status, 201);
-    const storedStatuses = db.prepare(
-      "SELECT snapshot_id, source_status FROM ergavo_snapshots ORDER BY snapshot_id"
-    ).all().map(row => ({ snapshot_id: row.snapshot_id, source_status: row.source_status }));
-    assert.deepEqual(storedStatuses, [
-      { snapshot_id: aliceCreate.body.snapshot.id, source_status: "unverified" },
-      { snapshot_id: bobCreate.body.snapshot.id, source_status: "unverified" }
-    ].sort((a, b) => a.snapshot_id.localeCompare(b.snapshot_id)));
+    assert.equal(aliceCreate.body.snapshot.status, "created");
+    assert.equal(bobCreate.body.snapshot.status, "created");
+
+    // The ingest API deliberately returns a summary, not the database record ID.
+    // Resolve persisted IDs by the server-assigned per-user source and inspect stored trust state.
+    const storedRows = db.prepare(
+      "SELECT snapshot_id, source_id, source_status FROM ergavo_snapshots ORDER BY source_id"
+    ).all().map(row => ({
+      snapshot_id: row.snapshot_id,
+      source_id: row.source_id,
+      source_status: row.source_status
+    }));
+    assert.equal(storedRows.length, 2);
+    assert.deepEqual(storedRows.map(row => row.source_status), ["unverified", "unverified"]);
+    const aliceSnapshotId = storedRows.find(row => row.source_id === "manual-alice")?.snapshot_id;
+    const bobSnapshotId = storedRows.find(row => row.source_id === "manual-bob")?.snapshot_id;
+    assert.ok(aliceSnapshotId);
+    assert.ok(bobSnapshotId);
 
     const aliceList = await handleSnapshotApi(request("GET"), { userId: "alice", repository: aliceRepo });
     const bobList = await handleSnapshotApi(request("GET"), { userId: "bob", repository: bobRepo });
     assert.equal(aliceList.body.snapshots.length, 1);
     assert.equal(bobList.body.snapshots.length, 1);
     assert.equal(aliceList.body.snapshots[0].text.length, 240);
-    assert.equal(aliceList.body.snapshots[0].id, aliceCreate.body.snapshot.id);
-    assert.equal(bobList.body.snapshots[0].id, bobCreate.body.snapshot.id);
+    assert.equal(aliceList.body.snapshots[0].id, aliceSnapshotId);
+    assert.equal(bobList.body.snapshots[0].id, bobSnapshotId);
 
     const aliceDelete = await handleSnapshotApi(
-      request("DELETE", undefined, "/api/snapshots/" + encodeURIComponent(aliceCreate.body.snapshot.id)),
+      request("DELETE", undefined, "/api/snapshots/" + encodeURIComponent(aliceSnapshotId)),
       { userId: "alice", repository: aliceRepo }
     );
     assert.equal(aliceDelete.status, 200);
@@ -95,7 +106,7 @@ test("Snapshot API persists private imports and isolates users through SQLite", 
     const bobAfterDelete = await handleSnapshotApi(request("GET"), { userId: "bob", repository: bobRepo });
     assert.equal(aliceAfterDelete.body.snapshots.length, 0);
     assert.equal(bobAfterDelete.body.snapshots.length, 1);
-    assert.equal(bobAfterDelete.body.snapshots[0].id, bobCreate.body.snapshot.id);
+    assert.equal(bobAfterDelete.body.snapshots[0].id, bobSnapshotId);
   } finally {
     db.close();
   }

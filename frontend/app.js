@@ -1052,6 +1052,14 @@ document.addEventListener("DOMContentLoaded", () => {
     },1200);
   }
   async function activateAccount(user){
+    const cachedOwner=localStorage.getItem(WORKSPACE_OWNER_KEY);
+    const hasUnclaimedLocalWorkspace=!cachedOwner&&(projects.length>0||documents.length>0||workspaceDeletions.length>0);
+    if(hasUnclaimedLocalWorkspace&&!window.confirm("Des documents ou projets locaux ne sont associés à aucun compte. Voulez-vous les rattacher à ce compte et les synchroniser ? Choisissez Annuler pour conserver ces données sur cet appareil sans les transférer.")){
+      try{await apiRequest("/auth/logout",{method:"POST",body:"{}"});}catch{}
+      accountUser=null;cloudReady=false;workspaceRevision=0;authGate.hidden=false;logoutButton.hidden=true;
+      setAuthMessage("Connexion annulée. Vos documents locaux sont conservés sur cet appareil et n’ont pas été transférés.");
+      return;
+    }
     accountUser=user;
     try{const result=await apiRequest("/profile");applyProfile(result.profile);}catch(error){notify("Impossible de charger le profil : "+error.message);}
     profileMeta.textContent="Compte connecté";

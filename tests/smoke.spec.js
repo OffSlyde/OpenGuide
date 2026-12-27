@@ -81,3 +81,55 @@ test("le mode preview conserve les appels API sur sa propre origine", async ({ p
   expect(bases.production).toBe("https://openguide-api.7dwmf9z454.workers.dev/api");
   expect(bases.insecurePreview).toBe("https://openguide-api.7dwmf9z454.workers.dev/api");
 });
+
+test("un changement de compte ne synchronise jamais le cache local du compte précédent", async ({ page }) => {
+  let syncedWorkspace = null;
+  await page.addInitScript(() => {
+    localStorage.setItem("openguide.workspace.owner.v1", "user-previous");
+    localStorage.setItem("openguide.documents.v1", JSON.stringify([{
+      id: "old-private-doc", title: "Document privé ancien compte",
+      body: "Contenu qui ne doit jamais être transféré.", updatedAt: Date.now()
+    }]));
+    localStorage.setItem("openguide.projects.v1", JSON.stringify([]));
+  });
+  await page.route("**/api/**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname;
+    const cors = {
+      "Access-Control-Allow-Origin": request.headers().origin || "http://127.0.0.1:4173",
+      "Access-Control-Allow-Credentials": "true",
+      "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type",
+      "Vary": "Origin",
+      "Content-Type": "application/json"
+    };
+    if (request.method() === "OPTIONS") {
+      await route.fulfill({ status: 204, headers: cors });
+      return;
+    }
+    if (path.endsWith("/auth/me")) {
+      await route.fulfill({ status: 401, headers: cors, body: JSON.stringify({ error: "Connexion requise." }) });
+    } else if (path.endsWith("/auth/login")) {
+      await route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ user: { id: "user-new", email: "new@example.test" } }) });
+    } else if (path.endsWith("/profile")) {
+      await route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ profile: {} }) });
+    } else if (path.endsWith("/workspace") && request.method() === "GET") {
+      await route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ revision: 0, projects: [], documents: [], deletions: [] }) });
+    } else if (path.endsWith("/workspace/sync") && request.method() === "PUT") {
+      syncedWorkspace = request.postDataJSON();
+      await route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ revision: 1 }) });
+    } else {
+      await route.fulfill({ status: 200, headers: cors, body: JSON.stringify({}) });
+    }
+  });
+
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.locator("#auth-email").fill("new@example.test");
+  await page.locator("#auth-password").fill("ExamplePassword1!");
+  await page.locator("#auth-submit").click();
+  await expect.poll(() => syncedWorkspace).not.toBeNull();
+  expect(syncedWorkspace.documents).toEqual([]);
+  expect(syncedWorkspace.projects).toEqual([]);
+  await expect(page.locator("#auth-gate")).toBeHidden();
+});

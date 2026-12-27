@@ -1,0 +1,41 @@
+# ERGAVO Snapshot preview only.
+# Deploy manually only after the test D1 migration ledger is reconciled and 0007 is applied.
+# This configuration targets the isolated test database, never production.
+
+name = "ergavo-preview"
+main = "backend/worker.js"
+compatibility_date = "2026-12-17"
+workers_dev = true
+
+[vars]
+ALLOWED_ORIGIN = "https://ergavo-preview.7dwmf9z454.workers.dev"
+
+[assets]
+directory = "./frontend"
+binding = "ASSETS"
+run_worker_first = ["/api", "/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "openguide-migrations-test-20261224"
+database_id = "bc01eb50-c92a-433c-b895-2daab927d6fa"
+migrations_dir = "migrations"
+
+# These namespaces were checked against the three Workers currently in the account.
+# Production uses 83001/83002; preview uses distinct IDs 83003/83004.
+[[ratelimits]]
+name = "AUTH_LIMITER"
+namespace_id = "83003"
+[ratelimits.simple]
+limit = 5
+period = 60
+
+[[ratelimits]]
+name = "CHAT_LIMITER"
+namespace_id = "83004"
+[ratelimits.simple]
+limit = 20
+period = 60
+
+# Deliberately no Workers AI binding: this preview validates authentication and
+# manual Snapshot import only, avoiding AI usage/costs. Chat and AI missions are out of scope.

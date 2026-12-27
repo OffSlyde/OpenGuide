@@ -3,7 +3,7 @@ name: OpenGuide browser smoke tests
 
 on:
   push:
-    branches: [main, feat/mission-recovery-runtime]
+    branches: [main, feat/mission-recovery-runtime, feat/isolated-preview-worker-origin]
     paths:
       - "backend/**"
       - "migrations/**"
@@ -12,6 +12,7 @@ on:
       - "playwright.config.js"
       - "package.json"
       - ".github/workflows/**"
+      - "wrangler.preview.toml"
   pull_request:
     # Run for stacked feature PRs too, not only the original integration branches.
     paths:
@@ -61,3 +62,18 @@ jobs:
             test-results/
             playwright-report/
           if-no-files-found: ignore
+
+  deploy-preview:
+    name: Deploy isolated Cloudflare preview
+    needs: browser-smoke
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feat/isolated-preview-worker-origin'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+      - name: Déployer uniquement la prévisualisation isolée
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: d29f0d18aa3535fba41119af37c0fca3
+          command: deploy --config wrangler.preview.toml

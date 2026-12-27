@@ -133,3 +133,61 @@ test("un changement de compte ne synchronise jamais le cache local du compte pr�
   expect(syncedWorkspace.projects).toEqual([]);
   await expect(page.locator("#auth-gate")).toBeHidden();
 });
+
+
+test("les documents locaux sans propriétaire ne sont pas transférés sans confirmation", async ({ page }) => {
+  let syncCount = 0;
+  let logoutCount = 0;
+  await page.addInitScript(() => {
+    localStorage.removeItem("openguide.workspace.owner.v1");
+    localStorage.setItem("openguide.documents.v1", JSON.stringify([{
+      id: "legacy-local-doc", title: "Ancien document local",
+      body: "Contenu à conserver.", updatedAt: Date.now()
+    }]));
+    localStorage.setItem("openguide.projects.v1", JSON.stringify([]));
+  });
+  page.on("dialog", dialog => dialog.dismiss());
+  await page.route("**/api/**", async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const cors = {
+      "Access-Control-Allow-Origin": request.headers().origin || "http://127.0.0.1:4173",
+      "Access-Control-Allow-Credentials": "true",
+      "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type",
+      "Vary": "Origin",
+      "Content-Type": "application/json"
+    };
+    if (request.method() === "OPTIONS") {
+      await route.fulfill({ status: 204, headers: cors });
+    } else if (path.endsWith("/auth/me")) {
+      await route.fulfill({ status: 401, headers: cors, body: JSON.stringify({ error: "Connexion requise." }) });
+    } else if (path.endsWith("/auth/login")) {
+      await route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ user: { id: "user-new", email: "new@example.test" } }) });
+    } else if (path.endsWith("/auth/logout")) {
+      logoutCount += 1;
+      await route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ ok: true }) });
+    } else if (path.endsWith("/workspace/sync") && request.method() === "PUT") {
+      syncCount += 1;
+      await route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ revision: 1 }) });
+    } else {
+      await route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ profile: {}, revision: 0, projects: [], documents: [], deletions: [] }) });
+    }
+  });
+
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.locator("#auth-email").fill("new@example.test");
+  await page.locator("#auth-password").fill("ExamplePassword1!");
+  await page.locator("#auth-submit").click();
+  await expect(page.locator("#auth-message")).toContainText("Connexion annulée");
+  expect(syncCount).toBe(0);
+  expect(logoutCount).toBe(1);
+  const localState = await page.evaluate(() => ({
+    owner: localStorage.getItem("openguide.workspace.owner.v1"),
+    documents: JSON.parse(localStorage.getItem("openguide.documents.v1") || "[]")
+  }));
+  expect(localState.owner).toBeNull();
+  expect(localState.documents).toHaveLength(1);
+  expect(localState.documents[0].id).toBe("legacy-local-doc");
+  await expect(page.locator("#auth-gate")).toBeVisible();
+});

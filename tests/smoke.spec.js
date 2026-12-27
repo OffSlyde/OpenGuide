@@ -32,7 +32,7 @@ test("l'espace de connexion OpenGuide se charge", async ({ page }) => {
   await expect(page.locator("#auth-gate")).toBeVisible();
   await expect(page.locator("#auth-form")).toBeVisible();
   await expect(page.locator("#auth-email")).toHaveAttribute("type", "email");
-  await expect(page.locator("#auth-password")).toHaveAttribute("minlength", "12");
+  await expect(page.locator("#auth-password")).toHaveAttribute("minlength", "8");
   await expect(page.locator('[data-auth-mode="login"]')).toBeVisible();
   await expect(page.locator('[data-auth-mode="register"]')).toBeVisible();
 
@@ -47,6 +47,18 @@ test("le formulaire d'inscription affiche les bons libellés", async ({ page }) 
   await expect(page.locator("#auth-title")).toHaveText("Créez votre espace professionnel.");
   await expect(page.locator("#auth-submit")).toContainText("Créer mon compte");
   await expect(page.locator("#auth-password")).toHaveAttribute("autocomplete", "new-password");
+  await expect(page.locator("#password-rules")).toBeVisible();
+  for (const rule of ["length", "uppercase", "lowercase", "number", "special"]) {
+    await expect(page.locator('[data-password-rule="'+rule+'"]')).toHaveClass(/missing/);
+  }
+  await page.locator("#auth-password").fill("Ergavo");
+  await expect(page.locator('[data-password-rule="uppercase"]')).toHaveClass(/valid/);
+  await expect(page.locator('[data-password-rule="lowercase"]')).toHaveClass(/valid/);
+  await expect(page.locator('[data-password-rule="length"]')).toHaveClass(/missing/);
+  await page.locator("#auth-password").fill("Ergavo2026!");
+  for (const rule of ["length", "uppercase", "lowercase", "number", "special"]) {
+    await expect(page.locator('[data-password-rule="'+rule+'"]')).toHaveClass(/valid/);
+  }
 });
 
 test("le mode preview conserve les appels API sur sa propre origine", async ({ page }) => {

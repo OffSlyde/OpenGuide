@@ -38,10 +38,16 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   navItems.forEach(item => item.addEventListener("click", () => navigate(item.dataset.view)));
   document.querySelectorAll("[data-go]").forEach(button => button.addEventListener("click", () => navigate(button.dataset.go)));
-  document.querySelector("#mobile-menu")?.addEventListener("click", () => sidebar.classList.toggle("open"));
-  document.addEventListener("click", event => {
-    if (window.innerWidth <= 760 && sidebar.classList.contains("open") && !sidebar.contains(event.target) && !event.target.closest("#mobile-menu")) sidebar.classList.remove("open");
-  });
+  const mobileMenuButton=document.querySelector("#mobile-menu");
+  const mobileNavBackdrop=document.querySelector("#mobile-nav-backdrop");
+  function setMobileMenuOpen(open){
+    sidebar.classList.toggle("open",open);
+    if(mobileNavBackdrop)mobileNavBackdrop.hidden=!open;
+    mobileMenuButton?.setAttribute("aria-expanded",String(open));
+  }
+  mobileMenuButton?.setAttribute("aria-expanded","false");
+  mobileMenuButton?.addEventListener("click",()=>setMobileMenuOpen(!sidebar.classList.contains("open")));
+  mobileNavBackdrop?.addEventListener("click",()=>setMobileMenuOpen(false));
 
   // Assistant IA — conserve l'API existante.
   const form = document.querySelector("#chat-form");

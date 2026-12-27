@@ -20,7 +20,7 @@ class SQLiteD1 {
     this.raw.exec("PRAGMA foreign_keys = ON;");
     this.raw.exec(`
       CREATE TABLE users (
-        id TEXT PRIMARY KEY, email TEXT NOT NULL, created_at TEXT NOT NULL,
+        id TEXT PRIMARY KEY, email TEXT NOT NULL, password_hash TEXT, created_at TEXT NOT NULL,
         first_name TEXT, last_name TEXT, display_name TEXT, profession TEXT, bio TEXT
       );
       CREATE TABLE sessions (
@@ -79,6 +79,7 @@ async function addUser(db, id, token) {
 function environment(db, aiRun, allowedOrigin) {
   return {
     DB: db,
+    AUTH_LIMITER: { async limit() { return { success: true }; } },
     ALLOWED_ORIGIN: allowedOrigin,
     CHAT_LIMITER: { async limit() { return { success: true }; } },
     AI: { async run(model, payload) { return aiRun(model, payload); } }
@@ -96,6 +97,58 @@ function apiRequest(path, { method = "GET", token, body, key, origin = ORIGIN } 
 }
 
 async function json(response) { return response.json(); }
+
+test("registration enforces every password complexity rule on the server", async () => {
+  const db = new SQLiteD1();
+  const env = environment(db, () => { throw new Error("Registration must not call AI"); });
+  const base = {
+    email: "new-user@example.test",
+    firstName: "Test",
+    lastName: "User",
+    displayName: "Test User",
+    profession: "Tester"
+  };
+  const invalidPasswords = [
+    "shortA1!",       // fewer than 8 characters
+    "ergavo2026!",    // missing uppercase
+    "ERGAVO2026!",    // missing lowercase
+    "Ergavoaaaa!",    // missing digit
+    "Ergavo2026"      // missing special character
+  ];
+  try {
+    for (const password of invalidPasswords) {
+      const response = await worker.fetch(apiRequest("/api/auth/register", {
+        method: "POST", body: { ...base, password }
+      }), env);
+      assert.equal(response.status, 400, `Expected rejection for password: ${password}`);
+      assert.match((await json(response)).error, /8 caractères.*majuscule.*minuscule.*chiffre.*caractère spécial/i);
+    }
+    assert.equal(db.raw.prepare("SELECT COUNT(*) AS count FROM users").get().count, 0);
+  } finally { db.close(); }
+});
+
+test("registration accepts a password satisfying all five rules", async () => {
+  const db = new SQLiteD1();
+  const env = environment(db, () => { throw new Error("Registration must not call AI"); });
+  try {
+    const response = await worker.fetch(apiRequest("/api/auth/register", {
+      method: "POST",
+      body: {
+        email: "valid-user@example.test",
+        firstName: "Test",
+        lastName: "User",
+        displayName: "Test User",
+        profession: "Tester",
+        password: "Ergavo2026!"
+      }
+    }), env);
+    assert.equal(response.status, 201);
+    assert.match(response.headers.get("Set-Cookie") || "", /og_session=.*HttpOnly; Secure/);
+    const user = db.raw.prepare("SELECT password_hash FROM users WHERE email=?").get("valid-user@example.test");
+    assert.ok(user?.password_hash);
+    assert.equal(db.raw.prepare("SELECT COUNT(*) AS count FROM sessions").get().count, 1);
+  } finally { db.close(); }
+});
 
 test("mission endpoints require an authenticated session", async () => {
   const db = new SQLiteD1();

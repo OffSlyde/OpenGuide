@@ -31,7 +31,7 @@ function corsHeaders(origin) {
   };
 }
 function response(request,data,status=200,extra={}) {
-  const origin = request.headers.get("Origin") || ORIGIN;
+  const origin = request.headers.get("Origin") || new URL(request.url).origin;
   return json(data,status,{...corsHeaders(origin),...extra});
 }
 function cookie(name,value,age) { return name+"="+value+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age="+age; }
@@ -329,10 +329,13 @@ async function workspaceRoute(request,env,path) {
 export default {
   async fetch(request,env) {
     const origin=request.headers.get("Origin");
+    const requestOrigin=new URL(request.url).origin;
     const allowedOrigin=getAllowedOrigin(env);
     const cors=corsHeaders(allowedOrigin);
     if(request.method==="OPTIONS")return origin===allowedOrigin?new Response(null,{status:204,headers:cors}):new Response(null,{status:403});
-    if(origin!==allowedOrigin)return json({error:"Origine non autorisée."},403);
+    if(origin ? origin!==allowedOrigin : requestOrigin!==allowedOrigin)return json({error:"Origine non autorisée."},403);
+    const fetchSite=request.headers.get("Sec-Fetch-Site");
+    if(!origin && fetchSite && !["same-origin","none"].includes(fetchSite))return json({error:"Origine non autorisée."},403);
     const url=new URL(request.url),path=url.pathname;
     try {
       const auth=await authRoute(request,env,path);if(auth)return auth;

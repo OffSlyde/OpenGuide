@@ -179,7 +179,7 @@ test("les documents locaux sans propriétaire ne sont pas transférés sans conf
   await page.locator("#auth-email").fill("new@example.test");
   await page.locator("#auth-password").fill("ExamplePassword1!");
   await page.locator("#auth-submit").click();
-  await expect(page.locator("#auth-message")).toContainText("Connexion annulée");
+  await expect(page.locator("#auth-status")).toContainText("Connexion annulée");
   expect(syncCount).toBe(0);
   expect(logoutCount).toBe(1);
   const localState = await page.evaluate(() => ({

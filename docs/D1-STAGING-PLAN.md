@@ -67,3 +67,38 @@ A real preview deployment therefore needs its own explicit binding setup at mini
 - static assets from `frontend/`.
 
 The `AI` binding is needed for chat and natural-language missions, but is not called by the Snapshot import flow. No binding has been added or changed.
+
+## Proposed reconciliation for the existing test D1 (not executed)
+
+The read-only schema audit supports a lower-risk path than replaying migrations 0002–0006:
+
+1. Verify again immediately before any write that all expected 0002–0006 schema objects still exist and that `ergavo_snapshots` does not.
+2. Create the migration ledger using the exact table definition observed in production.
+3. Seed ledger entries for 0002–0006 in ascending order. These entries record the reconciliation time, not the historical time at which the pre-existing schema changes were originally made.
+4. Apply only `0007_ergavo_snapshots.sql` using the migration runner.
+5. Verify the resulting ledger, Snapshot table, both Snapshot indexes, owner/scope constraints, and foreign-key integrity. Do not select application rows.
+
+The ledger creation/seed statement prepared for review is:
+
+```sql
+-- TEST DATABASE ONLY. Never execute against production.
+-- Run only after a fresh schema-only preflight and explicit authorization.
+CREATE TABLE d1_migrations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT UNIQUE,
+  applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+INSERT INTO d1_migrations (name) VALUES
+  ('0002_workspace_sync_token.sql'),
+  ('0003_mission_runtime.sql'),
+  ('0004_mission_recovery.sql'),
+  ('0005_email_verification.sql'),
+  ('0006_totp_mfa.sql');
+```
+
+This statement is intentionally not an automatic migration and has not been run. If any expected column, table, or index is missing or differs, stop rather than seeding the ledger. The Snapshot migration 0007 must be applied separately after the ledger has been verified. A schema-only export and recovery/rollback plan are still required before the write.
+
+### Why not replay 0002–0006?
+
+The current test database already has the schema effects of those migrations. Replaying `ALTER TABLE` operations would fail on existing columns and could leave an ambiguous migration state. Seeding the ledger is appropriate only after a fresh schema comparison proves that the effects are complete and compatible.

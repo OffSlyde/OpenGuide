@@ -1,5 +1,13 @@
 /* OpenGuide — prototype de l'espace de travail */
-const API_URL = "https://openguide-api.7dwmf9z454.workers.dev/api/chat";
+const PRODUCTION_API_BASE = "https://openguide-api.7dwmf9z454.workers.dev/api";
+const PREVIEW_HOST = "ergavo-preview.7dwmf9z454.workers.dev";
+function resolveApiBase(hostname, origin) {
+  return hostname === PREVIEW_HOST && origin.startsWith("https://")
+    ? origin + "/api"
+    : PRODUCTION_API_BASE;
+}
+const API_BASE = resolveApiBase(window.location.hostname, window.location.origin);
+const API_URL = API_BASE + "/chat";
 const MAX_HISTORY = 12;
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 const DOC_KEY = "openguide.documents.v1";
@@ -695,7 +703,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
   // Compte utilisateur et synchronisation multi-appareils.
-  const AUTH_URL="https://openguide-api.7dwmf9z454.workers.dev/api";
+  const AUTH_URL=API_BASE;
   const authGate=document.querySelector("#auth-gate");
   const directLogin=new URLSearchParams(window.location.search).get("connexion")==="1";
   if(directLogin&&authGate){authGate.hidden=false;document.title="Connexion — OpenGuide";}

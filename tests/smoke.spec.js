@@ -191,3 +191,41 @@ test("les documents locaux sans propriétaire ne sont pas transférés sans conf
   expect(localState.documents[0].id).toBe("legacy-local-doc");
   await expect(page.locator("#auth-gate")).toBeVisible();
 });
+
+
+test("la mise en page reste dans la largeur visible sur les formats mobiles et desktop", async ({ page }) => {
+  const viewports = [
+    { width: 320, height: 640 },
+    { width: 360, height: 800 },
+    { width: 375, height: 812 },
+    { width: 390, height: 844 },
+    { width: 393, height: 852 }, // iPhone 15 Pro
+    { width: 430, height: 932 },
+    { width: 768, height: 1024 },
+    { width: 1024, height: 768 },
+    { width: 1440, height: 900 }
+  ];
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.evaluate(() => {
+    document.querySelector("#auth-gate")?.setAttribute("hidden", "");
+    document.querySelector("#app-shell")?.style.setProperty("display", "block", "important");
+  });
+  for (const viewport of viewports) {
+    await page.setViewportSize(viewport);
+    const layout = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      document: document.documentElement.scrollWidth,
+      body: document.body.scrollWidth,
+      title: (() => {
+        const node = document.querySelector("#view-overview h1");
+        if (!node) return null;
+        const rect = node.getBoundingClientRect();
+        return { left: Math.round(rect.left), right: Math.round(rect.right), width: Math.round(rect.width) };
+      })()
+    }));
+    expect(layout.document, `Débordement horizontal à ${viewport.width}px`).toBeLessThanOrEqual(layout.viewport);
+    expect(layout.body, `Débordement du body à ${viewport.width}px`).toBeLessThanOrEqual(layout.viewport);
+    expect(layout.title?.left ?? 0, `Titre coupé à gauche à ${viewport.width}px`).toBeGreaterThanOrEqual(0);
+    expect(layout.title?.right ?? viewport.width, `Titre coupé à droite à ${viewport.width}px`).toBeLessThanOrEqual(viewport.width + 1);
+  }
+});

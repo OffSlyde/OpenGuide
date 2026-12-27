@@ -33,7 +33,7 @@ document.addEventListener("DOMContentLoaded", () => {
     navItems.forEach(item => item.classList.toggle("active", item.dataset.view === name));
     const active = navItems.find(item => item.dataset.view === name);
     sectionName.textContent = active ? active.querySelector("span:nth-child(2)")?.textContent || "ERGAVO" : "ERGAVO";
-    sidebar.classList.remove("open");
+    setMobileMenuOpen(false);
     window.scrollTo({top:0,behavior:"smooth"});
   }
   navItems.forEach(item => item.addEventListener("click", () => navigate(item.dataset.view)));
@@ -1097,7 +1097,7 @@ document.addEventListener("DOMContentLoaded", () => {
     cloudReady=true;
     await syncWorkspace();
     navigate("overview");
-    sidebar.classList.remove("open");
+    setMobileMenuOpen(false);
     authGate.hidden=true;
     await loadOrganization();
     await loadSnapshots();

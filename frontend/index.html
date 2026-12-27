@@ -31,7 +31,7 @@
         <label for="auth-email">Adresse e-mail</label><input id="auth-email" type="email" autocomplete="email" maxlength="254" required placeholder="vous@exemple.fr">
         <label for="auth-password">Mot de passe</label><input id="auth-password" type="password" autocomplete="current-password" minlength="8" maxlength="128" required placeholder="Votre mot de passe" aria-describedby="auth-password-help password-rules">
         <p id="auth-password-help" class="auth-help">Votre mot de passe doit respecter les 5 critères suivants :</p>
-        <ul id="password-rules" class="password-rules" aria-live="polite" aria-label="Critères du mot de passe">
+        <ul id="password-rules" class="password-rules" aria-live="polite" aria-label="Critères du mot de passe" hidden>
           <li data-password-rule="length" class="missing"><span aria-hidden="true">○</span><span>8 caractères minimum</span></li>
           <li data-password-rule="uppercase" class="missing"><span aria-hidden="true">○</span><span>1 lettre majuscule</span></li>
           <li data-password-rule="lowercase" class="missing"><span aria-hidden="true">○</span><span>1 lettre minuscule</span></li>

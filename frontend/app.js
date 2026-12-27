@@ -1105,6 +1105,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }catch(error){setAuthMessage(error.message,true);}
     finally{authSubmit.disabled=false;}
   });
+  document.querySelector("#settings-logout")?.addEventListener("click",()=>logoutButton.click());
   logoutButton.addEventListener("click",async()=>{
     try{await apiRequest("/auth/logout",{method:"POST",body:"{}"});}catch{}
     cloudReady=false;accountUser=null;workspaceRevision=0;organizationData=null;authGate.hidden=false;profileName.textContent="Mon espace";profileMeta.textContent="Session locale";logoutButton.hidden=true;setAuthMode("login");notify("Vous êtes déconnecté.");

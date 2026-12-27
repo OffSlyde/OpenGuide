@@ -733,10 +733,10 @@ document.addEventListener("DOMContentLoaded", () => {
   function setAuthMessage(message,isError=false){authStatus.textContent=message;authStatus.classList.toggle("error",isError);}
   const passwordRuleChecks = {
     length: value => value.length >= 8,
-    uppercase: value => /\\p{Lu}/u.test(value),
-    lowercase: value => /\\p{Ll}/u.test(value),
-    number: value => /\\p{N}/u.test(value),
-    special: value => /[\\p{P}\\p{S}]/u.test(value)
+    uppercase: value => /\p{Lu}/u.test(value),
+    lowercase: value => /\p{Ll}/u.test(value),
+    number: value => /\p{N}/u.test(value),
+    special: value => /[\p{P}\p{S}]/u.test(value)
   };
   function passwordMeetsPolicy(value){
     return Object.values(passwordRuleChecks).every(check => check(value));

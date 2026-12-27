@@ -1061,6 +1061,8 @@ document.addEventListener("DOMContentLoaded", () => {
     workspaceRevision=Number.isInteger(remote.revision)?remote.revision:0;
     const serverProjects=(remote.projects||[]).map(normalizeProject);
     const serverDocuments=(remote.documents||[]).map(normalizeDocument);
+    // Vérifier le propriétaire AVANT de lire le cache local : un cache d'un autre compte
+    // ne doit jamais être fusionné dans l'espace du compte qui vient de se connecter.
     const cachedOwner=localStorage.getItem(WORKSPACE_OWNER_KEY);
     if(cachedOwner&&cachedOwner!==user.id){
       clearLocalWorkspaceCache();

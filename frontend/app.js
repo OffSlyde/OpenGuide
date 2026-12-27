@@ -251,7 +251,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if(prompt.length<10){draftStatus.textContent="Décris un peu plus précisément le document souhaité.";return;}
     generateDraftButton.disabled=true;draftStatus.textContent="OpenGuide prépare ton brouillon…";
     try{
-      const answer=await fetch("https://openguide-api.7dwmf9z454.workers.dev/api/chat",{
+      const answer=await fetch(API_URL,{
         method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},
         body:JSON.stringify({messages:[
           {role:"user",content:"Tu es le rédacteur professionnel d’OpenGuide. Prépare un brouillon de document directement exploitable, en français, avec un titre clair, des sections structurées et des listes ou tableaux Markdown si utiles. N’invente jamais de noms, dates, chiffres, références légales, résultats ou faits absents de la demande. Pour toute information manquante, laisse un champ explicite entre crochets, par exemple [À compléter]. Distingue les faits des hypothèses. Ne prétends pas qu’un document est juridiquement, comptablement ou techniquement validé. Demande : "+prompt}
@@ -428,7 +428,7 @@ document.addEventListener("DOMContentLoaded", () => {
     aiEditDescription.textContent="L’IA prépare une proposition…";aiEditPanel.hidden=false;aiEditResult.value="";
     const instructions={rewrite:"Reformule le passage pour le rendre plus clair et professionnel, sans changer le sens.",correct:"Corrige l’orthographe, la grammaire et la ponctuation sans modifier le fond.",expand:"Développe le passage de façon utile sans inventer de faits. Marque les informations manquantes entre crochets.",shorten:"Raccourcis le passage en conservant toutes les informations importantes.",custom};
     try{
-      const res=await fetch("https://openguide-api.7dwmf9z454.workers.dev/api/chat",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:[{role:"user",content:"Tu es un éditeur professionnel. Applique strictement cette consigne : "+instructions[kind]+". Renvoie uniquement le texte modifié, sans introduction, commentaire ni guillemets. Ne crée aucun fait, nom, chiffre, date ou référence absent du texte.\n\nTexte à modifier :\n"+context}]})});
+      const res=await fetch(API_URL,{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:[{role:"user",content:"Tu es un éditeur professionnel. Applique strictement cette consigne : "+instructions[kind]+". Renvoie uniquement le texte modifié, sans introduction, commentaire ni guillemets. Ne crée aucun fait, nom, chiffre, date ou référence absent du texte.\n\nTexte à modifier :\n"+context}]})});
       const data=await res.json();if(!res.ok)throw new Error(data.error||"La demande a échoué.");
       pendingAiEdit={start,end,original:context,whole:!selected.trim(),source:fullText};
       aiEditResult.value=(data.answer||"").trim();if(!aiEditResult.value)throw new Error("Aucune proposition reçue.");

@@ -57,16 +57,27 @@ No merge, production migration, production deployment, or live-data test is auth
 
 ## Deployed Worker metadata check
 
-A read-only Cloudflare metadata check of the currently deployed `openguide` Worker (latest inspected version 96) reported `bindings: []`; its runtime metadata also indicates direct asset serving. Do not assume that this deployed script is already running the backend API from this Git branch or has D1, rate-limiter or AI bindings.
+Read-only Cloudflare metadata checks found three existing Workers:
 
-A real preview deployment therefore needs its own explicit binding setup at minimum:
+- `openguide`: static assets only, no runtime bindings; latest inspected version 96.
+- `openguide-api`: the active API Worker is bound to the **production D1** database and Workers AI. Its rate-limit namespaces are `83001` (AUTH_LIMITER) and `83002` (CHAT_LIMITER). Never reuse this Worker or its production D1 binding for preview.
+- `openguide-mfa-sandbox`: a separate MFA sandbox bound to the other test D1 database and an encryption secret; it is not the Snapshot staging database.
 
-- `DB`: the approved isolated D1 database;
-- `CHAT_LIMITER`: required by Snapshot POST rate limiting;
-- `AUTH_LIMITER`: required by registration/login rate limiting;
-- static assets from `frontend/`.
+The account's current Worker list was checked before choosing separate preview rate-limit namespace IDs. No existing Worker binding or deployment was changed.
 
-The `AI` binding is needed for chat and natural-language missions, but is not called by the Snapshot import flow. No binding has been added or changed.
+## Prepared preview configuration
+
+`wrangler.preview.toml` now describes a separate `ergavo-preview` Worker:
+
+- `DB`: only the existing `openguide-migrations-test-20261224` D1 test database.
+- `AUTH_LIMITER` / `CHAT_LIMITER`: separate namespaces `83003` and `83004`, distinct from production's 83001/83002.
+- `ALLOWED_ORIGIN`: the preview Worker's exact HTTPS origin.
+- Static assets from `frontend/`; only `/api` and `/api/*` are sent through the Worker first.
+- No Workers AI binding is configured, so the preview is limited to authentication and manual Snapshot import and does not incur AI usage.
+
+The frontend now selects the preview API origin only when hosted at `ergavo-preview.7dwmf9z454.workers.dev`; all other hosts continue using the existing production API URL. This prevents a preview login or Snapshot operation from accidentally reaching production.
+
+The config is prepared but has not been deployed. The preview hostname has not been reserved or verified.
 
 ## Proposed reconciliation for the existing test D1 (not executed)
 

@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 
-test("l'espace de connexion OpenGuide se charge", async ({ page }) => {
+test("l'espace de connexion ERGAVO se charge", async ({ page }) => {
   const pageErrors = [];
   const failedLocalAssets = [];
   page.on("pageerror", error => pageErrors.push(error.message));
@@ -28,7 +28,7 @@ test("l'espace de connexion OpenGuide se charge", async ({ page }) => {
   });
 
   await page.goto("/", { waitUntil: "domcontentloaded" });
-  await expect(page).toHaveTitle(/OpenGuide/i);
+  await expect(page).toHaveTitle(/ERGAVO/i);
   await expect(page.locator("#auth-gate")).toBeVisible();
   await expect(page.locator("#auth-form")).toBeVisible();
   await expect(page.locator("#auth-email")).toHaveAttribute("type", "email");

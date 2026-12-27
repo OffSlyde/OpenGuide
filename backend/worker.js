@@ -70,7 +70,7 @@ async function authRoute(request,env,path) {
     if(firstName.length<1||firstName.length>60||lastName.length<1||lastName.length>60)return response(request,{error:"Indique ton prénom et ton nom (60 caractères maximum chacun)."},400);
     if(displayName.length<2||displayName.length>60||profession.length>100)return response(request,{error:"Nom public ou profession invalide."},400);
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)return response(request,{error:"Adresse e-mail invalide."},400);
-    if(password.length<8||password.length>128)return response(request,{error:"Le mot de passe doit contenir entre 8 et 128 caractères."},400);
+    if(password.length<8||password.length>128||!/[\\p{Lu}]/u.test(password)||!/[\\p{Ll}]/u.test(password)||!/[\\p{N}]/u.test(password)||!/[\\p{P}\\p{S}]/u.test(password))return response(request,{error:"Le mot de passe doit contenir au moins 8 caractères, une majuscule, une minuscule, un chiffre et un caractère spécial."},400);
     const exists=await env.DB.prepare("SELECT id FROM users WHERE email=?").bind(email).first();
     if(exists)return response(request,{error:"Un compte existe déjà avec cette adresse."},409);
     const id=crypto.randomUUID(), salt=randomToken(16), hash=await passwordHash(password,salt);

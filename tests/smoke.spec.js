@@ -48,3 +48,24 @@ test("le formulaire d'inscription affiche les bons libellés", async ({ page }) 
   await expect(page.locator("#auth-submit")).toContainText("Créer mon compte");
   await expect(page.locator("#auth-password")).toHaveAttribute("autocomplete", "new-password");
 });
+
+test("le mode preview conserve les appels API sur sa propre origine", async ({ page }) => {
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const bases = await page.evaluate(() => ({
+    preview: resolveApiBase(
+      "ergavo-preview.7dwmf9z454.workers.dev",
+      "https://ergavo-preview.7dwmf9z454.workers.dev"
+    ),
+    production: resolveApiBase(
+      "openguide.7dwmf9z454.workers.dev",
+      "https://openguide.7dwmf9z454.workers.dev"
+    ),
+    insecurePreview: resolveApiBase(
+      "ergavo-preview.7dwmf9z454.workers.dev",
+      "http://ergavo-preview.7dwmf9z454.workers.dev"
+    )
+  }));
+  expect(bases.preview).toBe("https://ergavo-preview.7dwmf9z454.workers.dev/api");
+  expect(bases.production).toBe("https://openguide-api.7dwmf9z454.workers.dev/api");
+  expect(bases.insecurePreview).toBe("https://openguide-api.7dwmf9z454.workers.dev/api");
+});

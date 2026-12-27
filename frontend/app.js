@@ -1,4 +1,4 @@
-/* OpenGuide — prototype de l'espace de travail */
+/* ERGAVO — prototype de l'espace de travail */
 const PRODUCTION_API_BASE = "https://openguide-api.7dwmf9z454.workers.dev/api";
 const PREVIEW_HOST = "ergavo-preview.7dwmf9z454.workers.dev";
 function resolveApiBase(hostname, origin) {
@@ -32,7 +32,7 @@ document.addEventListener("DOMContentLoaded", () => {
     views.forEach(view => view.classList.toggle("active", view === target));
     navItems.forEach(item => item.classList.toggle("active", item.dataset.view === name));
     const active = navItems.find(item => item.dataset.view === name);
-    sectionName.textContent = active ? active.querySelector("span:nth-child(2)")?.textContent || "OpenGuide" : "OpenGuide";
+    sectionName.textContent = active ? active.querySelector("span:nth-child(2)")?.textContent || "ERGAVO" : "ERGAVO";
     sidebar.classList.remove("open");
     window.scrollTo({top:0,behavior:"smooth"});
   }
@@ -63,7 +63,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (role !== "user") {
         const author = document.createElement("div");
         author.className = "message-author";
-        author.textContent = "OpenGuide";
+        author.textContent = "ERGAVO";
         body.appendChild(author);
       }
       const paragraph = document.createElement("p");
@@ -249,20 +249,20 @@ document.addEventListener("DOMContentLoaded", () => {
   generateDraftButton?.addEventListener("click",async()=>{
     const prompt=(draftPrompt?.value||"").trim();
     if(prompt.length<10){draftStatus.textContent="Décris un peu plus précisément le document souhaité.";return;}
-    generateDraftButton.disabled=true;draftStatus.textContent="OpenGuide prépare ton brouillon…";
+    generateDraftButton.disabled=true;draftStatus.textContent="ERGAVO prépare ton brouillon…";
     try{
       const answer=await fetch(API_URL,{
         method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},
         body:JSON.stringify({messages:[
-          {role:"user",content:"Tu es le rédacteur professionnel d’OpenGuide. Prépare un brouillon de document directement exploitable, en français, avec un titre clair, des sections structurées et des listes ou tableaux Markdown si utiles. N’invente jamais de noms, dates, chiffres, références légales, résultats ou faits absents de la demande. Pour toute information manquante, laisse un champ explicite entre crochets, par exemple [À compléter]. Distingue les faits des hypothèses. Ne prétends pas qu’un document est juridiquement, comptablement ou techniquement validé. Demande : "+prompt}
+          {role:"user",content:"Tu es le rédacteur professionnel d’ERGAVO. Prépare un brouillon de document directement exploitable, en français, avec un titre clair, des sections structurées et des listes ou tableaux Markdown si utiles. N’invente jamais de noms, dates, chiffres, références légales, résultats ou faits absents de la demande. Pour toute information manquante, laisse un champ explicite entre crochets, par exemple [À compléter]. Distingue les faits des hypothèses. Ne prétends pas qu’un document est juridiquement, comptablement ou techniquement validé. Demande : "+prompt}
         ]})
       });
       const data=await answer.json();
       if(!answer.ok)throw new Error(data.error||"La génération a échoué.");
       if(typeof data.answer!=="string"||!data.answer.trim())throw new Error("La réponse de l’IA est vide.");
       const generated=data.answer.trim();
-      const firstLine=generated.split("\n").find(line=>line.trim())||"Document généré par OpenGuide";
-      const title=firstLine.replace(/^#+\s*/,"").replace(/^\*\*/,"").replace(/\*\*$/,"").slice(0,120)||"Document généré par OpenGuide";
+      const firstLine=generated.split("\n").find(line=>line.trim())||"Document généré par ERGAVO";
+      const title=firstLine.replace(/^#+\s*/,"").replace(/^\*\*/,"").replace(/\*\*$/,"").slice(0,120)||"Document généré par ERGAVO";
       const doc={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),title,body:generated,updatedAt:Date.now()};
       documents.push(doc);activeId=doc.id;persistDocuments();renderDocuments();openDocument(doc.id);navigate("documents");
       draftStatus.textContent="Brouillon créé. Relis et vérifie les informations avant de l’utiliser.";
@@ -653,7 +653,7 @@ document.addEventListener("DOMContentLoaded", () => {
     link.download="openguide-sauvegarde-"+new Date().toISOString().slice(0,10)+".json";
     document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
     setBackupStatus("Sauvegarde téléchargée. Conservez ce fichier en lieu sûr.");
-    notify("Sauvegarde OpenGuide créée.");
+    notify("Sauvegarde ERGAVO créée.");
   });
   importBackupInput?.addEventListener("change",async()=>{
     const file=importBackupInput.files?.[0];
@@ -661,7 +661,7 @@ document.addEventListener("DOMContentLoaded", () => {
     try{
       if(file.size>20*1024*1024)throw new Error("Le fichier dépasse la limite de 20 Mo.");
       const backup=JSON.parse(await file.text());
-      if(!backup||backup.format!=="openguide-workspace-backup"||![1,2].includes(backup.version)||!Array.isArray(backup.projects)||!Array.isArray(backup.documents)||(backup.version===2&&!Array.isArray(backup.deletions)))throw new Error("Ce fichier n’est pas une sauvegarde OpenGuide valide.");
+      if(!backup||backup.format!=="openguide-workspace-backup"||![1,2].includes(backup.version)||!Array.isArray(backup.projects)||!Array.isArray(backup.documents)||(backup.version===2&&!Array.isArray(backup.deletions)))throw new Error("Ce fichier n’est pas une sauvegarde ERGAVO valide.");
       if(backup.projects.length>500||backup.documents.length>5000)throw new Error("La sauvegarde contient trop d’éléments.");
       const validProjects=backup.projects.filter(p=>p&&typeof p.id==="string"&&typeof p.name==="string"&&p.name.trim()&&p.name.length<=120&&typeof (p.description||"")==="string");
       const validDocuments=backup.documents.filter(d=>d&&typeof d.id==="string"&&typeof (d.title||"")==="string"&&typeof (d.body||"")==="string"&&(d.title||"").length<=120&&(d.body||"").length<=2000000);
@@ -706,7 +706,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const AUTH_URL=API_BASE;
   const authGate=document.querySelector("#auth-gate");
   const directLogin=new URLSearchParams(window.location.search).get("connexion")==="1";
-  if(directLogin&&authGate){authGate.hidden=false;document.title="Connexion — OpenGuide";}
+  if(directLogin&&authGate){authGate.hidden=false;document.title="Connexion — ERGAVO";}
   const authForm=document.querySelector("#auth-form");
   const authEmail=document.querySelector("#auth-email");
   const authPassword=document.querySelector("#auth-password");
@@ -757,8 +757,8 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   authPassword?.addEventListener("input",updatePasswordChecklist);
 
-  function avatarFallback(profile){return (profile?.displayName||profile?.firstName||"O").trim().slice(0,1).toUpperCase()||"O";}
-  function setAvatarElement(element,data,fallback="O"){if(!element)return;element.textContent=data?"":fallback;element.style.backgroundImage=data?'url("'+data+'")':"none";element.classList.toggle("has-photo",!!data);}
+  function avatarFallback(profile){return (profile?.displayName||profile?.firstName||"E").trim().slice(0,1).toUpperCase()||"E";}
+  function setAvatarElement(element,data,fallback="E"){if(!element)return;element.textContent=data?"":fallback;element.style.backgroundImage=data?'url("'+data+'")':"none";element.classList.toggle("has-photo",!!data);}
   function applyProfile(p={}){
     accountUser={...(accountUser||{}),...p};
     const display=p.displayName||[p.firstName,p.lastName].filter(Boolean).join(" ")||"Mon espace";
@@ -949,7 +949,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const meta=document.createElement("small");meta.textContent=post.authorName+" · "+dateLabel(post.createdAt);
       const authorRow=document.createElement("div");authorRow.className="common-author-row";
       const authorAvatar=document.createElement("div");authorAvatar.className="common-author-avatar";setAvatarElement(authorAvatar,post.authorAvatar,(post.authorName||"M").slice(0,1).toUpperCase());
-      const authorInfo=document.createElement("div");authorInfo.className="common-author-info";const authorName=document.createElement("strong");authorName.textContent=post.authorName||"Membre OpenGuide";const authorProfession=document.createElement("small");authorProfession.textContent=post.authorProfession||"Membre";authorInfo.append(authorName,authorProfession);authorRow.append(authorAvatar,authorInfo);
+      const authorInfo=document.createElement("div");authorInfo.className="common-author-info";const authorName=document.createElement("strong");authorName.textContent=post.authorName||"Membre ERGAVO";const authorProfession=document.createElement("small");authorProfession.textContent=post.authorProfession||"Membre";authorInfo.append(authorName,authorProfession);authorRow.append(authorAvatar,authorInfo);
       const body=document.createElement("pre");body.className="common-post-body";body.textContent=post.body;card.append(title,authorRow,meta,body);
       const comments=document.createElement("div");comments.className="common-comments";
       (post.comments||[]).forEach(comment=>{const item=document.createElement("div");item.className="common-comment";const author=document.createElement("strong");author.textContent=comment.authorName+" · "+dateLabel(comment.createdAt);const text=document.createElement("p");text.textContent=comment.body;item.append(author,text);comments.append(item);});
@@ -988,7 +988,7 @@ document.addEventListener("DOMContentLoaded", () => {
       commonMembers.replaceChildren();(organizationData.members||[]).forEach(m=>{
         const row=document.createElement("div");row.className="common-member-row";
         const avatar=document.createElement("div");avatar.className="common-author-avatar";
-        const name=m.displayName||[m.firstName,m.lastName].filter(Boolean).join(" ")||"Membre OpenGuide";
+        const name=m.displayName||[m.firstName,m.lastName].filter(Boolean).join(" ")||"Membre ERGAVO";
         setAvatarElement(avatar,m.avatarData,name.slice(0,1).toUpperCase());
         const identity=document.createElement("div");identity.className="common-member-identity";
         const publicName=document.createElement("strong");publicName.textContent=name;
@@ -1248,5 +1248,5 @@ document.addEventListener("DOMContentLoaded", () => {
     }finally{missionSubmit.disabled=false;}
   });
 
-  console.info("OpenGuide workspace prototype loaded.");
+  console.info("ERGAVO workspace prototype loaded.");
 });

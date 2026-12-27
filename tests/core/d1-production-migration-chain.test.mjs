@@ -85,3 +85,65 @@ test("production D1 schema accepts the unified recovery, security and Snapshot m
     db.close();
   }
 });
+
+
+test("pre-migrated staging D1 can rebuild its missing ledger and apply only Snapshot migration 0007", () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec(readFileSync(fixture, "utf8"));
+    for (const name of [
+      "0004_mission_recovery.sql",
+      "0005_email_verification.sql",
+      "0006_totp_mfa.sql"
+    ]) {
+      db.exec(migration(name));
+    }
+
+    // Model the existing staging database: schema changes exist, migration ledger does not.
+    db.exec("DROP TABLE d1_migrations");
+    assert.equal(tableExists(db, "d1_migrations"), false);
+    assert.ok(columns(db, "missions").includes("lease_token"));
+    assert.ok(columns(db, "mission_steps").includes("execution_key"));
+    assert.ok(columns(db, "users").includes("totp_secret_ciphertext"));
+    assert.ok(tableExists(db, "email_verification_tokens"));
+    assert.ok(tableExists(db, "mfa_login_challenges"));
+    assert.ok(tableExists(db, "mfa_recovery_codes"));
+
+    db.exec(`
+      CREATE TABLE d1_migrations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT UNIQUE,
+        applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL
+      )
+    `);
+    const record = db.prepare("INSERT INTO d1_migrations (name) VALUES (?)");
+    for (const name of [
+      "0002_workspace_sync_token.sql",
+      "0003_mission_runtime.sql",
+      "0004_mission_recovery.sql",
+      "0005_email_verification.sql",
+      "0006_totp_mfa.sql"
+    ]) record.run(name);
+
+    db.exec(migration("0007_ergavo_snapshots.sql"));
+    record.run("0007_ergavo_snapshots.sql");
+
+    assert.ok(tableExists(db, "ergavo_snapshots"));
+    assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_ergavo_snapshots_scope_metier'").get());
+    assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_ergavo_snapshots_source'").get());
+    assert.deepEqual(
+      db.prepare("SELECT name FROM d1_migrations ORDER BY id").all().map(row => row.name),
+      [
+        "0002_workspace_sync_token.sql",
+        "0003_mission_runtime.sql",
+        "0004_mission_recovery.sql",
+        "0005_email_verification.sql",
+        "0006_totp_mfa.sql",
+        "0007_ergavo_snapshots.sql"
+      ]
+    );
+    assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+  } finally {
+    db.close();
+  }
+});

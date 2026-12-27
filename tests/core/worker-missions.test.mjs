@@ -416,6 +416,17 @@ test("preview origin is explicitly configurable without accepting the production
     }), env);
     assert.equal(preflight.status, 204);
     assert.equal(preflight.headers.get("Access-Control-Allow-Origin"), PREVIEW_ORIGIN);
+
+    const sameOriginGet = await worker.fetch(new Request(PREVIEW_ORIGIN + "/api/missions", {
+      headers: { Cookie: "og_session=" + token }
+    }), env);
+    assert.equal(sameOriginGet.status, 200);
+    assert.equal(sameOriginGet.headers.get("Access-Control-Allow-Origin"), PREVIEW_ORIGIN);
+
+    const crossSiteWithoutOrigin = await worker.fetch(new Request(PREVIEW_ORIGIN + "/api/missions", {
+      headers: { Cookie: "og_session=" + token, "Sec-Fetch-Site": "cross-site" }
+    }), env);
+    assert.equal(crossSiteWithoutOrigin.status, 403);
   } finally { db.close(); }
 });
 

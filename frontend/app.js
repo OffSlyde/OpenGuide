@@ -731,6 +731,31 @@ document.addEventListener("DOMContentLoaded", () => {
   logoutButton.type="button";logoutButton.className="profile-logout";logoutButton.textContent="Déconnexion";logoutButton.hidden=true;
   profile?.appendChild(logoutButton);
   function setAuthMessage(message,isError=false){authStatus.textContent=message;authStatus.classList.toggle("error",isError);}
+  const passwordRuleChecks = {
+    length: value => value.length >= 8,
+    uppercase: value => /\\p{Lu}/u.test(value),
+    lowercase: value => /\\p{Ll}/u.test(value),
+    number: value => /\\p{N}/u.test(value),
+    special: value => /[\\p{P}\\p{S}]/u.test(value)
+  };
+  function passwordMeetsPolicy(value){
+    return Object.values(passwordRuleChecks).every(check => check(value));
+  }
+  function updatePasswordChecklist(){
+    if(!authPassword)return;
+    const value=authPassword.value;
+    Object.entries(passwordRuleChecks).forEach(([rule,check])=>{
+      const item=document.querySelector('[data-password-rule="'+rule+'"]');
+      if(!item)return;
+      const valid=check(value);
+      item.classList.toggle("valid",valid);
+      item.classList.toggle("missing",!valid);
+      const marker=item.querySelector("span");
+      if(marker)marker.textContent=valid?"✓":"○";
+      item.setAttribute("aria-label",(valid?"Validé : ":"Manquant : ")+item.lastElementChild.textContent);
+    });
+  }
+  authPassword?.addEventListener("input",updatePasswordChecklist);
 
   function avatarFallback(profile){return (profile?.displayName||profile?.firstName||"O").trim().slice(0,1).toUpperCase()||"O";}
   function setAvatarElement(element,data,fallback="O"){if(!element)return;element.textContent=data?"":fallback;element.style.backgroundImage=data?'url("'+data+'")':"none";element.classList.toggle("has-photo",!!data);}
@@ -780,7 +805,9 @@ document.addEventListener("DOMContentLoaded", () => {
     authSubmit.innerHTML=mode==="login"?'Se connecter <span>↗</span>':'Créer mon compte <span>↗</span>';
     authPassword.autocomplete=mode==="login"?"current-password":"new-password";
     if(registerFields){registerFields.hidden=mode!=="register";[authFirstName,authLastName,authDisplayName].forEach(input=>{if(input)input.required=mode==="register";});}
-    authHelp.textContent=mode==="login"?"Connectez-vous pour retrouver votre espace.":"8 caractères minimum. Utilisez un mot de passe unique.";
+    authHelp.textContent=mode==="login"?"Connectez-vous pour retrouver votre espace.":"Votre mot de passe doit respecter les 5 critères suivants :";
+    const passwordRules=document.querySelector("#password-rules");if(passwordRules)passwordRules.hidden=mode!=="register";
+    updatePasswordChecklist();
     authTitle.textContent=mode==="login"?"Retrouvez votre espace de travail.":"Créez votre espace professionnel.";
     if(authIntro)authIntro.textContent=mode==="login"?"Connectez-vous pour retrouver vos projets et documents sur tous vos appareils.":"Créez votre compte pour sauvegarder vos projets et retrouver vos documents sur tous vos appareils.";
     setAuthMessage("");
@@ -1061,6 +1088,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   authForm?.addEventListener("submit",async event=>{
     event.preventDefault();
+    if(authMode==="register"&&!passwordMeetsPolicy(authPassword.value)){updatePasswordChecklist();setAuthMessage("Le mot de passe ne respecte pas encore tous les critères.",true);return;}
     authSubmit.disabled=true;setAuthMessage(authMode==="login"?"Connexion…":"Création du compte…");
     try{
       const data=await apiRequest(authMode==="login"?"/auth/login":"/auth/register",{method:"POST",body:JSON.stringify(authMode==="login"?{email:authEmail.value,password:authPassword.value}:{email:authEmail.value,password:authPassword.value,firstName:authFirstName.value,lastName:authLastName.value,displayName:authDisplayName.value,profession:authProfession.value})});

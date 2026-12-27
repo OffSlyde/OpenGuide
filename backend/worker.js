@@ -424,10 +424,16 @@ export default {
         if(!user)return response(request,{error:"Connecte-toi pour utiliser l’assistant OpenGuide."},401);
         const allowed=await env.CHAT_LIMITER.limit({key:user.id});
         if(!allowed.success)return response(request,{error:"Tu as atteint la limite temporaire de messages. Réessaie dans une minute."},429);
-        if(Number(request.headers.get("Content-Length")||0)>16000)return response(request,{error:"Demande trop volumineuse."},413);
-        const body=await request.json();
-        if(!Array.isArray(body.messages)||body.messages.length<1||body.messages.length>12)return response(request,{error:"Historique invalide."},400);
-        const messages=body.messages.map(m=>{if(!m||!["user","assistant"].includes(m.role)||typeof m.content!=="string"||!m.content.trim()||m.content.length>4000)throw new Error("Message invalide");return {role:m.role,content:m.content.trim()};});
+        const rawBody=await request.text();
+        if(new TextEncoder().encode(rawBody).byteLength>16000)return response(request,{error:"Demande trop volumineuse."},413);
+        let body;
+        try{body=JSON.parse(rawBody);}catch{return response(request,{error:"Corps JSON invalide."},400);}
+        if(!body||typeof body!=="object"||Array.isArray(body)||!Array.isArray(body.messages)||body.messages.length<1||body.messages.length>12)return response(request,{error:"Historique invalide."},400);
+        const messages=[];
+        for(const m of body.messages){
+          if(!m||typeof m!=="object"||Array.isArray(m)||!["user","assistant"].includes(m.role)||typeof m.content!=="string"||!m.content.trim()||m.content.length>4000)return response(request,{error:"Message invalide."},400);
+          messages.push({role:m.role,content:m.content.trim()});
+        }
         messages.unshift({role:"system",content:"Tu es OpenGuide, un assistant numérique utile, clair, respectueux et accessible. Réponds dans la langue de l'utilisateur, avec des explications structurées et honnêtes. N'invente pas de faits. Si tu ne sais pas, dis-le. Tu n'as pas accès au web ni aux comptes de l'utilisateur."});
         const result=await env.AI.run(MODEL,{messages,max_tokens:700,temperature:0.6});
         const answer=result?.response??result?.choices?.[0]?.message?.content;

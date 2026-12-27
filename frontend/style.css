@@ -257,3 +257,12 @@ body{width:100%;min-width:0;min-height:100vh;min-height:100dvh;overflow-x:clip}
 }
 @media(hover:none) and (pointer:coarse){button,.nav-item,.tool-card,.secondary-button,.primary-button{touch-action:manipulation;min-height:40px}}
 @supports(height:100dvh){.sidebar{height:100dvh}.main-area,.app-shell{min-height:100dvh}}
+
+
+/* Menu mobile modal : le voile intercepte les interactions hors navigation. */
+.mobile-nav-backdrop{display:none}
+@media(max-width:760px){
+  .sidebar{z-index:40}
+  .mobile-nav-backdrop:not([hidden]){display:block;position:fixed;inset:0;z-index:39;width:100%;height:100%;margin:0;padding:0;border:0;border-radius:0;background:rgba(2,7,16,.68);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);touch-action:manipulation}
+  .sidebar.open{z-index:40}
+}

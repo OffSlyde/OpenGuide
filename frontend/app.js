@@ -1090,6 +1090,8 @@ document.addEventListener("DOMContentLoaded", () => {
     renderProjects();renderDocuments();
     cloudReady=true;
     await syncWorkspace();
+    navigate("overview");
+    sidebar.classList.remove("open");
     authGate.hidden=true;
     await loadOrganization();
     await loadSnapshots();

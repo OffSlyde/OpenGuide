@@ -109,7 +109,7 @@ test("registration enforces every password complexity rule on the server", async
     profession: "Tester"
   };
   const invalidPasswords = [
-    "shortA1!",       // fewer than 8 characters
+    "shrtA1!",        // fewer than 8 characters
     "ergavo2026!",    // missing uppercase
     "ERGAVO2026!",    // missing lowercase
     "Ergavoaaaa!",    // missing digit

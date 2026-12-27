@@ -208,3 +208,52 @@
   .page-title{position:relative;margin-top:8px;scroll-margin-top:16px}
   .view.active{min-width:0}
 }
+
+
+/* Socle responsive global — Safari iOS, Android, tablettes et grands écrans. */
+html{width:100%;min-width:0;min-height:100%;-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-padding-top:env(safe-area-inset-top)}
+body{width:100%;min-width:0;min-height:100vh;min-height:100dvh;overflow-x:clip}
+#app-shell,.app-shell,.main-area,.page-content,.view{min-width:0;max-width:100%}
+.app-shell{min-height:100vh;min-height:100dvh}
+.main-area{width:calc(100% - 252px)}
+.page-content{width:100%;overflow:visible}
+.view.active{width:100%;overflow-wrap:anywhere}
+.view :where(*, *::before, *::after){min-width:0}
+.view :where(img,video,iframe,canvas,svg){max-width:100%}
+.view :where(input,select,textarea){max-width:100%}
+.view :where(h1,h2,h3,h4,p,strong,small,span,a,button,label){overflow-wrap:anywhere}
+.view :where(.surface,.settings-card,.assistant-main,.assistant-aside,.document-list-panel,.editor-panel,.mission-create-panel,.mission-result-panel,.mission-history-panel,.snapshot-form-panel,.snapshot-list-panel){min-width:0}
+.view :where(.tool-grid,.bottom-grid,.assistant-layout,.document-layout,.project-grid,.skill-grid,.mission-layout,.snapshot-layout){grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+@media(max-width:1100px){.main-area{width:calc(100% - 252px)}.page-content{padding-left:clamp(18px,3vw,32px);padding-right:clamp(18px,3vw,32px)}}
+@media(max-width:760px){
+  .main-area{width:100%;margin-left:0;min-height:100vh;min-height:100dvh}
+  .topbar{width:100%;min-height:58px;height:auto;min-height:58px;padding-top:env(safe-area-inset-top);padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right));flex-wrap:nowrap;gap:8px}
+  .breadcrumbs{min-width:0;gap:7px;overflow:hidden;white-space:nowrap}
+  .breadcrumbs>strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .topbar-actions{flex:0 0 auto}
+  .page-content{padding:clamp(18px,5vw,26px) max(16px,env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+  .view.active{overflow:visible}
+  .page-title{max-width:100%;margin:8px 0 22px;scroll-margin-top:calc(70px + env(safe-area-inset-top))}
+  .page-content h1,.page-title h1{max-width:100%;font-size:clamp(24px,6vw,30px);line-height:1.22;letter-spacing:-.6px;white-space:normal;overflow:visible}
+  .welcome-row,.title-actions{width:100%;min-width:0;align-items:flex-start}
+  .hero-panel{width:100%;min-width:0}
+  .tool-grid,.project-grid,.skill-grid,.two-col{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .assistant-layout,.document-layout,.mission-layout,.snapshot-layout,.bottom-grid{grid-template-columns:minmax(0,1fr)}
+  .assistant-aside{display:none}
+  .document-layout>*{width:100%}
+  .editor-panel,.assistant-main{padding:clamp(12px,3.5vw,18px)}
+  .document-title-input{font-size:clamp(19px,5vw,23px)}
+  .app-footer{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+}
+@media(max-width:420px){
+  .tool-grid,.project-grid,.skill-grid,.two-col{grid-template-columns:minmax(0,1fr)}
+  .topbar{gap:6px}
+  .breadcrumbs{font-size:11px}
+  .page-content{padding-left:16px;padding-right:16px}
+  .page-content h1,.page-title h1{font-size:25px}
+  .mission-panel-heading{flex-wrap:wrap}
+  .mission-scope{white-space:normal}
+  .snapshot-card-head{flex-wrap:wrap}
+}
+@media(hover:none) and (pointer:coarse){button,.nav-item,.tool-card,.secondary-button,.primary-button{touch-action:manipulation;min-height:40px}}
+@supports(height:100dvh){.sidebar{height:100dvh}.main-area,.app-shell{min-height:100dvh}}

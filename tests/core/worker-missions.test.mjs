@@ -688,3 +688,48 @@ test("text analysis mission runs locally and persists an independently verified 
     assert.equal(JSON.parse(stored.verification_json).passed,true);
   } finally { db.close(); }
 });
+
+
+test("mission approval decision routes are authenticated, owner-scoped and strict", async () => {
+  const db=new SQLiteD1(), ownerToken="approval-owner-token", otherToken="approval-other-token";
+  await addUser(db,"approval-owner",ownerToken);
+  await addUser(db,"approval-other",otherToken);
+  const env=environment(db,()=>{throw new Error("Approval routes must not call AI");});
+  const at=new Date().toISOString();
+  try {
+    db.raw.prepare("INSERT INTO missions (id,user_id,idempotency_key,title,goal,status,tool_id,input_json,plan_json,created_at,updated_at) VALUES ('approval-mission','approval-owner','approval-key','Approval','Approval test','awaiting_approval','future.write','{}','{}',?,?)").run(at,at);
+    db.raw.prepare("INSERT INTO mission_steps (id,mission_id,step_order,tool_id,status,input_json,created_at,updated_at) VALUES ('approval-step','approval-mission',1,'future.write','pending','{}',?,?)").run(at,at);
+    db.raw.prepare("INSERT INTO mission_approvals (id,mission_id,step_id,user_id,tool_id,action_fingerprint,action_json,status,requested_at,expires_at) VALUES ('approval-row','approval-mission','approval-step','approval-owner','future.write',?,'{}','pending',?,?)")
+      .run("a".repeat(64),at,new Date(Date.now()+60000).toISOString());
+
+    const unauthenticated=await worker.fetch(apiRequest("/api/missions/approvals/pending"),env);
+    assert.equal(unauthenticated.status,401);
+
+    const otherList=await worker.fetch(apiRequest("/api/missions/approvals/pending",{token:otherToken}),env);
+    assert.equal((await json(otherList)).approvals.length,0);
+
+    const ownerList=await worker.fetch(apiRequest("/api/missions/approvals/pending",{token:ownerToken}),env);
+    assert.equal(ownerList.status,200);
+    assert.equal((await json(ownerList)).approvals.length,1);
+
+    const foreignDecision=await worker.fetch(apiRequest("/api/missions/approval-mission/approvals/approval-row/decision",{
+      method:"POST",token:otherToken,body:{decision:"approved"}
+    }),env);
+    assert.equal(foreignDecision.status,404);
+
+    const malformed=await worker.fetch(apiRequest("/api/missions/approval-mission/approvals/approval-row/decision",{
+      method:"POST",token:ownerToken,body:{decision:"approved",actorId:"approval-other"}
+    }),env);
+    assert.equal(malformed.status,400);
+
+    const approved=await worker.fetch(apiRequest("/api/missions/approval-mission/approvals/approval-row/decision",{
+      method:"POST",token:ownerToken,body:{decision:"approved"}
+    }),env);
+    assert.equal(approved.status,200);
+    assert.equal((await json(approved)).approval.status,"approved");
+    const stored=db.raw.prepare("SELECT status,decided_by FROM mission_approvals WHERE id='approval-row'").get();
+    assert.equal(stored.status,"approved");
+    assert.equal(stored.decided_by,"approval-owner");
+    assert.equal(db.raw.prepare("SELECT status FROM missions WHERE id='approval-mission'").get().status,"awaiting_approval");
+  } finally { db.close(); }
+});

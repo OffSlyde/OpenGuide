@@ -617,7 +617,7 @@ test("legacy chat fails explicitly when the AI provider is not configured", asyn
 test("text analysis mission runs locally and persists an independently verified result", async () => {
   const db = new SQLiteD1(), token = "session-text-analysis";
   await addUser(db, "user-text-analysis", token);
-  const text = "Bonjour l’été !\\n\\nDeuxième paragraphe.";
+  const text = "Bonjour l’été !\n\nDeuxième paragraphe.";
   const plan = {
     version:1, objective:"Analyser un texte", strategy:"Calculer les statistiques localement.",
     steps:[{id:"step-1",order:1,toolId:"text.analyze",input:{text},expectedOutput:{

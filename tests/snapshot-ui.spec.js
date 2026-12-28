@@ -6,6 +6,9 @@ test("l’import Snapshot fonctionne dans l’espace authentifié, y compris sur
   const calls = [];
 
   await page.addInitScript(() => localStorage.clear());
+  // The app may initialize local starter data; explicitly accept the ownership
+  // confirmation so this test exercises the authenticated workspace flow.
+  page.on("dialog", dialog => dialog.accept());
   await page.route("**/api/**", async route => {
     const request = route.request();
     const url = new URL(request.url());

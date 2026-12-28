@@ -65,6 +65,19 @@ class SQLiteD1 {
   close() { this.raw.close(); }
 }
 
+test("mission approval migration creates an isolated pending-decision store", () => {
+  const db = new SQLiteD1();
+  try {
+    const columns = db.raw.prepare("PRAGMA table_info(mission_approvals)").all().map(row => row.name);
+    for (const column of ["id","mission_id","step_id","user_id","tool_id","action_fingerprint","action_json","status","requested_at","expires_at","decided_at","decided_by"]) {
+      assert.ok(columns.includes(column), "missing approval column: " + column);
+    }
+    const indexes = db.raw.prepare("PRAGMA index_list(mission_approvals)").all().map(row => row.name);
+    assert.ok(indexes.includes("idx_mission_approvals_user_status"));
+    assert.ok(indexes.includes("idx_mission_approvals_mission"));
+  } finally { db.close(); }
+});
+
 async function sha256(value) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");

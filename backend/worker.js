@@ -4,13 +4,12 @@ import { classifyToolApproval } from "./core/mission-approval.mjs";
 import { decideMissionApproval, listPendingMissionApprovals } from "./core/mission-approval-store.mjs";
 import { resumeMission } from "./core/mission-recovery.mjs";
 import { createResearchMission } from "./core/research-mission.mjs";
-import { createCloudflareAiProvider } from "./core/providers.mjs";
+import { createConfiguredTextProvider } from "./core/providers.mjs";
 import { createD1SnapshotRepository } from "./core/ergavo-snapshot-d1.mjs";
 import { handleSnapshotApi } from "./core/ergavo-snapshot-api.mjs";
 import { composeCorrespondenceDraft } from "./skills/secretariat/correspondence.mjs";
 
 const ORIGIN = "https://openguide.7dwmf9z454.workers.dev";
-const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const SESSION_DAYS = 30;
 const encoder = new TextEncoder();
 const json = (data, status=200, headers={}) => Response.json(data,{status,headers});
@@ -402,7 +401,7 @@ export default {
           return response(request,{
             capabilities:listRegisteredTools().map(tool => ({ ...tool, approval: classifyToolApproval(tool) })),
             limitations:[
-              {id:"live-ai-provider",available:!!env.AI && typeof env.AI.run==="function",message:env.AI && typeof env.AI.run==="function"?"Fournisseur IA configuré.":"Le fournisseur IA de cet environnement n’est pas configuré."},
+              {id:"live-ai-provider",available:!!createConfiguredTextProvider(env),message:createConfiguredTextProvider(env)?"Fournisseur IA configuré.":"Aucun fournisseur IA n’est configuré dans cet environnement."},
               {id:"live-web-research",available:!!env.RESEARCH_PROVIDER && typeof env.RESEARCH_PROVIDER.search==="function",message:env.RESEARCH_PROVIDER && typeof env.RESEARCH_PROVIDER.search==="function"?"Recherche documentaire configurée.":"La recherche documentaire en ligne n’est pas configurée."}
             ]
           });
@@ -454,10 +453,11 @@ export default {
             if(Object.hasOwn(body,"title") || Object.hasOwn(body,"input") || typeof body.task!=="string") {
               return response(request,{error:"Pour une mission en langage naturel, envoie uniquement le champ task."},400);
             }
-            if(!env.AI || typeof env.AI.run!=="function") {
-              return response(request,{error:"Le moteur IA n’est pas encore activé sur cet environnement.",code:"AI_PROVIDER_UNAVAILABLE"},503);
+            let provider;
+            try { provider=createConfiguredTextProvider(env); } catch {
+              return response(request,{error:"La configuration du fournisseur IA est invalide.",code:"AI_PROVIDER_CONFIGURATION_INVALID"},503);
             }
-            const provider=createCloudflareAiProvider(env);
+            if(!provider) return response(request,{error:"Le moteur IA n’est pas encore activé sur cet environnement.",code:"AI_PROVIDER_UNAVAILABLE"},503);
             result=await createMissionFromTask(env,user.id,body.task,idempotencyKey,provider);
           } else if(Object.hasOwn(body,"toolId")) {
             if(Object.keys(body).length!==2 || body.toolId!=="text.analyze" || !body.input || typeof body.input!=="object" || Array.isArray(body.input) || Object.keys(body.input).length!==1 || typeof body.input.text!=="string") {
@@ -493,14 +493,15 @@ export default {
           if(!m||typeof m!=="object"||Array.isArray(m)||!["user","assistant"].includes(m.role)||typeof m.content!=="string"||!m.content.trim()||m.content.length>4000)return response(request,{error:"Message invalide."},400);
           messages.push({role:m.role,content:m.content.trim()});
         }
-        messages.unshift({role:"system",content:"Tu es OpenGuide, un assistant numérique utile, clair, respectueux et accessible. Réponds dans la langue de l'utilisateur, avec des explications structurées et honnêtes. N'invente pas de faits. Si tu ne sais pas, dis-le. Tu n'as pas accès au web ni aux comptes de l'utilisateur."});
-        if(!env.AI || typeof env.AI.run!=="function") {
-          return response(request,{error:"Le moteur IA n’est pas encore activé sur cet environnement.",code:"AI_PROVIDER_UNAVAILABLE"},503);
+        const system="Tu es ERGAVO, un assistant numérique professionnel, utile, clair et honnête. Réponds dans la langue de l'utilisateur. N'invente pas de faits. Si tu ne sais pas, dis-le. Tu n'as pas accès au web ni aux comptes de l'utilisateur.";
+        let provider;
+        try { provider=createConfiguredTextProvider(env); } catch {
+          return response(request,{error:"La configuration du fournisseur IA est invalide.",code:"AI_PROVIDER_CONFIGURATION_INVALID"},503);
         }
-        const result=await env.AI.run(MODEL,{messages,max_tokens:700,temperature:0.6});
-        const answer=result?.response??result?.choices?.[0]?.message?.content;
-        if(typeof answer!=="string"||!answer.trim())throw new Error("Réponse IA vide");
-        return response(request,{answer,model:MODEL});
+        if(!provider) return response(request,{error:"Le moteur IA n’est pas encore activé sur cet environnement.",code:"AI_PROVIDER_UNAVAILABLE"},503);
+        const prompt=messages.map(message=>message.role.toUpperCase()+": "+message.content).join("\n\n");
+        const result=await provider.generateText({system,prompt,maxTokens:700,temperature:0.6});
+        return response(request,{answer:result.text,model:result.model,provider:result.provider});
       }
       return response(request,{error:"Route introuvable."},404);
     } catch(error) {

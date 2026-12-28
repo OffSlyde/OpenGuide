@@ -14,13 +14,23 @@ const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const SESSION_DAYS = 30;
 const encoder = new TextEncoder();
 const json = (data, status=200, headers={}) => Response.json(data,{status,headers});
-function getAllowedOrigin(env) {
+function getAllowedOrigin(env, requestOrigin) {
   const candidate = typeof env.ALLOWED_ORIGIN === "string" && env.ALLOWED_ORIGIN.trim()
     ? env.ALLOWED_ORIGIN.trim()
-    : ORIGIN;
+    : "";
+  if (candidate) {
+    try {
+      const parsed = new URL(candidate);
+      return parsed.protocol === "https:" && parsed.origin === candidate ? candidate : ORIGIN;
+    } catch {
+      return ORIGIN;
+    }
+  }
   try {
-    const parsed = new URL(candidate);
-    return parsed.protocol === "https:" && parsed.origin === candidate ? candidate : ORIGIN;
+    const parsed = new URL(requestOrigin);
+    const isIsolatedPreview = parsed.protocol === "https:"
+      && /^(?:[a-f0-9-]+-)?ergavo-preview\\.7dwmf9z454\\.workers\\.dev$/i.test(parsed.hostname);
+    return isIsolatedPreview ? parsed.origin : ORIGIN;
   } catch {
     return ORIGIN;
   }
@@ -334,7 +344,7 @@ export default {
   async fetch(request,env) {
     const origin=request.headers.get("Origin");
     const requestOrigin=new URL(request.url).origin;
-    const allowedOrigin=getAllowedOrigin(env);
+    const allowedOrigin=getAllowedOrigin(env,requestOrigin);
     const cors=corsHeaders(allowedOrigin);
     if(request.method==="OPTIONS")return origin===allowedOrigin?new Response(null,{status:204,headers:cors}):new Response(null,{status:403});
     if(origin ? origin!==allowedOrigin : requestOrigin!==allowedOrigin)return json({error:"Origine non autorisée."},403);

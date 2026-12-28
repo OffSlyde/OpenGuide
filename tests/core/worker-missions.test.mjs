@@ -735,3 +735,48 @@ test("mission approval decision routes are authenticated, owner-scoped and stric
     assert.equal(db.raw.prepare("SELECT status FROM missions WHERE id='approval-mission'").get().status,"awaiting_approval");
   } finally { db.close(); }
 });
+
+
+test("secretariat correspondence endpoint is authenticated, draft-only and rejects invalid envelopes", async () => {
+  const db = new SQLiteD1();
+  const token = "session-secretariat";
+  await addUser(db, "user-secretariat", token);
+  const env = environment(db, () => { throw new Error("Correspondence drafting must not call AI"); });
+  delete env.AI;
+  try {
+    const unauthenticated = await worker.fetch(apiRequest("/api/skills/secretariat/correspondence/draft", {
+      method: "POST",
+      body: { correspondence: { purpose: "Demande de suivi" } }
+    }), env);
+    assert.equal(unauthenticated.status, 401);
+
+    const valid = await worker.fetch(apiRequest("/api/skills/secretariat/correspondence/draft", {
+      method: "POST",
+      token,
+      body: { correspondence: {
+        senderName: "Camille Martin",
+        recipientName: "Service facturation",
+        purpose: "Demande de duplicata",
+        context: "La facture est absente du dossier.",
+        requestedAction: "Transmettre un duplicata.",
+        tone: "formal"
+      } }
+    }), env);
+    assert.equal(valid.status, 200);
+    const payload = await json(valid);
+    assert.equal(payload.draft.status, "draft");
+    assert.equal(payload.draft.requiresHumanReview, true);
+    assert.equal(payload.draft.externalActionPerformed, false);
+    assert.match(payload.draft.body, /Service facturation/);
+
+    const malformed = await worker.fetch(apiRequest("/api/skills/secretariat/correspondence/draft", {
+      method: "POST", token, body: { correspondence: {}, extra: true }
+    }), env);
+    assert.equal(malformed.status, 400);
+
+    const invalid = await worker.fetch(apiRequest("/api/skills/secretariat/correspondence/draft", {
+      method: "POST", token, body: { correspondence: { purpose: 42 } }
+    }), env);
+    assert.equal(invalid.status, 400);
+  } finally { db.close(); }
+});

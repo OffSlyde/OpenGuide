@@ -1,5 +1,6 @@
 import { createMission, createMissionFromTask, createTextAnalysisMission, getMission, listMissions } from "./core/mission-service.mjs";
 import { listRegisteredTools } from "./core/mission-engine.mjs";
+import { classifyToolApproval } from "./core/mission-approval.mjs";
 import { resumeMission } from "./core/mission-recovery.mjs";
 import { createResearchMission } from "./core/research-mission.mjs";
 import { createCloudflareAiProvider } from "./core/providers.mjs";
@@ -360,7 +361,7 @@ export default {
         if(!user)return response(request,{error:"Connexion requise pour créer et consulter des missions."},401);
         if(path==="/api/missions/capabilities" && request.method==="GET") {
           return response(request,{
-            capabilities:listRegisteredTools(),
+            capabilities:listRegisteredTools().map(tool => ({ ...tool, approval: classifyToolApproval(tool) })),
             limitations:[
               {id:"live-ai-provider",available:!!env.AI && typeof env.AI.run==="function",message:env.AI && typeof env.AI.run==="function"?"Fournisseur IA configuré.":"Le fournisseur IA de cet environnement n’est pas configuré."},
               {id:"live-web-research",available:!!env.RESEARCH_PROVIDER && typeof env.RESEARCH_PROVIDER.search==="function",message:env.RESEARCH_PROVIDER && typeof env.RESEARCH_PROVIDER.search==="function"?"Recherche documentaire configurée.":"La recherche documentaire en ligne n’est pas configurée."}

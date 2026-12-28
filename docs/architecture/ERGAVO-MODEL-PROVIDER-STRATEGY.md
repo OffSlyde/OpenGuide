@@ -2,7 +2,7 @@
 
 ## Objective
 
-Keep ERGAVO Intelligence independent from any single inference vendor. The mission planner and chat route consume the same text-only provider contract: `generateText({ system, prompt, maxTokens, temperature })`.
+Keep ERGAVO Intelligence independent from any single inference vendor. The mission planner and chat route consume the same text-only provider contract: `generateText({ system, prompt, messages?, maxTokens, temperature })`. The optional `messages` array preserves native `system`, `user`, and `assistant` roles for multi-turn chat; mission planning can continue using the simpler system-plus-prompt form.
 
 A provider returns text plus non-secret provider/model identifiers. Model output remains untrusted: it cannot directly dispatch tools, mutate state, or bypass mission validation and human approval.
 

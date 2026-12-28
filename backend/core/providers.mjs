@@ -1,64 +1,62 @@
-const DEFAULT_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+const DEFAULT_CLOUDFLARE_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const MAX_PROMPT_CHARS = 12000;
 const MAX_OUTPUT_TOKENS = 1200;
 
 function validateRequest(request) {
   if (!request || typeof request !== "object") throw new TypeError("INVALID_PROVIDER_REQUEST");
-  if (typeof request.system !== "string" || !request.system.trim() || request.system.length > 4000) {
-    throw new TypeError("INVALID_SYSTEM_PROMPT");
-  }
-  if (typeof request.prompt !== "string" || !request.prompt.trim() || request.prompt.length > MAX_PROMPT_CHARS) {
-    throw new TypeError("INVALID_PROVIDER_PROMPT");
-  }
+  if (typeof request.system !== "string" || !request.system.trim() || request.system.length > 4000) throw new TypeError("INVALID_SYSTEM_PROMPT");
+  if (typeof request.prompt !== "string" || !request.prompt.trim() || request.prompt.length > MAX_PROMPT_CHARS) throw new TypeError("INVALID_PROVIDER_PROMPT");
   const maxTokens = request.maxTokens ?? 700;
-  if (!Number.isInteger(maxTokens) || maxTokens < 1 || maxTokens > MAX_OUTPUT_TOKENS) {
-    throw new RangeError("INVALID_MAX_TOKENS");
-  }
+  if (!Number.isInteger(maxTokens) || maxTokens < 1 || maxTokens > MAX_OUTPUT_TOKENS) throw new RangeError("INVALID_MAX_TOKENS");
   const temperature = request.temperature ?? 0.2;
-  if (typeof temperature !== "number" || !Number.isFinite(temperature) || temperature < 0 || temperature > 1) {
-    throw new RangeError("INVALID_TEMPERATURE");
-  }
+  if (typeof temperature !== "number" || !Number.isFinite(temperature) || temperature < 0 || temperature > 1) throw new RangeError("INVALID_TEMPERATURE");
   return { system: request.system.trim(), prompt: request.prompt.trim(), maxTokens, temperature };
 }
-
 function normalizeText(value) {
   if (typeof value !== "string" || !value.trim()) throw new Error("PROVIDER_EMPTY_RESPONSE");
   return value.trim();
 }
-
-/**
- * Provider contract: generate text only.
- * Provider output is untrusted data and must never directly dispatch tools or mutate state.
- */
 export function createMockProvider({ response = "mock response", model = "mock-v1" } = {}) {
-  return Object.freeze({
-    id: "mock",
-    model,
-    async generateText(request) {
-      validateRequest(request);
-      return { text: normalizeText(response), provider: "mock", model };
-    }
-  });
+  return Object.freeze({ id:"mock", model, async generateText(request) {
+    validateRequest(request);
+    return { text:normalizeText(response), provider:"mock", model };
+  }});
 }
-
-export function createCloudflareAiProvider(env, { model = DEFAULT_MODEL } = {}) {
+export function createCloudflareAiProvider(env, { model = DEFAULT_CLOUDFLARE_MODEL } = {}) {
   if (!env?.AI || typeof env.AI.run !== "function") throw new TypeError("CLOUDFLARE_AI_BINDING_REQUIRED");
   if (typeof model !== "string" || !model.trim() || model.length > 160) throw new TypeError("INVALID_MODEL");
-  return Object.freeze({
-    id: "cloudflare-ai",
-    model,
-    async generateText(request) {
-      const input = validateRequest(request);
-      const result = await env.AI.run(model, {
-        messages: [
-          { role: "system", content: input.system },
-          { role: "user", content: input.prompt }
-        ],
-        max_tokens: input.maxTokens,
-        temperature: input.temperature
-      });
-      const text = result?.response ?? result?.choices?.[0]?.message?.content;
-      return { text: normalizeText(text), provider: "cloudflare-ai", model };
-    }
-  });
+  return Object.freeze({ id:"cloudflare-ai", model, async generateText(request) {
+    const input=validateRequest(request);
+    const result=await env.AI.run(model,{messages:[{role:"system",content:input.system},{role:"user",content:input.prompt}],max_tokens:input.maxTokens,temperature:input.temperature});
+    const text=result?.response??result?.choices?.[0]?.message?.content;
+    return {text:normalizeText(text),provider:"cloudflare-ai",model};
+  }});
+}
+/** OpenAI-compatible transport for an independently hosted model; this does not imply model ownership. */
+export function createOpenAiCompatibleProvider({baseUrl,model,apiKey,fetchImpl=fetch}={}) {
+  if(typeof baseUrl!=="string"||!baseUrl.trim())throw new TypeError("MODEL_BASE_URL_REQUIRED");
+  let endpoint;
+  try{endpoint=new URL(baseUrl);}catch{throw new TypeError("INVALID_MODEL_BASE_URL");}
+  if(endpoint.protocol!=="https:"||endpoint.username||endpoint.password||endpoint.search||endpoint.hash)throw new TypeError("MODEL_BASE_URL_MUST_BE_HTTPS");
+  if(typeof model!=="string"||!model.trim()||model.length>160)throw new TypeError("INVALID_MODEL");
+  if(apiKey!==undefined&&(typeof apiKey!=="string"||apiKey.length>4096))throw new TypeError("INVALID_MODEL_API_KEY");
+  if(typeof fetchImpl!=="function")throw new TypeError("INVALID_MODEL_FETCH");
+  const url=new URL("chat/completions",endpoint.href.endsWith("/")?endpoint.href:endpoint.href+"/").href;
+  return Object.freeze({id:"openai-compatible",model,async generateText(request){
+    const input=validateRequest(request),headers={"Content-Type":"application/json"};
+    if(apiKey)headers.Authorization="Bearer "+apiKey;
+    const response=await fetchImpl(url,{method:"POST",headers,body:JSON.stringify({model,messages:[{role:"system",content:input.system},{role:"user",content:input.prompt}],max_tokens:input.maxTokens,temperature:input.temperature})});
+    if(!response?.ok)throw new Error("MODEL_PROVIDER_HTTP_"+(response?.status||"ERROR"));
+    const result=await response.json();
+    return {text:normalizeText(result?.choices?.[0]?.message?.content),provider:"openai-compatible",model};
+  }});
+}
+/** No provider is activated unless it is explicitly configured or an existing AI binding is present. */
+export function createConfiguredTextProvider(env) {
+  const configured=typeof env?.MODEL_PROVIDER==="string"?env.MODEL_PROVIDER.trim().toLowerCase():"";
+  const providerId=configured||(env?.AI&&typeof env.AI.run==="function"?"cloudflare-ai":"");
+  if(!providerId)return null;
+  if(providerId==="cloudflare-ai")return createCloudflareAiProvider(env,{model:env.MODEL_NAME||DEFAULT_CLOUDFLARE_MODEL});
+  if(providerId==="openai-compatible")return createOpenAiCompatibleProvider({baseUrl:env.MODEL_BASE_URL,model:env.MODEL_NAME,apiKey:env.MODEL_API_KEY});
+  throw new TypeError("UNSUPPORTED_MODEL_PROVIDER");
 }

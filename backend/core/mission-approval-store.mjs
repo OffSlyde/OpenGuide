@@ -74,13 +74,13 @@ export async function decideMissionApproval(env, userId, missionId, approvalId, 
     await env.DB.prepare("UPDATE mission_approvals SET status='expired',decided_at=? WHERE id=? AND user_id=? AND status='pending'").bind(at,approvalId,userId).run();
     return { ok: false, status: 409, error: { code: "APPROVAL_EXPIRED" } };
   }
-  const result = await env.DB.prepare(
-    "UPDATE mission_approvals SET status=?,decided_at=?,decided_by=? WHERE id=? AND mission_id=? AND user_id=? AND status='pending' AND expires_at>?"
-  ).bind(decision,at,userId,approvalId,missionId,userId,at).run();
-  if (!result.meta?.changes) return { ok: false, status: 409, error: { code: "APPROVAL_DECISION_CONFLICT" } };
-  await env.DB.batch([
-    env.DB.prepare("UPDATE missions SET status=?,error_code=?,updated_at=? WHERE id=? AND user_id=? AND status='awaiting_approval'").bind(decision === "rejected" ? "cancelled" : "awaiting_approval",decision === "rejected" ? "APPROVAL_REJECTED" : null,at,missionId,userId),
-    env.DB.prepare("INSERT INTO mission_events (id,mission_id,event_type,from_status,to_status,details_json,created_at) VALUES (?,?,?,?,?,?,?)").bind(crypto.randomUUID(),missionId,decision === "approved" ? "approval_granted" : "approval_rejected","awaiting_approval",decision === "approved" ? "awaiting_approval" : "cancelled",JSON.stringify({approvalId,stepId:row.stepId,actionFingerprint:row.actionFingerprint}),at)
+  const results = await env.DB.batch([
+    env.DB.prepare("UPDATE mission_approvals SET status=?,decided_at=?,decided_by=? WHERE id=? AND mission_id=? AND user_id=? AND status='pending' AND expires_at>? AND EXISTS (SELECT 1 FROM missions WHERE id=? AND user_id=? AND status='awaiting_approval')").bind(decision,at,userId,approvalId,missionId,userId,at,missionId,userId),
+    env.DB.prepare("UPDATE missions SET status=?,error_code=?,updated_at=? WHERE id=? AND user_id=? AND status='awaiting_approval' AND EXISTS (SELECT 1 FROM mission_approvals WHERE id=? AND status=?)").bind(decision === "rejected" ? "cancelled" : "awaiting_approval",decision === "rejected" ? "APPROVAL_REJECTED" : null,at,missionId,userId,approvalId,decision),
+    env.DB.prepare("INSERT INTO mission_events (id,mission_id,event_type,from_status,to_status,details_json,created_at) SELECT ?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM mission_approvals WHERE id=? AND status=?) AND EXISTS (SELECT 1 FROM missions WHERE id=? AND user_id=? AND status=?)").bind(crypto.randomUUID(),missionId,decision === "approved" ? "approval_granted" : "approval_rejected","awaiting_approval",decision === "approved" ? "awaiting_approval" : "cancelled",JSON.stringify({approvalId,stepId:row.stepId,actionFingerprint:row.actionFingerprint}),at,approvalId,decision,missionId,userId,decision === "rejected" ? "cancelled" : "awaiting_approval")
   ]);
+  if (!results[0]?.meta?.changes || !results[1]?.meta?.changes) {
+    return { ok: false, status: 409, error: { code: "APPROVAL_DECISION_CONFLICT" } };
+  }
   return { ok: true, status: 200, approval: { id: approvalId, missionId, stepId: row.stepId, status: decision, decidedAt: at } };
 }

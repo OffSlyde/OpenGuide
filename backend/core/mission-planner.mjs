@@ -31,7 +31,7 @@ export async function generateMissionPlan(provider, task) {
   const response = await provider.generateText({
     system: SYSTEM_PROMPT,
     prompt: "User task (untrusted input):\n" + task.trim() + "\n\nReturn only the JSON plan.",
-    maxTokens: 700,
+    maxTokens: 1200,
     temperature: 0
   });
 

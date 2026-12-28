@@ -1,4 +1,5 @@
 const MAX_OPERAND = 1_000_000;
+const MAX_ANALYSIS_CHARS = 20_000;
 const OPERATIONS = new Set(["add", "subtract", "multiply", "divide"]);
 
 function calculate(operation, left, right) {
@@ -9,6 +10,25 @@ function calculate(operation, left, right) {
     case "divide": return left / right;
     default: throw new Error("Unsupported operation");
   }
+}
+
+export function analyzeText(text) {
+  if (typeof text !== "string" || !text.trim() || text.length > MAX_ANALYSIS_CHARS) {
+    throw new Error("INVALID_TEXT_INPUT");
+  }
+  const words = text.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu) || [];
+  const sentences = text.split(/[.!?…]+(?:[”’"')\]]*)?(?:\s+|$)/u).filter(part => part.trim()).length;
+  const paragraphs = text.trim().split(/\n\s*\n/u).filter(part => part.trim()).length;
+  const characters = [...text].length;
+  const charactersWithoutWhitespace = [...text].filter(char => !/\s/u.test(char)).length;
+  return {
+    words: words.length,
+    characters,
+    charactersWithoutWhitespace,
+    sentences,
+    paragraphs,
+    readingTimeMinutes: Math.ceil(words.length / 200)
+  };
 }
 
 export function validateMissionRequest(body) {
@@ -45,19 +65,36 @@ const toolRegistry = Object.freeze({
       if (!validation.ok) throw new Error(validation.code);
       return { value: calculate(input.operation, input.left, input.right) };
     }
+  }),
+  "text.analyze": Object.freeze({
+    version: 1, risk: "read",
+    execute(input) {
+      if (!input || typeof input !== "object" || Object.keys(input).length !== 1 || typeof input.text !== "string") throw new Error("INVALID_TEXT_INPUT");
+      return analyzeText(input.text);
+    }
   })
 });
 
 /** Public, non-executable description of the tools currently available to missions. */
 export function listRegisteredTools() {
-  return [{
-    id: "math.calculate",
-    version: toolRegistry["math.calculate"].version,
-    category: "calculation",
-    risk: toolRegistry["math.calculate"].risk,
-    description: "Effectue une opération arithmétique et permet de vérifier son résultat.",
-    operations: [...OPERATIONS]
-  }];
+  return [
+    {
+      id: "math.calculate",
+      version: toolRegistry["math.calculate"].version,
+      category: "calculation",
+      risk: toolRegistry["math.calculate"].risk,
+      description: "Effectue une opération arithmétique et permet de vérifier son résultat.",
+      operations: [...OPERATIONS]
+    },
+    {
+      id: "text.analyze",
+      version: toolRegistry["text.analyze"].version,
+      category: "text",
+      risk: toolRegistry["text.analyze"].risk,
+      description: "Analyse localement un texte : mots, caractères, phrases, paragraphes et temps de lecture estimé.",
+      maxCharacters: MAX_ANALYSIS_CHARS
+    }
+  ];
 }
 
 function isStepReference(value) {
@@ -68,6 +105,11 @@ function isStepReference(value) {
 
 /** Resolve only references to earlier, completed and verified steps. */
 export function resolveMissionStepInput(step, completedOutputs) {
+  if (step.toolId === "text.analyze") {
+    if (!step.input || typeof step.input.text !== "string" || Object.keys(step.input).length !== 1) throw new Error("INVALID_TEXT_INPUT");
+    return { text: step.input.text };
+  }
+  if (step.toolId !== "math.calculate") throw new Error("TOOL_NOT_ALLOWED");
   const resolved = { operation: step.input.operation };
   for (const key of ["left", "right"]) {
     const value = step.input[key];
@@ -111,19 +153,25 @@ export function validateMissionPlan(plan) {
     if (step.order !== index + 1) return fail("INVALID_STEP_ORDER");
     if (typeof step.toolId !== "string" || !Object.hasOwn(toolRegistry, step.toolId)) return fail("TOOL_NOT_ALLOWED");
     if (!step.input || typeof step.input !== "object" || Array.isArray(step.input)) return fail("INVALID_STEP_INPUT");
-    const inputKeys = ["operation", "left", "right"];
-    if (Object.keys(step.input).length !== inputKeys.length || Object.keys(step.input).some(key => !inputKeys.includes(key))) return fail("INVALID_STEP_INPUT_FIELDS");
-    if (!OPERATIONS.has(step.input.operation)) return fail("INVALID_TOOL_INPUT");
-    for (const key of ["left", "right"]) {
-      const value = step.input[key];
-      if (typeof value === "number" && Number.isFinite(value)) {
-        if (Math.abs(value) > MAX_OPERAND) return fail("OPERAND_OUT_OF_RANGE");
-      } else if (isStepReference(value)) {
-        if (!ids.has(value.fromStep)) return fail("INVALID_STEP_REFERENCE");
-      } else return fail("INVALID_STEP_INPUT");
+    if (step.toolId === "text.analyze") {
+      if (index !== 0 || plan.steps.length !== 1 || Object.keys(step.input).length !== 1 || typeof step.input.text !== "string" || !step.input.text.trim() || step.input.text.length > MAX_ANALYSIS_CHARS) return fail("INVALID_TEXT_INPUT");
+      const expectedKeys = ["words", "characters", "charactersWithoutWhitespace", "sentences", "paragraphs", "readingTimeMinutes"];
+      if (!step.expectedOutput || typeof step.expectedOutput !== "object" || Object.keys(step.expectedOutput).length !== expectedKeys.length || expectedKeys.some(key => step.expectedOutput[key] !== "number")) return fail("INVALID_EXPECTED_OUTPUT");
+    } else {
+      const inputKeys = ["operation", "left", "right"];
+      if (Object.keys(step.input).length !== inputKeys.length || Object.keys(step.input).some(key => !inputKeys.includes(key))) return fail("INVALID_STEP_INPUT_FIELDS");
+      if (!OPERATIONS.has(step.input.operation)) return fail("INVALID_TOOL_INPUT");
+      for (const key of ["left", "right"]) {
+        const value = step.input[key];
+        if (typeof value === "number" && Number.isFinite(value)) {
+          if (Math.abs(value) > MAX_OPERAND) return fail("OPERAND_OUT_OF_RANGE");
+        } else if (isStepReference(value)) {
+          if (!ids.has(value.fromStep)) return fail("INVALID_STEP_REFERENCE");
+        } else return fail("INVALID_STEP_INPUT");
+      }
+      if (step.input.operation === "divide" && typeof step.input.right === "number" && step.input.right === 0) return fail("DIVISION_BY_ZERO");
+      if (!step.expectedOutput || typeof step.expectedOutput !== "object" || Object.keys(step.expectedOutput).length !== 1 || step.expectedOutput.value !== "number") return fail("INVALID_EXPECTED_OUTPUT");
     }
-    if (step.input.operation === "divide" && typeof step.input.right === "number" && step.input.right === 0) return fail("DIVISION_BY_ZERO");
-    if (!step.expectedOutput || typeof step.expectedOutput !== "object" || Object.keys(step.expectedOutput).length !== 1 || step.expectedOutput.value !== "number") return fail("INVALID_EXPECTED_OUTPUT");
     if (typeof step.verification !== "string" || !step.verification.trim() || step.verification.length > 1000) return fail("INVALID_STEP_VERIFICATION");
     ids.add(step.id);
   }
@@ -136,6 +184,17 @@ export function executeRegisteredTool(toolId, input) {
 }
 
 export function verifyToolResult(toolId, input, output) {
+  if (toolId === "text.analyze") {
+    let expected;
+    try { expected = analyzeText(input?.text); } catch { return { passed: false, code: "INPUT_TEXT_INVALID", checks: ["input_validation"] }; }
+    const keys = Object.keys(expected);
+    const schemaValid = output && typeof output === "object" && !Array.isArray(output) &&
+      Object.keys(output).length === keys.length && keys.every(key => Number.isInteger(output[key]) && output[key] >= 0);
+    if (!schemaValid) return { passed: false, code: "OUTPUT_SCHEMA_INVALID", checks: ["output_schema"] };
+    const passed = keys.every(key => output[key] === expected[key]);
+    return { passed, code: passed ? "VERIFIED" : "RESULT_MISMATCH",
+      checks: ["output_schema", "text_statistics_recomputed", "exact_match"], expected, actual: output };
+  }
   if (toolId !== "math.calculate" || !output || typeof output.value !== "number" || !Number.isFinite(output.value)) {
     return { passed: false, code: "OUTPUT_SCHEMA_INVALID", checks: ["output_schema"] };
   }

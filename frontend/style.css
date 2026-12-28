@@ -338,3 +338,9 @@ body{width:100%;min-width:0;min-height:100vh;min-height:100dvh;overflow-x:clip}
 .secretariat-form-grid input:focus,.secretariat-form-grid textarea:focus,.secretariat-form-grid select:focus{outline:2px solid rgba(115,91,230,.22);border-color:#8068df}
 .secretariat-wide{grid-column:1/-1}
 @media(max-width:640px){.secretariat-form-grid{grid-template-columns:1fr}.secretariat-wide{grid-column:auto}.secretariat-form-grid label{font-size:14px}}
+
+
+/* Verified secretariat mission output */
+.mission-correspondence-body{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.65;margin:12px 0;padding:14px;border:1px solid var(--border,#e5e7eb);border-radius:12px;background:var(--surface-muted,#f8fafc);color:inherit}
+.mission-missing-fields,.mission-human-review-note{font-size:.9rem;line-height:1.5;margin:10px 0;color:var(--text-secondary,#64748b)}
+.mission-human-review-note{font-weight:600}

@@ -1,4 +1,5 @@
 import { createMission, createMissionFromTask, getMission, listMissions } from "./core/mission-service.mjs";
+import { listRegisteredTools } from "./core/mission-engine.mjs";
 import { resumeMission } from "./core/mission-recovery.mjs";
 import { createResearchMission } from "./core/research-mission.mjs";
 import { createCloudflareAiProvider } from "./core/providers.mjs";
@@ -357,6 +358,15 @@ export default {
       if(path==="/api/missions" || path.startsWith("/api/missions/")) {
         const user=await currentUser(request,env);
         if(!user)return response(request,{error:"Connexion requise pour créer et consulter des missions."},401);
+        if(path==="/api/missions/capabilities" && request.method==="GET") {
+          return response(request,{
+            capabilities:listRegisteredTools(),
+            limitations:[
+              {id:"live-ai-provider",available:!!env.AI && typeof env.AI.run==="function",message:"Le fournisseur IA de cet environnement n’est pas configuré."},
+              {id:"live-web-research",available:!!env.RESEARCH_PROVIDER && typeof env.RESEARCH_PROVIDER.search==="function",message:"La recherche documentaire en ligne n’est pas configurée."}
+            ]
+          });
+        }
         if(request.method!=="GET" && request.method!=="POST")return response(request,{error:"Méthode non autorisée."},405);
         if(request.method==="POST") {
           const allowed=await env.CHAT_LIMITER.limit({key:user.id});

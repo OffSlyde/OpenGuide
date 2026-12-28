@@ -38,6 +38,31 @@ export async function createMission(env, userId, body, idempotencyKey) {
   }, idempotencyKey, { compareInput: input });
 }
 
+export async function createTextAnalysisMission(env, userId, text, idempotencyKey) {
+  if (typeof text !== "string" || !text.trim() || text.length > 20000) {
+    return { ok: false, status: 400, error: { code: "INVALID_TEXT_INPUT", message: "Le texte doit contenir entre 1 et 20 000 caractères." } };
+  }
+  const input = { text };
+  const title = "Analyse de texte";
+  const plan = {
+    version: 1,
+    objective: title,
+    strategy: "Analyser le texte localement, puis recalculer indépendamment les statistiques pour les vérifier.",
+    steps: [{
+      id: "text-analysis",
+      order: 1,
+      toolId: "text.analyze",
+      input,
+      expectedOutput: {
+        words: "number", characters: "number", charactersWithoutWhitespace: "number",
+        sentences: "number", paragraphs: "number", readingTimeMinutes: "number"
+      },
+      verification: "Recalculer indépendamment chaque statistique à partir du texte fourni."
+    }]
+  };
+  return createMissionFromValidatedPlan(env, userId, { goal: title, plan }, idempotencyKey, { compareInput: input });
+}
+
 export async function createMissionFromTask(env, userId, task, idempotencyKey, provider) {
   if (typeof task !== "string" || !task.trim() || task.trim().length > 3000) {
     return { ok: false, status: 400, error: { code: "INVALID_TASK", message: "La consigne doit contenir entre 1 et 3 000 caractères." } };

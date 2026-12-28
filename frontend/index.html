@@ -106,6 +106,12 @@
                 <div class="mission-submit-row"><p>Chaque mission est liée à votre compte et conservée dans votre historique.</p><button class="primary-button" id="mission-submit" type="submit">Exécuter la mission <span>↗</span></button></div>
                 <p id="mission-feedback" class="mission-feedback" role="status" aria-live="polite"></p>
               </form>
+              <form id="mission-text-analysis-form" class="mission-task-form mission-text-analysis-form">
+                <label for="mission-text-analysis">Analyser un texte (sans IA)</label>
+                <textarea id="mission-text-analysis" rows="5" maxlength="20000" placeholder="Collez votre texte ici (20 000 caractères maximum)…"></textarea>
+                <div class="mission-submit-row"><p>Analyse effectuée localement : le texte n’est pas envoyé à un fournisseur IA.</p><button class="secondary-button" id="mission-text-analysis-submit" type="submit">Analyser le texte</button></div>
+                <p id="mission-text-analysis-feedback" class="mission-feedback" role="status" aria-live="polite"></p>
+              </form>
             </section>
             <section class="surface mission-result-panel" aria-live="polite">
               <div class="mission-panel-heading"><div><span class="mission-symbol">✓</span><div><h2>Résultat de la mission</h2><p id="mission-detail-subtitle">Votre plan et ses contrôles apparaîtront ici.</p></div></div><span id="mission-detail-status" class="mission-status">En attente</span></div>

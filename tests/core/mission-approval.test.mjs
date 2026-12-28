@@ -27,7 +27,8 @@ test("approval is bound to the exact action and authenticated actor", () => {
   const approval = {
     status: "approved", actorId: "user-123",
     actionFingerprint: "sha256:action-abc",
-    approvedAt: "2026-12-28T10:00:00.000Z"
+    approvedAt: "2026-12-28T10:00:00.000Z",
+    expiresAt: "2026-12-28T10:15:00.000Z"
   };
   assert.deepEqual(validateApprovalDecision({
     approval, actorId: "user-123", actionFingerprint: "sha256:action-abc"
@@ -40,13 +41,33 @@ test("approval is bound to the exact action and authenticated actor", () => {
   }).code, "APPROVAL_ACTION_MISMATCH");
 });
 
+test("expired and future approvals are rejected", () => {
+  const approval = {
+    status: "approved", actorId: "user-123", actionFingerprint: "sha256:action-abc",
+    approvedAt: "2026-12-28T10:00:00.000Z", expiresAt: "2026-12-28T10:15:00.000Z"
+  };
+  assert.equal(validateApprovalDecision({
+    approval, actorId: "user-123", actionFingerprint: "sha256:action-abc",
+    now: "2026-12-28T10:16:00.000Z"
+  }).code, "APPROVAL_EXPIRED_OR_NOT_YET_VALID");
+  assert.equal(validateApprovalDecision({
+    approval: { ...approval, approvedAt: "2026-12-28T10:20:00.000Z" },
+    actorId: "user-123", actionFingerprint: "sha256:action-abc",
+    now: "2026-12-28T10:10:00.000Z"
+  }).code, "APPROVAL_EXPIRED_OR_NOT_YET_VALID");
+  assert.equal(validateApprovalDecision({
+    approval: { ...approval, expiresAt: "invalid" },
+    actorId: "user-123", actionFingerprint: "sha256:action-abc"
+  }).code, "APPROVAL_EXPIRY_INVALID");
+});
+
 test("missing, pending and malformed approvals are rejected", () => {
   assert.equal(validateApprovalDecision({ approval: null, actorId: "u", actionFingerprint: "f" }).code, "APPROVAL_MISSING");
   assert.equal(validateApprovalDecision({
     approval: { status: "pending" }, actorId: "u", actionFingerprint: "f"
   }).code, "APPROVAL_NOT_GRANTED");
   assert.equal(validateApprovalDecision({
-    approval: { status: "approved", actorId: "u", actionFingerprint: "f", approvedAt: "not-a-date" },
+    approval: { status: "approved", actorId: "u", actionFingerprint: "f", approvedAt: "not-a-date", expiresAt: "2026-12-28T11:00:00.000Z" },
     actorId: "u", actionFingerprint: "f"
   }).code, "APPROVAL_TIMESTAMP_INVALID");
 });

@@ -29,3 +29,8 @@ Le formulaire est intégré à la page Documents. Il appelle la route authentifi
 ## Limites actuelles
 
 Cette première tranche est un composeur déterministe à champs structurés, pas encore un assistant qui comprend librement une consigne en langage naturel. Elle est accessible depuis Documents, mais n'est pas encore intégrée au registre des outils et au parcours Missions. Le branchement à un planificateur IA approuvé reste une étape séparée et ne sera envisagé qu'après décision explicite sur le fournisseur et les coûts.
+
+
+## Missions integration
+
+The correspondence composer is also registered as `secretariat.correspondence.draft` in the mission tool registry. The natural-language planner may propose one isolated correspondence-draft step using only the supplied fields. The mission engine recomputes the draft and compares the complete output before marking the mission verified. The tool creates a draft only: it never sends email, contacts a recipient, or performs an external action. A person must review the draft before use.

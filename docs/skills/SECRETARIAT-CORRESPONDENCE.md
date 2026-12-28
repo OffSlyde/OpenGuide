@@ -19,7 +19,7 @@ Le formulaire est intégré à la page Documents. Il appelle la route authentifi
 
 ## Garanties
 
-- Les informations absentes restent des champs à compléter.
+- Les informations absentes restent des champs à compléter, avec des placeholders explicites dans le brouillon, dont le nom du destinataire et celui de l'expéditeur.
 - Aucun nom, fait, numéro de dossier ou délai n'est inventé.
 - Les champs inconnus et les types invalides sont refusés.
 - Chaque résultat porte le statut `draft`.

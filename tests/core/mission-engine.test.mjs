@@ -115,7 +115,7 @@ test("analyse un texte Unicode localement et vérifie indépendamment toutes les
   const output = analyzeText(text);
   assert.deepEqual(output, {
     words: 4, characters: [...text].length,
-    charactersWithoutWhitespace: [...text].filter(char => !/\\s/u.test(char)).length,
+    charactersWithoutWhitespace: [...text].filter(char => !/\s/u.test(char)).length,
     sentences: 2, paragraphs: 2, readingTimeMinutes: 1
   });
   assert.deepEqual(executeRegisteredTool("text.analyze", {text}), output);

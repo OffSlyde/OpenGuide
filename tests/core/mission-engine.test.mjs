@@ -132,3 +132,35 @@ test("analyse un texte Unicode localement et vérifie indépendamment toutes les
   assert.throws(()=>analyzeText("x".repeat(20001)),/INVALID_TEXT_INPUT/);
   assert.throws(()=>analyzeText("   "),/INVALID_TEXT_INPUT/);
 });
+
+
+test("runs and independently verifies a secretariat correspondence draft", () => {
+  const input = {
+    senderName: "Camille Martin",
+    recipientName: "Service facturation",
+    purpose: "Demande de duplicata de facture",
+    context: "La facture originale a été égarée.",
+    requestedAction: "Merci de transmettre une copie.",
+    tone: "formal"
+  };
+  const output = executeRegisteredTool("secretariat.correspondence.draft", input);
+  assert.equal(output.status, "draft");
+  assert.equal(output.requiresHumanReview, true);
+  assert.equal(output.externalActionPerformed, false);
+  assert.match(output.body, /La facture originale a été égarée/);
+  assert.equal(verifyToolResult("secretariat.correspondence.draft", input, output).passed, true);
+  assert.equal(verifyToolResult("secretariat.correspondence.draft", input, {...output, body:"Texte altéré"}).code, "RESULT_MISMATCH");
+});
+
+test("validates only a single-step secretariat plan and rejects unknown fields", () => {
+  const plan = {
+    version:1, objective:"Préparer un e-mail", strategy:"Créer un brouillon à partir des faits fournis.",
+    steps:[{id:"step-1",order:1,toolId:"secretariat.correspondence.draft",
+      input:{purpose:"Demander un duplicata",tone:"formal"},
+      expectedOutput:{documentType:"string",status:"string",subject:"string",body:"string",missingFields:"array",warnings:"array",requiresHumanReview:"boolean",externalActionPerformed:"boolean"},
+      verification:"Recomposer le brouillon depuis les faits fournis et comparer exactement."}]
+  };
+  assert.equal(validateMissionPlan(plan).ok,true);
+  assert.equal(validateMissionPlan({...plan,steps:[...plan.steps,{...plan.steps[0],id:"step-2",order:2}]}).code,"INVALID_CORRESPONDENCE_PLAN");
+  assert.equal(validateMissionPlan({...plan,steps:[{...plan.steps[0],input:{purpose:"ok",unknown:"value"}}]}).code,"UNSUPPORTED_FIELD");
+});

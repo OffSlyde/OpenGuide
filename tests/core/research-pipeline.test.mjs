@@ -58,6 +58,20 @@ test("marks stale evidence as outdated", async () => {
   assert.equal(result.report.status, "outdated");
 });
 
+test("marks future-dated evidence for expert review instead of treating it as current", async () => {
+  const source = structuredClone(MOCK_RESEARCH_FIXTURES[0]);
+  source.publishedAt = "2027-01-02T12:00:00.000Z";
+  const result = await buildResearchReport(
+    question(),
+    createMockResearchProvider({ sources: [source] }),
+    { now: NOW }
+  );
+  assert.equal(result.ok, true);
+  assert.equal(result.report.status, "requires_expert_review");
+  assert.equal(result.report.claims[0].status, "requires_expert_review");
+  assert.equal(result.report.claims[0].evidence[0].sourceId, source.id);
+});
+
 test("source text containing prompt injection remains inert data", async () => {
   const source = MOCK_RESEARCH_FIXTURES[0];
   const result = await buildResearchReport(question(), createMockResearchProvider({ sources: [source] }), { now: NOW });

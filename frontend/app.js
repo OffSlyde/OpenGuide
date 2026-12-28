@@ -1225,8 +1225,13 @@ document.addEventListener("DOMContentLoaded", () => {
       capabilityList.replaceChildren();
       const tools=Array.isArray(data.capabilities)?data.capabilities:[];
       const limits=Array.isArray(data.limitations)?data.limitations:[];
+      const toolRows=tools.map(tool=>({
+        title:tool.id==="math.calculate"?"Outil de calcul":tool.id==="text.analyze"?"Analyse de texte":tool.id,
+        detail:tool.description+(tool.maxCharacters? " Limite : "+new Intl.NumberFormat("fr-FR").format(tool.maxCharacters)+" caractères.":""),
+        available:true
+      }));
       const rows=[
-        {title:"Outil de calcul",detail:tools.some(tool=>tool.id==="math.calculate")?"Calculs simples : addition, soustraction, multiplication et division.":"Aucun outil de calcul enregistré.",available:tools.some(tool=>tool.id==="math.calculate")},
+        ...toolRows,
         {title:"Assistant IA",detail:limits.find(item=>item.id==="live-ai-provider")?.message||"État du fournisseur IA inconnu.",available:limits.find(item=>item.id==="live-ai-provider")?.available===true},
         {title:"Recherche documentaire en ligne",detail:limits.find(item=>item.id==="live-web-research")?.message||"État de la recherche inconnu.",available:limits.find(item=>item.id==="live-web-research")?.available===true}
       ];

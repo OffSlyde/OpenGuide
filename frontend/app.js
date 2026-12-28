@@ -353,7 +353,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const bccValue=document.querySelector("#secretariat-preview-bcc").value.trim();
     const subject=document.querySelector("#secretariat-preview-subject").value.trim();
     const body=document.querySelector("#secretariat-preview-body").value;
-    if(to&&!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(to)){secretariatStatus.textContent="Vérifie l’adresse e-mail du destinataire.";return;}
+    const validAddress=value=>/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(value);
+    const validAddressList=value=>!value||value.split(/[;,]/).map(address=>address.trim()).every(address=>address&&validAddress(address));
+    if(to&&!validAddress(to)){secretariatStatus.textContent="Vérifie l’adresse e-mail du destinataire.";return;}
+    if(!validAddressList(ccValue)||!validAddressList(bccValue)){secretariatStatus.textContent="Vérifie les adresses en copie : sépare-les par une virgule ou un point-virgule.";return;}
     pendingSecretariatDocument.title=(subject.slice(0,120)||"E-mail professionnel");
     pendingSecretariatDocument.body="À : "+(to||"[adresse du destinataire à compléter]")+"\n"+(ccValue?"Cc : "+ccValue+"\n":"")+(bccValue?"Cci : "+bccValue+"\n":"")+"\nObjet : "+(subject||"[à compléter]")+"\n\n"+body+"\n\n---\nBrouillon ERGAVO · Non envoyé · Relecture humaine requise.";
     pendingSecretariatDocument.updatedAt=Date.now();

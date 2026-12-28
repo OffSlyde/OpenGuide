@@ -501,8 +501,13 @@ export default {
           return response(request,{error:"La configuration du fournisseur IA est invalide.",code:"AI_PROVIDER_CONFIGURATION_INVALID"},503);
         }
         if(!provider) return response(request,{error:"Le moteur IA n’est pas encore activé sur cet environnement.",code:"AI_PROVIDER_UNAVAILABLE"},503);
-        const prompt=messages.map(message=>message.role.toUpperCase()+": "+message.content).join("\n\n");
-        const result=await provider.generateText({system,prompt,maxTokens:700,temperature:0.6});
+        const result=await provider.generateText({
+          system,
+          prompt: messages[messages.length - 1].content,
+          messages: [{ role: "system", content: system }, ...messages],
+          maxTokens:700,
+          temperature:0.6
+        });
         return response(request,{answer:result.text,model:result.model,provider:result.provider});
       }
       return response(request,{error:"Route introuvable."},404);

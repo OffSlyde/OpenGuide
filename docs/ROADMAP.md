@@ -6,6 +6,22 @@
 
 Build a small, reliable mission engine before expanding the number of métiers. A feature is complete only when it is implemented, tested, reviewed, documented and understandable to its intended users.
 
+## Verified implementation snapshot — 28 December 2026
+
+The following foundation is implemented on the isolated preview branch. This snapshot describes code and test coverage; it is not a production-readiness or general-availability claim.
+
+- [x] Modular mission core: provider adapters, planner, engine, service and recovery modules.
+- [x] Server-owned tool registry with deterministic `math.calculate` and local `text.analyze` tools.
+- [x] Persisted mission lifecycle, owner-scoped reads, idempotency, execution leases and recovery for supported arithmetic missions.
+- [x] Independent verification for the supported deterministic tools.
+- [x] Authenticated, owner-scoped approval-record storage and decision endpoints, with expiry, action fingerprint integrity checks and audit events.
+- [x] Unit, integration and desktop/mobile browser smoke tests; latest tested commit: `5b4003dbe94833289aebfae2bf67d1ae66dda21c`.
+- [x] Isolated Cloudflare preview deployed from that exact commit; no production deployment was performed.
+
+**Current limits:** the preview has no AI provider binding, so natural-language planning and AI conversation are unavailable there. The supported local text-analysis path does not require AI. Approval storage/routes are only a foundation: no execution path creates approval requests or resumes an approved mission. Organization-level tenant boundaries, real professional skills, and production readiness remain incomplete.
+
+**Next engineering priorities:** (1) test the authenticated account and local text-analysis journey in the preview; (2) define and implement a narrow first professional skill with evaluation fixtures; (3) only then connect a provider-neutral AI runtime after explicit provider/cost approval; (4) complete end-to-end approval gating before adding any write or external-action tool.
+
 ## Phase 0 — Audit and architecture
 
 - [x] Review current Worker, frontend, repository docs and tests.

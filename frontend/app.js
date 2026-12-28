@@ -1183,6 +1183,25 @@ document.addEventListener("DOMContentLoaded", () => {
       const result=missionElement("section","mission-result-value");
       result.append(missionElement("span","mission-overline","RÉSULTAT"),missionElement("strong","",new Intl.NumberFormat("fr-FR",{maximumFractionDigits:10}).format(mission.result.value)));
       missionDetail.append(result);
+    }else if(mission.result&&Number.isInteger(mission.result.words)){
+      const result=missionElement("section","mission-result-value");
+      result.append(missionElement("span","mission-overline","ANALYSE DU TEXTE"));
+      const grid=missionElement("div","mission-result-grid");
+      const stats=[
+        ["Mots",mission.result.words],
+        ["Caractères",mission.result.characters],
+        ["Sans espaces",mission.result.charactersWithoutWhitespace],
+        ["Phrases",mission.result.sentences],
+        ["Paragraphes",mission.result.paragraphs],
+        ["Lecture estimée",mission.result.readingTimeMinutes+" min"]
+      ];
+      stats.forEach(([label,value])=>{
+        const item=missionElement("div","mission-result-stat");
+        item.append(missionElement("small","",label),missionElement("strong","",new Intl.NumberFormat("fr-FR").format(value)));
+        grid.append(item);
+      });
+      result.append(grid);
+      missionDetail.append(result);
     }
     if(mission.verification){
       const verified=mission.verification.passed===true;

@@ -160,6 +160,24 @@ test("mission endpoints require an authenticated session", async () => {
   } finally { db.close(); }
 });
 
+test("mission capabilities disclose only registered tools and current provider availability", async () => {
+  const db = new SQLiteD1(), token = "session-capabilities";
+  await addUser(db, "user-capabilities", token);
+  const env = environment(db, () => { throw new Error("Capabilities must not call AI"); });
+  delete env.AI;
+  try {
+    const response = await worker.fetch(apiRequest("/api/missions/capabilities", { token }), env);
+    assert.equal(response.status, 200);
+    const payload = await json(response);
+    assert.deepEqual(payload.capabilities.map(tool => tool.id), ["math.calculate"]);
+    assert.deepEqual(payload.capabilities[0].operations.sort(), ["add","divide","multiply","subtract"]);
+    assert.equal(payload.limitations.find(item => item.id === "live-ai-provider").available, false);
+    assert.equal(payload.limitations.find(item => item.id === "live-web-research").available, false);
+    const unauthenticated = await worker.fetch(apiRequest("/api/missions/capabilities"), env);
+    assert.equal(unauthenticated.status, 401);
+  } finally { db.close(); }
+});
+
 test("natural-language mission persists, executes, verifies and is readable through the Worker API", async () => {
   const db = new SQLiteD1(), token = "session-token-user-1";
   await addUser(db, "user-1", token);

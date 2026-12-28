@@ -95,14 +95,14 @@
         <section class="view" id="view-missions">
           <div class="page-title"><div class="eyebrow">EXÉCUTION DE TÂCHES</div><h1>Missions</h1><p class="lead">Décrivez un objectif, consultez le plan proposé et vérifiez le résultat produit.</p></div>
           <section class="surface capability-panel" aria-labelledby="mission-capabilities-title"><div class="capability-heading"><div><span class="mission-overline">TRANSPARENCE DU SYSTÈME</span><h2 id="mission-capabilities-title">Capacités disponibles</h2><p>État réel des fonctions sur cet environnement.</p></div><span id="capability-load-state" class="capability-state">Vérification…</span></div><div id="mission-capabilities-list" class="capability-list" aria-live="polite"><p class="capability-loading">Chargement des capacités…</p></div></section>
-          <div class="mission-notice"><strong>Prototype en cours de construction</strong><p>Le moteur propose des calculs et une analyse locale de texte. Les autres compétences professionnelles seront ajoutées progressivement, avec vérification des résultats.</p></div>
+          <div class="mission-notice"><strong>Prototype en cours de construction</strong><p>Le moteur propose des calculs, une analyse locale de texte et un premier brouillon de correspondance. Les autres compétences professionnelles seront ajoutées progressivement, avec vérification des résultats.</p></div>
           <div class="mission-layout">
             <section class="surface mission-create-panel">
-              <div class="mission-panel-heading"><div><span class="mission-symbol">▶</span><div><h2>Nouvelle mission</h2><p>Expliquez ce que vous souhaitez obtenir.</p></div></div><span class="mission-scope">2 outils vérifiés</span></div>
+              <div class="mission-panel-heading"><div><span class="mission-symbol">▶</span><div><h2>Nouvelle mission</h2><p>Expliquez ce que vous souhaitez obtenir.</p></div></div><span class="mission-scope">3 outils vérifiés</span></div>
               <form id="mission-task-form" class="mission-task-form">
                 <label for="mission-task">Votre consigne</label>
                 <textarea id="mission-task" rows="4" maxlength="3000" required placeholder="Ex. : Calcule 125 multiplié par 8"></textarea>
-                <div class="mission-examples"><span>Exemples pris en charge :</span><button type="button" data-mission-example="Calcule 125 multiplié par 8">125 × 8</button><button type="button" data-mission-example="Additionne 245 et 78">245 + 78</button><button type="button" data-mission-example="Divise 960 par 12">960 ÷ 12</button></div>
+                <div class="mission-examples"><span>Exemples pris en charge :</span><button type="button" data-mission-example="Calcule 125 multiplié par 8">125 × 8</button><button type="button" data-mission-example="Additionne 245 et 78">245 + 78</button><button type="button" data-mission-example="Divise 960 par 12">960 ÷ 12</button><button type="button" data-mission-example="Prépare un e-mail formel pour demander un duplicata de facture. Le destinataire est le service facturation. Le contexte : la facture originale a été égarée. Demande l’envoi d’une copie.">E-mail professionnel</button></div>
                 <div class="mission-submit-row"><p>Chaque mission est liée à votre compte et conservée dans votre historique.</p><button class="primary-button" id="mission-submit" type="submit">Exécuter la mission <span>↗</span></button></div>
                 <p id="mission-feedback" class="mission-feedback" role="status" aria-live="polite"></p>
               </form>

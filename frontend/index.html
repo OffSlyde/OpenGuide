@@ -163,6 +163,23 @@
               <button type="button" class="template-card" data-template="analysis"><span>⌁</span><strong>Note d’analyse</strong><small>Données, méthode, constats et limites</small></button>
             </div>
           </section>
+          <section class="surface ai-draft-panel secretariat-panel" id="secretariat-correspondence-panel">
+            <div class="ai-draft-heading"><div><strong>Secrétariat · Courrier et e-mail</strong><p>Prépare un brouillon à partir des informations que tu fournis. Les champs manquants seront signalés.</p></div><span>V1</span></div>
+            <form id="secretariat-correspondence-form">
+              <div class="secretariat-form-grid">
+                <label>Votre nom<input name="senderName" maxlength="200" placeholder="Nom de l’expéditeur"></label>
+                <label>Destinataire<input name="recipientName" maxlength="200" placeholder="Personne ou service"></label>
+                <label class="secretariat-wide">Objet de la demande<input name="purpose" maxlength="2000" required placeholder="Ex. : Demande de duplicata de facture"></label>
+                <label class="secretariat-wide">Contexte et faits<textarea name="context" rows="3" maxlength="2000" placeholder="Décris la situation avec les faits utiles…"></textarea></label>
+                <label class="secretariat-wide">Ce que tu souhaites demander<textarea name="requestedAction" rows="2" maxlength="2000" placeholder="Ex. : Merci de me transmettre une copie…"></textarea></label>
+                <label>Référence (facultatif)<input name="reference" maxlength="2000" placeholder="N° de dossier, facture…"></label>
+                <label>Échéance (facultatif)<input name="deadline" maxlength="2000" placeholder="Date ou délai souhaité"></label>
+                <label>Ton<select name="tone"><option value="formal">Formel</option><option value="neutral">Neutre</option></select></label>
+              </div>
+              <div class="ai-draft-footer"><small>Le brouillon ne sera jamais envoyé automatiquement. Tu gardes la main sur sa relecture et son utilisation.</small><button class="primary-button" id="secretariat-generate" type="submit">Préparer le brouillon</button></div>
+              <p class="ai-draft-status" id="secretariat-status" role="status" aria-live="polite"></p>
+            </form>
+          </section>
           <section class="surface ai-draft-panel" id="ai-draft-panel">
             <div class="ai-draft-heading"><div><strong>Rédiger avec l’IA</strong><p>Décris le document dont tu as besoin. ERGAVO préparera un brouillon modifiable.</p></div><span>✧ IA</span></div>
             <textarea id="ai-draft-prompt" rows="3" maxlength="3000" placeholder="Ex. : Rédige un compte rendu de réunion à partir des notes suivantes…"></textarea>

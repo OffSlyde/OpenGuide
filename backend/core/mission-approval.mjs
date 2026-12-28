@@ -23,7 +23,7 @@ export function classifyToolApproval(tool) {
 }
 
 /** Validate that an approval belongs to this actor and this exact action. */
-export function validateApprovalDecision({ approval, actionFingerprint, actorId }) {
+export function validateApprovalDecision({ approval, actionFingerprint, actorId, now: currentTime = new Date() }) {
   if (!approval || typeof approval !== "object" || Array.isArray(approval)) {
     return { valid: false, code: "APPROVAL_MISSING" };
   }
@@ -37,6 +37,15 @@ export function validateApprovalDecision({ approval, actionFingerprint, actorId 
   }
   if (typeof approval.approvedAt !== "string" || !Number.isFinite(Date.parse(approval.approvedAt))) {
     return { valid: false, code: "APPROVAL_TIMESTAMP_INVALID" };
+  }
+  if (typeof approval.expiresAt !== "string" || !Number.isFinite(Date.parse(approval.expiresAt))) {
+    return { valid: false, code: "APPROVAL_EXPIRY_INVALID" };
+  }
+  const approvedAt = Date.parse(approval.approvedAt);
+  const expiresAt = Date.parse(approval.expiresAt);
+  const nowMs = currentTime instanceof Date ? currentTime.getTime() : Date.parse(currentTime);
+  if (!Number.isFinite(nowMs) || approvedAt > nowMs || expiresAt <= nowMs || approvedAt >= expiresAt) {
+    return { valid: false, code: "APPROVAL_EXPIRED_OR_NOT_YET_VALID" };
   }
   return { valid: true, code: "APPROVAL_VALID" };
 }

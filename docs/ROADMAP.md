@@ -6,6 +6,22 @@
 
 Build a small, reliable mission engine before expanding the number of métiers. A feature is complete only when it is implemented, tested, reviewed, documented and understandable to its intended users.
 
+## Verified implementation snapshot — 28 December 2026
+
+The following foundation is implemented on the isolated preview branch. This snapshot describes code and test coverage; it is not a production-readiness or general-availability claim.
+
+- [x] Modular mission core: provider adapters, planner, engine, service and recovery modules.
+- [x] Server-owned tool registry with deterministic `math.calculate` and local `text.analyze` tools.
+- [x] Persisted mission lifecycle, owner-scoped reads, idempotency, execution leases and recovery for supported arithmetic missions.
+- [x] Independent verification for the supported deterministic tools.
+- [x] Authenticated, owner-scoped approval-record storage and decision endpoints, with expiry, action fingerprint integrity checks and audit events.
+- [x] Unit, integration and desktop/mobile browser smoke tests; latest tested commit: `5b4003dbe94833289aebfae2bf67d1ae66dda21c`.
+- [x] Isolated Cloudflare preview deployed from that exact commit; no production deployment was performed.
+
+**Current limits:** the preview has no AI provider binding, so natural-language planning and AI conversation are unavailable there. The supported local text-analysis path does not require AI. Approval storage/routes are only a foundation: no execution path creates approval requests or resumes an approved mission. Organization-level tenant boundaries, real professional skills, and production readiness remain incomplete.
+
+**Next engineering priorities:** (1) test the authenticated account and local text-analysis journey in the preview; (2) define and implement a narrow first professional skill with evaluation fixtures; (3) only then connect a provider-neutral AI runtime after explicit provider/cost approval; (4) complete end-to-end approval gating before adding any write or external-action tool.
+
 ## Phase 0 — Audit and architecture
 
 - [x] Review current Worker, frontend, repository docs and tests.
@@ -28,6 +44,34 @@ Build a small, reliable mission engine before expanding the number of métiers. 
 - [ ] Add unit and integration tests.
 
 **Exit criteria:** a mission can be planned, execute a registered tool, verify its output and return a structured artifact.
+
+## Deployment strategy — multi-environment ERGAVO
+
+The product target is to serve organizations of different sizes through one mission-oriented core, with deployment options that match their security and operational requirements. This is an architectural direction, not a claim that these deployment modes are available today.
+
+- **ERGAVO Cloud UE:** shared service with strict tenant isolation, EU-based hosting and processing objectives, per-organization access controls, retention settings and auditable operations.
+- **ERGAVO Private:** dedicated environment for an organization, hosted in a controlled private cloud or dedicated infrastructure.
+- **ERGAVO Sovereign:** customer-managed installation on its own infrastructure, with an offline/air-gapped mode where operationally required.
+
+### Architecture requirements to preserve from the V1
+
+- Keep the mission engine independent from any single model provider or hosting platform.
+- Make storage, model inference, retrieval and integrations explicit adapters so deployment-specific implementations can be selected.
+- Enforce organization and document permissions server-side before retrieval, tool execution or response generation.
+- Keep tenant identifiers and authorization context attached to every mission, artifact, event and knowledge source.
+- Make data location, processing location, backups, logs, support access and subprocessors explicit deployment properties.
+- Support encryption, key management, audit trails, retention/deletion controls, backup/restore and controlled updates.
+- Treat offline operation as a separate deployment profile with local model/runtime requirements; do not imply that it is achieved merely by putting the web app on an intranet.
+
+### Delivery sequence
+
+- [ ] Design tenant and authorization boundaries into the Intelligence Core.
+- [ ] Keep provider and storage interfaces deployment-neutral.
+- [ ] Deliver Cloud UE as the first operational target, once provider, hosting and compliance choices are approved.
+- [ ] Design Private deployment after the core and organization workspace are stable.
+- [ ] Validate Sovereign/offline feasibility separately, including hardware sizing, model licensing, patching and security operations.
+
+No paid AI provider, new hosting commitment or production infrastructure is to be activated without explicit approval.
 
 ## Candidate métiers
 

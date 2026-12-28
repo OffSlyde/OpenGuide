@@ -127,6 +127,29 @@ test("provider failures return a service-unavailable result without persistence"
   assert.equal(db.missions.length,0);
 });
 
+test("explains when a requested professional action is not supported yet", async () => {
+  const db=new FakeD1();
+  const unsupportedPlan={version:1,objective:"Rédiger un contrat",strategy:"Tentative de rédaction",steps:[
+    {id:"step-1",order:1,toolId:"documents.create",input:{},expectedOutput:{value:"number"},verification:"Contrôler"}
+  ]};
+  const result=await createMissionFromTask({DB:db},"user-1","Rédige un contrat","unsupported-tool",providerFor(unsupportedPlan));
+  assert.equal(result.ok,false);
+  assert.equal(result.status,422);
+  assert.equal(result.error.code,"TOOL_NOT_ALLOWED");
+  assert.match(result.error.message,/calculs et l’analyse de texte/);
+  assert.equal(db.missions.length,0);
+});
+
+test("explains malformed planner output without persisting a mission", async () => {
+  const db=new FakeD1();
+  const result=await createMissionFromTask({DB:db},"user-1","Calcule quelque chose","bad-plan",{async generateText(){return {text:"not json"};}});
+  assert.equal(result.ok,false);
+  assert.equal(result.status,422);
+  assert.equal(result.error.code,"PLAN_NOT_JSON");
+  assert.match(result.error.message,/plan exploitable/);
+  assert.equal(db.missions.length,0);
+});
+
 test("executes a dependent two-step plan and persists both verified outputs", async () => {
   const db=new FakeD1(), task="Calcule (10 + 5) puis multiplie par 2";
   const plan={version:1,objective:"Calcul composé",strategy:"Deux calculs ordonnés",steps:[

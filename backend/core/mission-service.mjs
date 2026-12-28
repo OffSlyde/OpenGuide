@@ -13,6 +13,21 @@ const parseJson = value => {
   try { return JSON.parse(value); } catch { return null; }
 };
 
+function plannerErrorMessage(code) {
+  const messages = {
+    PLAN_NOT_JSON: "Le moteur n’a pas produit un plan exploitable. Reformule ta demande simplement puis réessaie.",
+    INVALID_PROVIDER_OUTPUT: "La réponse du moteur est incomplète ou trop volumineuse. Réessaie avec une consigne plus courte.",
+    TOOL_NOT_ALLOWED: "Cette action n’est pas encore disponible dans ERGAVO. Pour le moment, les missions automatisées prennent en charge les calculs et l’analyse de texte.",
+    INVALID_STEP_REFERENCE: "Le plan contient une dépendance entre étapes qui ne peut pas être vérifiée.",
+    DIVISION_BY_ZERO: "Le calcul demandé contient une division par zéro, qui est impossible.",
+    OPERAND_OUT_OF_RANGE: "Une valeur du calcul dépasse la limite autorisée.",
+    INVALID_TOOL_INPUT: "Les données nécessaires au calcul sont incomplètes ou invalides.",
+    INVALID_TEXT_INPUT: "Le texte à analyser est vide, invalide ou dépasse la limite de 20 000 caractères.",
+    UNSUPPORTED_PLAN_VERSION: "Le plan proposé utilise une version de format qui n’est pas prise en charge."
+  };
+  return messages[code] || "La demande n’a pas pu être transformée en un plan sûr et vérifiable. Essaie de la reformuler ou de la simplifier.";
+}
+
 export async function createMission(env, userId, body, idempotencyKey) {
   const validated = validateMissionRequest(body);
   if (!validated.ok) return { ok: false, status: 400, error: validated };
@@ -21,6 +36,31 @@ export async function createMission(env, userId, body, idempotencyKey) {
     goal: title,
     plan: createMissionPlan(title, input)
   }, idempotencyKey, { compareInput: input });
+}
+
+export async function createTextAnalysisMission(env, userId, text, idempotencyKey) {
+  if (typeof text !== "string" || !text.trim() || text.length > 20000) {
+    return { ok: false, status: 400, error: { code: "INVALID_TEXT_INPUT", message: "Le texte doit contenir entre 1 et 20 000 caractères." } };
+  }
+  const input = { text };
+  const title = "Analyse de texte";
+  const plan = {
+    version: 1,
+    objective: title,
+    strategy: "Analyser le texte localement, puis recalculer indépendamment les statistiques pour les vérifier.",
+    steps: [{
+      id: "text-analysis",
+      order: 1,
+      toolId: "text.analyze",
+      input,
+      expectedOutput: {
+        words: "number", characters: "number", charactersWithoutWhitespace: "number",
+        sentences: "number", paragraphs: "number", readingTimeMinutes: "number"
+      },
+      verification: "Recalculer indépendamment chaque statistique à partir du texte fourni."
+    }]
+  };
+  return createMissionFromValidatedPlan(env, userId, { goal: title, plan }, idempotencyKey, { compareInput: input });
 }
 
 export async function createMissionFromTask(env, userId, task, idempotencyKey, provider) {
@@ -42,15 +82,12 @@ export async function createMissionFromTask(env, userId, task, idempotencyKey, p
     return { ok: false, status: 503, error: { code: "PLANNER_UNAVAILABLE", message: "Le planificateur IA est momentanément indisponible." } };
   }
   if (!proposed.ok) {
-    const unsupported = ["INVALID_PLAN_STEPS", "UNSUPPORTED_PLAN_COMPLEXITY"].includes(proposed.code);
     return {
       ok: false,
       status: 422,
       error: {
         code: proposed.code,
-        message: unsupported
-          ? "Cette consigne dépasse les capacités actuelles ou contient des étapes/références non prises en charge."
-          : "La consigne n’a pas pu être transformée en un plan sûr et vérifiable."
+        message: plannerErrorMessage(proposed.code)
       }
     };
   }

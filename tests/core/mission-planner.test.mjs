@@ -22,6 +22,7 @@ test("generates and validates a structured plan through the provider contract", 
   assert.deepEqual(result.plan, validPlan);
   assert.equal(result.provider.id, "test");
   assert.equal(mock.getRequest().temperature, 0);
+  assert.equal(mock.getRequest().maxTokens, 1200);
   assert.match(mock.getRequest().system, /Do not claim to have executed anything/);
 });
 
@@ -60,4 +61,18 @@ test("does not execute or persist a plan", async () => {
   assert.equal(called, 1);
   assert.equal("execute" in result, false);
   assert.equal("missionId" in result, false);
+});
+
+
+test("accepts a single locally verified text analysis step", async () => {
+  const text = "Bonjour le monde.";
+  const plan = {
+    version:1, objective:"Analyser un texte", strategy:"Calculer les statistiques sans service externe.",
+    steps:[{id:"step-1",order:1,toolId:"text.analyze",input:{text},expectedOutput:{
+      words:"number",characters:"number",charactersWithoutWhitespace:"number",sentences:"number",paragraphs:"number",readingTimeMinutes:"number"
+    },verification:"Recalculer les statistiques."}]
+  };
+  const result = await generateMissionPlan(providerReturning(JSON.stringify(plan)).provider, "Analyse ce texte : "+text);
+  assert.equal(result.ok,true);
+  assert.equal(result.plan.steps[0].toolId,"text.analyze");
 });

@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 
-test("l'espace de connexion OpenGuide se charge", async ({ page }) => {
+test("l'espace de connexion ERGAVO se charge", async ({ page }) => {
   const pageErrors = [];
   const failedLocalAssets = [];
   page.on("pageerror", error => pageErrors.push(error.message));
@@ -28,11 +28,11 @@ test("l'espace de connexion OpenGuide se charge", async ({ page }) => {
   });
 
   await page.goto("/", { waitUntil: "domcontentloaded" });
-  await expect(page).toHaveTitle(/OpenGuide/i);
+  await expect(page).toHaveTitle(/ERGAVO/i);
   await expect(page.locator("#auth-gate")).toBeVisible();
   await expect(page.locator("#auth-form")).toBeVisible();
   await expect(page.locator("#auth-email")).toHaveAttribute("type", "email");
-  await expect(page.locator("#auth-password")).toHaveAttribute("minlength", "12");
+  await expect(page.locator("#auth-password")).toHaveAttribute("minlength", "8");
   await expect(page.locator('[data-auth-mode="login"]')).toBeVisible();
   await expect(page.locator('[data-auth-mode="register"]')).toBeVisible();
 
@@ -47,4 +47,246 @@ test("le formulaire d'inscription affiche les bons libellés", async ({ page }) 
   await expect(page.locator("#auth-title")).toHaveText("Créez votre espace professionnel.");
   await expect(page.locator("#auth-submit")).toContainText("Créer mon compte");
   await expect(page.locator("#auth-password")).toHaveAttribute("autocomplete", "new-password");
+  await expect(page.locator("#password-rules")).toBeVisible();
+  for (const rule of ["length", "uppercase", "lowercase", "number", "special"]) {
+    await expect(page.locator('[data-password-rule="'+rule+'"]')).toHaveClass(/missing/);
+  }
+  await page.locator("#auth-password").fill("Ergavo");
+  await expect(page.locator('[data-password-rule="uppercase"]')).toHaveClass(/valid/);
+  await expect(page.locator('[data-password-rule="lowercase"]')).toHaveClass(/valid/);
+  await expect(page.locator('[data-password-rule="length"]')).toHaveClass(/missing/);
+  await page.locator("#auth-password").fill("Ergavo2026!");
+  for (const rule of ["length", "uppercase", "lowercase", "number", "special"]) {
+    await expect(page.locator('[data-password-rule="'+rule+'"]')).toHaveClass(/valid/);
+  }
+});
+
+test("le mode preview conserve les appels API sur sa propre origine", async ({ page }) => {
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const bases = await page.evaluate(() => ({
+    preview: resolveApiBase(
+      "ergavo-preview.7dwmf9z454.workers.dev",
+      "https://ergavo-preview.7dwmf9z454.workers.dev"
+    ),
+    production: resolveApiBase(
+      "openguide.7dwmf9z454.workers.dev",
+      "https://openguide.7dwmf9z454.workers.dev"
+    ),
+    insecurePreview: resolveApiBase(
+      "ergavo-preview.7dwmf9z454.workers.dev",
+      "http://ergavo-preview.7dwmf9z454.workers.dev"
+    )
+  }));
+  expect(bases.preview).toBe("https://ergavo-preview.7dwmf9z454.workers.dev/api");
+  expect(bases.production).toBe("https://openguide-api.7dwmf9z454.workers.dev/api");
+  expect(bases.insecurePreview).toBe("https://openguide-api.7dwmf9z454.workers.dev/api");
+});
+
+test("un changement de compte ne synchronise jamais le cache local du compte précédent", async ({ page }) => {
+  let syncedWorkspace = null;
+  await page.addInitScript(() => {
+    localStorage.setItem("openguide.workspace.owner.v1", "user-previous");
+    localStorage.setItem("openguide.documents.v1", JSON.stringify([{
+      id: "old-private-doc", title: "Document privé ancien compte",
+      body: "Contenu qui ne doit jamais être transféré.", updatedAt: Date.now()
+    }]));
+    localStorage.setItem("openguide.projects.v1", JSON.stringify([]));
+  });
+  await page.route("**/api/**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname;
+    const cors = {
+      "Access-Control-Allow-Origin": request.headers().origin || "http://127.0.0.1:4173",
+      "Access-Control-Allow-Credentials": "true",
+      "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type",
+      "Vary": "Origin",
+      "Content-Type": "application/json"
+    };
+    if (request.method() === "OPTIONS") {
+      await route.fulfill({ status: 204, headers: cors });
+      return;
+    }
+    if (path.endsWith("/auth/me")) {
+      await route.fulfill({ status: 401, headers: cors, body: JSON.stringify({ error: "Connexion requise." }) });
+    } else if (path.endsWith("/auth/login")) {
+      await route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ user: { id: "user-new", email: "new@example.test" } }) });
+    } else if (path.endsWith("/profile")) {
+      await route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ profile: {} }) });
+    } else if (path.endsWith("/workspace") && request.method() === "GET") {
+      await route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ revision: 0, projects: [], documents: [], deletions: [] }) });
+    } else if (path.endsWith("/workspace/sync") && request.method() === "PUT") {
+      syncedWorkspace = request.postDataJSON();
+      await route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ revision: 1 }) });
+    } else {
+      await route.fulfill({ status: 200, headers: cors, body: JSON.stringify({}) });
+    }
+  });
+
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.locator("#auth-email").fill("new@example.test");
+  await page.locator("#auth-password").fill("ExamplePassword1!");
+  await page.locator("#auth-submit").click();
+  await expect.poll(() => syncedWorkspace).not.toBeNull();
+  expect(syncedWorkspace.documents).toEqual([]);
+  expect(syncedWorkspace.projects).toEqual([]);
+  await expect(page.locator("#auth-gate")).toBeHidden();
+});
+
+
+test("les documents locaux sans propriétaire ne sont pas transférés sans confirmation", async ({ page }) => {
+  let syncCount = 0;
+  let logoutCount = 0;
+  await page.addInitScript(() => {
+    localStorage.removeItem("openguide.workspace.owner.v1");
+    localStorage.setItem("openguide.documents.v1", JSON.stringify([{
+      id: "legacy-local-doc", title: "Ancien document local",
+      body: "Contenu à conserver.", updatedAt: Date.now()
+    }]));
+    localStorage.setItem("openguide.projects.v1", JSON.stringify([]));
+  });
+  page.on("dialog", dialog => dialog.dismiss());
+  await page.route("**/api/**", async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const cors = {
+      "Access-Control-Allow-Origin": request.headers().origin || "http://127.0.0.1:4173",
+      "Access-Control-Allow-Credentials": "true",
+      "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type",
+      "Vary": "Origin",
+      "Content-Type": "application/json"
+    };
+    if (request.method() === "OPTIONS") {
+      await route.fulfill({ status: 204, headers: cors });
+    } else if (path.endsWith("/auth/me")) {
+      await route.fulfill({ status: 401, headers: cors, body: JSON.stringify({ error: "Connexion requise." }) });
+    } else if (path.endsWith("/auth/login")) {
+      await route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ user: { id: "user-new", email: "new@example.test" } }) });
+    } else if (path.endsWith("/auth/logout")) {
+      logoutCount += 1;
+      await route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ ok: true }) });
+    } else if (path.endsWith("/workspace/sync") && request.method() === "PUT") {
+      syncCount += 1;
+      await route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ revision: 1 }) });
+    } else {
+      await route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ profile: {}, revision: 0, projects: [], documents: [], deletions: [] }) });
+    }
+  });
+
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.locator("#auth-email").fill("new@example.test");
+  await page.locator("#auth-password").fill("ExamplePassword1!");
+  await page.locator("#auth-submit").click();
+  await expect(page.locator("#auth-status")).toContainText("Connexion annulée");
+  expect(syncCount).toBe(0);
+  expect(logoutCount).toBe(1);
+  const localState = await page.evaluate(() => ({
+    owner: localStorage.getItem("openguide.workspace.owner.v1"),
+    documents: JSON.parse(localStorage.getItem("openguide.documents.v1") || "[]")
+  }));
+  expect(localState.owner).toBeNull();
+  expect(localState.documents).toHaveLength(1);
+  expect(localState.documents[0].id).toBe("legacy-local-doc");
+  await expect(page.locator("#auth-gate")).toBeVisible();
+});
+
+
+test("la mise en page reste dans la largeur visible sur les formats mobiles et desktop", async ({ page }) => {
+  const viewports = [
+    { width: 320, height: 640 },
+    { width: 360, height: 800 },
+    { width: 375, height: 812 },
+    { width: 390, height: 844 },
+    { width: 393, height: 852 }, // iPhone 15 Pro
+    { width: 430, height: 932 },
+    { width: 768, height: 1024 },
+    { width: 1024, height: 768 },
+    { width: 1440, height: 900 }
+  ];
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.evaluate(() => {
+    document.querySelector("#auth-gate")?.setAttribute("hidden", "");
+    document.querySelector("#app-shell")?.style.setProperty("display", "block", "important");
+  });
+  for (const viewport of viewports) {
+    await page.setViewportSize(viewport);
+    const layout = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      document: document.documentElement.scrollWidth,
+      body: document.body.scrollWidth,
+      title: (() => {
+        const node = document.querySelector("#view-overview h1");
+        if (!node) return null;
+        const rect = node.getBoundingClientRect();
+        return { left: Math.round(rect.left), right: Math.round(rect.right), width: Math.round(rect.width) };
+      })()
+    }));
+    expect(layout.document, `Débordement horizontal à ${viewport.width}px`).toBeLessThanOrEqual(layout.viewport);
+    expect(layout.body, `Débordement du body à ${viewport.width}px`).toBeLessThanOrEqual(layout.viewport);
+    expect(layout.title?.left ?? 0, `Titre coupé à gauche à ${viewport.width}px`).toBeGreaterThanOrEqual(0);
+    expect(layout.title?.right ?? viewport.width, `Titre coupé à droite à ${viewport.width}px`).toBeLessThanOrEqual(viewport.width + 1);
+  }
+});
+
+
+test("les capacités de mission affichent les disponibilités réelles du serveur", async ({ page }) => {
+  const capabilityRequests = [];
+  await page.route("**/api/**", async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const cors = {
+      "Access-Control-Allow-Origin": request.headers().origin || "http://127.0.0.1:4173",
+      "Access-Control-Allow-Credentials": "true",
+      "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type",
+      "Vary": "Origin",
+      "Content-Type": "application/json"
+    };
+    if (request.method() === "OPTIONS") {
+      await route.fulfill({ status: 204, headers: cors });
+    } else if (path.endsWith("/auth/me")) {
+      await route.fulfill({ status: 401, headers: cors, body: JSON.stringify({ error: "Connexion requise." }) });
+    } else if (path.endsWith("/auth/login")) {
+      await route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ user: { id: "capability-user", email: "capability@example.test" } }) });
+    } else if (path.endsWith("/profile")) {
+      await route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ profile: {} }) });
+    } else if (path.endsWith("/workspace") && request.method() === "GET") {
+      await route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ revision: 0, projects: [], documents: [], deletions: [] }) });
+    } else if (path.endsWith("/workspace/sync")) {
+      await route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ revision: 1 }) });
+    } else if (path.endsWith("/missions/capabilities")) {
+      capabilityRequests.push(path);
+      await route.fulfill({ status: 200, headers: cors, body: JSON.stringify({
+        capabilities: [{ id: "math.calculate", operations: ["add", "subtract", "multiply", "divide"] }],
+        limitations: [
+          { id: "live-ai-provider", available: false, message: "Le fournisseur IA de cet environnement n’est pas configuré." },
+          { id: "live-web-research", available: false, message: "La recherche documentaire en ligne n’est pas configurée." }
+        ]
+      }) });
+    } else if (path.endsWith("/missions")) {
+      await route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ missions: [] }) });
+    } else {
+      await route.fulfill({ status: 200, headers: cors, body: JSON.stringify({}) });
+    }
+  });
+
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.locator("#auth-email").fill("capability@example.test");
+  await page.locator("#auth-password").fill("ExamplePassword1!");
+  await page.locator("#auth-submit").click();
+  await expect(page.locator("#auth-gate")).toBeHidden();
+  if ((page.viewportSize()?.width || 0) <= 760) {
+    await page.locator("#mobile-menu").click();
+    await expect(page.locator("#sidebar")).toHaveClass(/open/);
+  }
+  await page.locator('[data-view="missions"]').click();
+  await expect(page.locator("#sidebar")).not.toHaveClass(/open/);
+  await expect(page.locator("#mission-capabilities-list")).toContainText("Outil de calcul");
+  await expect(page.locator("#mission-capabilities-list")).toContainText("Disponible");
+  await expect(page.locator("#mission-capabilities-list")).toContainText("Assistant IA");
+  await expect(page.locator("#mission-capabilities-list")).toContainText("Indisponible");
+  await expect(page.locator("#mission-capabilities-list")).toContainText("Recherche documentaire en ligne");
+  expect(capabilityRequests).toHaveLength(1);
 });

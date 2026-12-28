@@ -1,8 +1,8 @@
-# OpenGuide — Master Plan
+# ERGAVO (repository OpenGuide) — Master Plan
 
 **Document type:** Product and engineering source of truth  
-**Status:** Living plan; updated 2026-12-22  
-**Product name:** OpenGuide is a working repository name only. The final commercial brand remains undecided.  
+**Status:** Living plan; updated 2026-12-28  
+**Product name:** ERGAVO is the selected product and brand name. The GitHub repository and existing infrastructure retain their OpenGuide names; no repository, domain or service rename is implied.  
 **Release dates:** None committed. Quality gates take precedence over calendar targets.
 
 ---
@@ -143,6 +143,20 @@ This section is a factual snapshot, not a release claim.
 The first production mission runtime supports one narrow arithmetic operation through the server-registered `math.calculate` tool. It validates a model-proposed plan, executes the allowlisted operation, independently verifies the result and persists mission history. The deployed UI allows authenticated users to submit a natural-language arithmetic task and review the plan, result, verification and history.
 
 This is a real deployed technical vertical slice, not yet a general professional AI or a completed métier skill. Unsupported professional tasks are intentionally rejected. Production end-to-end testing with an authenticated user and live D1 remains to be completed.
+
+### Isolated development preview — 2026-12-28
+
+The following status applies only to the development branch `feat/isolated-preview-worker-origin`. It must not be read as a production release statement.
+
+- The branch head is `5f2aa209b94cc2e7e09d504998f1845022a2ab82`.
+- The latest GitHub Actions run checked for this branch, run `52266085664`, completed successfully.
+- The isolated preview includes the authenticated mission runtime and two deterministic tools: `math.calculate` and `text.analyze`.
+- `text.analyze` accepts non-empty text up to 20,000 characters and returns word, character, sentence and paragraph counts plus an estimated reading time. Its analysis runs locally in the Worker and its output is independently recomputed for verification.
+- The preview UI exposes a dedicated text-analysis input and dynamically reports available capabilities.
+- The preview does not have the `env.AI` model binding or `RESEARCH_PROVIDER` binding. Natural-language AI planning and live research therefore remain unavailable in this environment.
+- This successful isolated-preview workflow does not mean the feature has been merged to `main`, deployed to production, or accepted through a real-user production test.
+
+Production remains at the separate state described in the dated production snapshot above. No production deployment or merge is authorized by this update.
 
 ## 6. Roadmap and exit criteria
 

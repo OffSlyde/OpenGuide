@@ -20,12 +20,13 @@ class TestD1 {
     this.raw.exec(approvals);
   }
   prepare(sql) {
-    const db=this; let args=[];
+    const db=this;
     return {
-      bind(...values) { args=values; return this; },
-      first() { return db.raw.prepare(sql).get(...args) ?? null; },
-      all() { return { results: db.raw.prepare(sql).all(...args) }; },
-      run() { const r=db.raw.prepare(sql).run(...args); return {meta:{changes:Number(r.changes)}}; }
+      sql, args: [],
+      bind(...values) { this.args=values; return this; },
+      first() { return db.raw.prepare(sql).get(...this.args) ?? null; },
+      all() { return { results: db.raw.prepare(sql).all(...this.args) }; },
+      run() { const r=db.raw.prepare(sql).run(...this.args); return {meta:{changes:Number(r.changes)}}; }
     };
   }
   batch(statements) {

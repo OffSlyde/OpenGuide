@@ -402,7 +402,7 @@ export default {
         }
         if(path==="/api/missions" && request.method==="POST") {
           const raw=await request.text();
-          if(raw.length>26000)return response(request,{error:"Demande trop volumineuse."},413);
+          if(raw.length>120000)return response(request,{error:"Demande trop volumineuse."},413);
           let body;try{body=JSON.parse(raw);}catch{return response(request,{error:"Corps JSON invalide."},400);}
           if(!body || typeof body!=="object" || Array.isArray(body))return response(request,{error:"Le corps doit être un objet JSON."},400);
           if(!Object.hasOwn(body,"toolId") && raw.length>8000)return response(request,{error:"Demande trop volumineuse."},413);

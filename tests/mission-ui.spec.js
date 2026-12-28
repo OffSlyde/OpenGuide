@@ -169,3 +169,41 @@ test("l’assistant affiche honnêtement les capacités IA et recherche réellem
     "Moteur IA non activé dans cet environnement. L’assistant ne peut pas encore répondre."
   );
 });
+
+
+test("le secrétariat ne prétend pas rédiger et ne lance aucune mission sans fournisseur IA", async ({ page }) => {
+  let missionPosts = 0;
+  await page.route("https://openguide-api.7dwmf9z454.workers.dev/api/auth/me", async route => {
+    const origin = route.request().headers().origin || "http://127.0.0.1:4173";
+    await route.fulfill({
+      status: 401,
+      headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Credentials": "true", "Vary": "Origin" },
+      body: JSON.stringify({ error: "Connexion requise." })
+    });
+  });
+  await page.route("https://openguide-api.7dwmf9z454.workers.dev/api/missions/capabilities", async route => {
+    const origin = route.request().headers().origin || "http://127.0.0.1:4173";
+    await route.fulfill({
+      status: 200,
+      headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Credentials": "true", "Vary": "Origin" },
+      body: JSON.stringify({ capabilities: [], limitations: [
+        { id: "live-ai-provider", available: false, message: "Le fournisseur IA de cet environnement n’est pas configuré." },
+        { id: "live-web-research", available: false, message: "La recherche documentaire en ligne n’est pas configurée." }
+      ] })
+    });
+  });
+  await page.route("https://openguide-api.7dwmf9z454.workers.dev/api/missions", async route => {
+    if (route.request().method() === "POST") missionPosts += 1;
+    await route.fulfill({ status: 503, body: JSON.stringify({ error: "Une mission ne devrait pas être lancée." }) });
+  });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await expect(page.locator("#auth-gate")).toBeVisible();
+  await page.locator("#auth-gate").evaluate(element => { element.hidden = true; });
+  if (await page.locator("#mobile-menu").isVisible()) await page.locator("#mobile-menu").click();
+  await page.locator('[data-view="documents"]').click();
+  await page.locator("#secretariat-prompt").fill("Demander un duplicata de facture au service facturation.");
+  await page.locator("#secretariat-generate").click();
+  await expect(page.locator("#secretariat-status")).toContainText("Le fournisseur IA de cet environnement n’est pas configuré.");
+  expect(missionPosts).toBe(0);
+  await expect(page.locator("#secretariat-preview")).toBeHidden();
+});

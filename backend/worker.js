@@ -1,6 +1,7 @@
 import { createMission, createMissionFromTask, createTextAnalysisMission, getMission, listMissions } from "./core/mission-service.mjs";
 import { listRegisteredTools } from "./core/mission-engine.mjs";
 import { classifyToolApproval } from "./core/mission-approval.mjs";
+import { decideMissionApproval, listPendingMissionApprovals } from "./core/mission-approval-store.mjs";
 import { resumeMission } from "./core/mission-recovery.mjs";
 import { createResearchMission } from "./core/research-mission.mjs";
 import { createCloudflareAiProvider } from "./core/providers.mjs";

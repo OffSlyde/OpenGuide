@@ -14,8 +14,8 @@ const SYSTEM_PROMPT = [
   "For that tool, expectedOutput must be exactly {\"documentType\":\"string\",\"status\":\"string\",\"subject\":\"string\",\"body\":\"string\",\"missingFields\":\"array\",\"warnings\":\"array\",\"requiresHumanReview\":\"boolean\",\"externalActionPerformed\":\"boolean\"}. It creates a draft only and never sends an email or performs an external action.",
   "Return exactly this JSON shape:",
   '{"version":1,"objective":"...","strategy":"...","steps":[{"id":"step-1","order":1,"toolId":"math.calculate","input":{"operation":"add|subtract|multiply|divide","left":1,"right":2},"expectedOutput":{"value":"number"},"verification":"..."}]} or a single text.analyze step with input {"text":"..."} and expectedOutput {"words":"number","characters":"number","charactersWithoutWhitespace":"number","sentences":"number","paragraphs":"number","readingTimeMinutes":"number"}.',
-  "The runtime supports 1 to 10 sequential arithmetic steps, or exactly one text.analyze step. text.analyze accepts 1 to 20000 characters and analyzes locally.",
-  "For later steps, an operand may refer to a prior step by providing a fromStep object containing only the earlier step ID. References must point backwards; reject unknown or future steps. Do not use references in text.analyze. Use no other tools.",
+  "The runtime supports 1 to 10 sequential arithmetic steps, or exactly one text.analyze step, or exactly one secretariat.correspondence.draft step. text.analyze accepts 1 to 20000 characters and analyzes locally. The correspondence tool creates a draft only.",
+  "For later arithmetic steps, an operand may refer to a prior step by providing a fromStep object containing only the earlier step ID. References must point backwards; reject unknown or future steps. Do not use references in text.analyze or secretariat.correspondence.draft. Use no other tools.",
   "The secretariat correspondence tool is a single-step plan only. All numbers must be finite and within -1000000 to 1000000. Never divide by zero."
 ].join("\n");
 

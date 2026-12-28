@@ -166,7 +166,7 @@ test("l’assistant affiche honnêtement les capacités IA et recherche réellem
   });
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(page.locator("#chat-status")).toHaveText(
-    "Moteur IA non activé dans cet environnement. L’assistant ne peut pas encore répondre."
+    "Prévisualisation : le service IA n’est pas encore activé. Les fonctions de conversation et de rédaction IA ne sont pas disponibles ici."
   );
 });
 

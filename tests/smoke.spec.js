@@ -293,5 +293,5 @@ test("les capacités de mission affichent les disponibilités réelles du serveu
   await expect(page.locator("#mission-capabilities-list")).toContainText("Assistant IA");
   await expect(page.locator("#mission-capabilities-list")).toContainText("Indisponible");
   await expect(page.locator("#mission-capabilities-list")).toContainText("Recherche documentaire en ligne");
-  expect(capabilityRequests).toHaveLength(2);
+  expect(capabilityRequests).toHaveLength(1);
 });

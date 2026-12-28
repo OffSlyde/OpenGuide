@@ -173,7 +173,10 @@
             <form id="secretariat-correspondence-form">
               <div class="secretariat-form-grid">
                 <label><span>1. Qui envoie le message ?</span><small>Ton nom, ou le nom de ton entreprise / service.</small><input name="senderName" maxlength="200" autocomplete="name" placeholder="Ex. : Camille Martin ou Société Martin"></label>
-                <label><span>2. À qui écris-tu ?</span><small>Nom de la personne ou du service destinataire. Pas son adresse e-mail.</small><input name="recipientName" maxlength="200" placeholder="Ex. : Julie Dupont ou Service facturation"></label>
+                <label><span>2. À qui écris-tu ?</span><small>Nom de la personne ou du service destinataire.</small><input name="recipientName" maxlength="200" placeholder="Ex. : Julie Dupont ou Service facturation"></label>
+                <label class="secretariat-wide"><span>Adresse e-mail du destinataire (facultatif pour le brouillon)</span><small>Adresse externe à ERGAVO, par exemple contact@entreprise.fr. Elle sera affichée dans l’aperçu.</small><input name="recipientEmail" type="email" autocomplete="email" placeholder="contact@entreprise.fr"></label>
+                <label><span>Copie (Cc), facultatif</span><small>Adresses e-mail à mettre en copie, séparées par des virgules.</small><input name="cc" type="text" placeholder="collegue@entreprise.fr"></label>
+                <label><span>Copie cachée (Cci), facultatif</span><small>Adresses e-mail masquées aux autres destinataires.</small><input name="bcc" type="text" placeholder="archive@entreprise.fr"></label>
                 <label class="secretariat-wide"><span>3. Quel est le sujet du message ?</span><small>Résume la raison du courrier en quelques mots.</small><input name="purpose" maxlength="2000" required placeholder="Ex. : Demande de duplicata de facture"></label>
                 <label class="secretariat-wide"><span>4. Quelle est la situation ?</span><small>Décris les faits utiles : ce qui s’est passé, dates ou éléments connus. N’ajoute pas de données confidentielles inutiles.</small><textarea name="context" rows="3" maxlength="2000" placeholder="Ex. : La facture de mars ne figure plus dans mon dossier."></textarea></label>
                 <label class="secretariat-wide"><span>5. Que souhaites-tu obtenir ?</span><small>Précise la réponse ou l’action que tu demandes au destinataire.</small><textarea name="requestedAction" rows="2" maxlength="2000" placeholder="Ex. : Merci de m’envoyer une copie de cette facture."></textarea></label>
@@ -184,6 +187,19 @@
               <div class="ai-draft-footer"><small>Le brouillon ne sera jamais envoyé automatiquement. Tu gardes la main sur sa relecture et son utilisation.</small><button class="primary-button" id="secretariat-generate" type="submit">Préparer le brouillon</button></div>
               <p class="ai-draft-status" id="secretariat-status" role="status" aria-live="polite"></p>
             </form>
+            <section class="secretariat-preview" id="secretariat-preview" hidden aria-labelledby="secretariat-preview-title">
+              <div class="secretariat-preview-heading"><div><strong id="secretariat-preview-title">Prévisualisation de l’e-mail</strong><p>Vérifie et modifie tous les champs avant de conserver le brouillon.</p></div><span class="secretariat-preview-state">APERÇU · NON ENVOYÉ</span></div>
+              <div class="secretariat-preview-fields">
+                <label>Compte expéditeur<input id="secretariat-preview-sender" readonly value="Aucune boîte mail connectée"></label>
+                <label>À<input id="secretariat-preview-to" type="email" placeholder="adresse@entreprise.fr"></label>
+                <label>Cc<input id="secretariat-preview-cc" placeholder="adresse en copie"></label>
+                <label>Cci<input id="secretariat-preview-bcc" placeholder="adresse en copie cachée"></label>
+                <label class="secretariat-wide">Objet<input id="secretariat-preview-subject"></label>
+                <label class="secretariat-wide">Message<textarea id="secretariat-preview-body" rows="10"></textarea></label>
+              </div>
+              <p class="secretariat-preview-note">Aucune boîte Outlook ou Gmail n’est connectée dans cette version. Cet aperçu ne peut pas envoyer de message.</p>
+              <div class="ai-draft-footer"><button type="button" class="secondary-button" id="secretariat-preview-back">Retour à la rédaction</button><button type="button" class="primary-button" id="secretariat-preview-save">Enregistrer dans Documents</button></div>
+            </section>
           </section>
           <section class="surface ai-draft-panel" id="ai-draft-panel">
             <div class="ai-draft-heading"><div><strong>Rédiger avec l’IA</strong><p>Décris le document dont tu as besoin. ERGAVO préparera un brouillon modifiable.</p></div><span>✧ IA</span></div>

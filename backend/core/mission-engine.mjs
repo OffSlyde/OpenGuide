@@ -1,3 +1,5 @@
+import { composeCorrespondenceDraft } from "../skills/secretariat/correspondence.mjs";
+
 const MAX_OPERAND = 1_000_000;
 const MAX_ANALYSIS_CHARS = 20_000;
 const OPERATIONS = new Set(["add", "subtract", "multiply", "divide"]);
@@ -66,6 +68,14 @@ const toolRegistry = Object.freeze({
       return { value: calculate(input.operation, input.left, input.right) };
     }
   }),
+  "secretariat.correspondence.draft": Object.freeze({
+    version: 1, risk: "compute",
+    execute(input) {
+      const result = composeCorrespondenceDraft(input);
+      if (!result.ok) throw new Error(result.code);
+      return result.draft;
+    }
+  }),
   "text.analyze": Object.freeze({
     version: 1, risk: "read",
     execute(input) {
@@ -87,6 +97,14 @@ export function listRegisteredTools() {
       operations: [...OPERATIONS]
     },
     {
+      id: "secretariat.correspondence.draft",
+      version: toolRegistry["secretariat.correspondence.draft"].version,
+      category: "secretariat",
+      risk: toolRegistry["secretariat.correspondence.draft"].risk,
+      description: "Prépare un brouillon de courrier ou d’e-mail à partir des seuls faits fournis. Aucun envoi externe.",
+      requiresHumanReview: true
+    },
+    {
       id: "text.analyze",
       version: toolRegistry["text.analyze"].version,
       category: "text",
@@ -105,6 +123,11 @@ function isStepReference(value) {
 
 /** Resolve only references to earlier, completed and verified steps. */
 export function resolveMissionStepInput(step, completedOutputs) {
+  if (step.toolId === "secretariat.correspondence.draft") {
+    const result = composeCorrespondenceDraft(step.input);
+    if (!result.ok) throw new Error(result.code);
+    return { ...step.input };
+  }
   if (step.toolId === "text.analyze") {
     if (!step.input || typeof step.input.text !== "string" || Object.keys(step.input).length !== 1) throw new Error("INVALID_TEXT_INPUT");
     return { text: step.input.text };
@@ -153,7 +176,13 @@ export function validateMissionPlan(plan) {
     if (step.order !== index + 1) return fail("INVALID_STEP_ORDER");
     if (typeof step.toolId !== "string" || !Object.hasOwn(toolRegistry, step.toolId)) return fail("TOOL_NOT_ALLOWED");
     if (!step.input || typeof step.input !== "object" || Array.isArray(step.input)) return fail("INVALID_STEP_INPUT");
-    if (step.toolId === "text.analyze") {
+    if (step.toolId === "secretariat.correspondence.draft") {
+      if (index !== 0 || plan.steps.length !== 1) return fail("INVALID_CORRESPONDENCE_PLAN");
+      const result = composeCorrespondenceDraft(step.input);
+      if (!result.ok) return fail(result.code);
+      const expectedKeys = ["documentType","status","subject","body","missingFields","warnings","requiresHumanReview","externalActionPerformed"];
+      if (!step.expectedOutput || typeof step.expectedOutput !== "object" || Object.keys(step.expectedOutput).length !== expectedKeys.length || expectedKeys.some(key => step.expectedOutput[key] !== (key === "missingFields" || key === "warnings" ? "array" : key === "requiresHumanReview" || key === "externalActionPerformed" ? "boolean" : "string"))) return fail("INVALID_EXPECTED_OUTPUT");
+    } else if (step.toolId === "text.analyze") {
       if (index !== 0 || plan.steps.length !== 1 || Object.keys(step.input).length !== 1 || typeof step.input.text !== "string" || !step.input.text.trim() || step.input.text.length > MAX_ANALYSIS_CHARS) return fail("INVALID_TEXT_INPUT");
       const expectedKeys = ["words", "characters", "charactersWithoutWhitespace", "sentences", "paragraphs", "readingTimeMinutes"];
       if (!step.expectedOutput || typeof step.expectedOutput !== "object" || Object.keys(step.expectedOutput).length !== expectedKeys.length || expectedKeys.some(key => step.expectedOutput[key] !== "number")) return fail("INVALID_EXPECTED_OUTPUT");
@@ -184,6 +213,18 @@ export function executeRegisteredTool(toolId, input) {
 }
 
 export function verifyToolResult(toolId, input, output) {
+  if (toolId === "secretariat.correspondence.draft") {
+    const expected = composeCorrespondenceDraft(input);
+    if (!expected.ok) return { passed: false, code: "INPUT_CORRESPONDENCE_INVALID", checks: ["input_validation"] };
+    const actualKeys = ["documentType","status","subject","body","missingFields","warnings","requiresHumanReview","externalActionPerformed"];
+    const schemaValid = output && typeof output === "object" && !Array.isArray(output) &&
+      Object.keys(output).length === actualKeys.length && actualKeys.every(key => Object.hasOwn(output,key));
+    if (!schemaValid) return { passed: false, code: "OUTPUT_SCHEMA_INVALID", checks: ["output_schema"] };
+    const passed = JSON.stringify(output) === JSON.stringify(expected.draft);
+    return { passed, code: passed ? "VERIFIED" : "RESULT_MISMATCH",
+      checks: ["output_schema","draft_recomputed_from_supplied_facts","exact_match"],
+      expected: expected.draft, actual: output };
+  }
   if (toolId === "text.analyze") {
     let expected;
     try { expected = analyzeText(input?.text); } catch { return { passed: false, code: "INPUT_TEXT_INVALID", checks: ["input_validation"] }; }

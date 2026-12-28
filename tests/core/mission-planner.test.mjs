@@ -62,3 +62,17 @@ test("does not execute or persist a plan", async () => {
   assert.equal("execute" in result, false);
   assert.equal("missionId" in result, false);
 });
+
+
+test("accepts a single locally verified text analysis step", async () => {
+  const text = "Bonjour le monde.";
+  const plan = {
+    version:1, objective:"Analyser un texte", strategy:"Calculer les statistiques sans service externe.",
+    steps:[{id:"step-1",order:1,toolId:"text.analyze",input:{text},expectedOutput:{
+      words:"number",characters:"number",charactersWithoutWhitespace:"number",sentences:"number",paragraphs:"number",readingTimeMinutes:"number"
+    },verification:"Recalculer les statistiques."}]
+  };
+  const result = await generateMissionPlan(providerReturning(JSON.stringify(plan)).provider, "Analyse ce texte : "+text);
+  assert.equal(result.ok,true);
+  assert.equal(result.plan.steps[0].toolId,"text.analyze");
+});

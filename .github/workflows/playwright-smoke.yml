@@ -71,10 +71,6 @@ jobs:
     steps:
       - name: Récupérer le code
         uses: actions/checkout@v4
-      - name: Appliquer les migrations en attente à la base de test isolée
-        run: npx wrangler@4.177.0 d1 migrations apply openguide-migrations-test-20261224 --remote --config wrangler.preview.toml --force
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       - name: Déployer uniquement la prévisualisation isolée
         uses: cloudflare/wrangler-action@v3
         with:

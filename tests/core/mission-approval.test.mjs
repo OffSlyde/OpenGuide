@@ -31,7 +31,8 @@ test("approval is bound to the exact action and authenticated actor", () => {
     expiresAt: "2026-12-28T10:15:00.000Z"
   };
   assert.deepEqual(validateApprovalDecision({
-    approval, actorId: "user-123", actionFingerprint: "sha256:action-abc"
+    approval, actorId: "user-123", actionFingerprint: "sha256:action-abc",
+    now: "2026-12-28T10:05:00.000Z"
   }), { valid: true, code: "APPROVAL_VALID" });
   assert.equal(validateApprovalDecision({
     approval, actorId: "user-456", actionFingerprint: "sha256:action-abc"

@@ -2,7 +2,7 @@
 
 This API demonstrates an authenticated mission lifecycle: accept a task, ask a text-only provider for a proposed plan, validate that plan against a server-owned tool registry, execute the registered tool, independently verify its result, and persist the mission and event history.
 
-The current scope is intentionally narrow. Only one arithmetic step using `math.calculate` is supported. This is not yet a general professional task agent.
+The current scope is intentionally narrow. The current allowlist contains `math.calculate` and `text.analyze`. The latter performs bounded local text statistics without sending the supplied text to an AI provider. This is not yet a general professional task agent.
 
 ## Authentication
 
@@ -24,7 +24,7 @@ Body:
 }
 ```
 
-The server selects the provider and model from its own configuration. Provider output is untrusted text: it must be strict JSON and pass the server's plan validator. The model cannot select arbitrary tools, execute code, access D1, or call external services. The current allowlist contains only `math.calculate`.
+The server selects the provider and model from its own configuration. Provider output is untrusted text: it must be strict JSON and pass the server's plan validator. The model cannot select arbitrary tools, execute code, access D1, or call external services. The current allowlist contains `math.calculate` and `text.analyze`.
 
 The validated plan is persisted with a server-generated step ID. The runtime executes the registered arithmetic operation, recomputes the expected value independently, and persists the result, verification record and lifecycle events.
 
@@ -49,9 +49,32 @@ Allowed operations: `add`, `subtract`, `multiply`, `divide`.
 
 Operands must be finite numbers between -1,000,000 and 1,000,000. Division by zero and non-finite results are rejected. The tool identifier is selected by the server and is not accepted from the client.
 
+## Create a local text-analysis mission
+
+`POST /api/missions`
+
+Headers:
+- `Content-Type: application/json`
+- Optional `Idempotency-Key` with the same format as above.
+
+Body:
+
+```json
+{
+  "toolId": "text.analyze",
+  "input": {
+    "text": "Paste the text to analyze here."
+  }
+}
+```
+
+This explicit tool request bypasses the natural-language planner and does not call an AI provider. The text is processed by the registered local tool and is limited to 20,000 characters. The result contains word count, Unicode character count, non-whitespace character count, sentence count, paragraph count and estimated reading time at 200 words per minute. The verifier independently recalculates the statistics before the mission is marked completed.
+
+The route requires authentication, persists the mission and its events, and supports idempotent retries. The request body is bounded to accommodate JSON-escaped text up to the tool's character limit.
+
 ## Idempotency
 
-If an idempotency key is reused for the same natural-language task, the original mission is returned. Reusing the key with a different task returns HTTP 409. Structured requests retain payload comparison using their title and arithmetic input.
+If an idempotency key is reused for the same natural-language task, the original mission is returned. Reusing the key with a different task returns HTTP 409. Structured arithmetic requests retain payload comparison using their title and input. Text-analysis requests compare the supplied text.
 
 ## List missions
 

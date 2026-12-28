@@ -4,6 +4,10 @@
 
 La compétence `secretariat.correspondence.draft` prépare un brouillon de courrier ou d'e-mail à partir de champs explicitement fournis. Elle ne prétend pas envoyer le message ni modifier un dossier externe.
 
+## Utilisation dans la preview
+
+Le formulaire est intégré à la page Documents. Il appelle la route authentifiée `POST /api/skills/secretariat/correspondence/draft`, puis enregistre le brouillon reçu dans les Documents de l'utilisateur.
+
 ## Entrées
 
 - Expéditeur et destinataire.
@@ -24,4 +28,4 @@ La compétence `secretariat.correspondence.draft` prépare un brouillon de courr
 
 ## Limites actuelles
 
-Cette première tranche est un composeur déterministe, pas encore un assistant qui comprend librement une consigne en langage naturel. L'intégration au registre des outils et au parcours Missions, puis le branchement à un planificateur IA approuvé, restent des étapes séparées.
+Cette première tranche est un composeur déterministe à champs structurés, pas encore un assistant qui comprend librement une consigne en langage naturel. Elle est accessible depuis Documents, mais n'est pas encore intégrée au registre des outils et au parcours Missions. Le branchement à un planificateur IA approuvé reste une étape séparée et ne sera envisagé qu'après décision explicite sur le fournisseur et les coûts.

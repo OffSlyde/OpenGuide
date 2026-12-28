@@ -1202,7 +1202,10 @@ document.addEventListener("DOMContentLoaded", () => {
         const row=missionElement("div","mission-step");
         row.append(missionElement("span","mission-step-number",String(index+1)),missionElement("div","mission-step-copy"));
         const copy=row.querySelector(".mission-step-copy");
-        copy.append(missionElement("strong","",step.toolId==="math.calculate"?"Calculer le résultat":"Étape "+(index+1)));
+        copy.append(missionElement("strong","",step.toolId==="math.calculate"?"Calculer le résultat":step.toolId==="text.analyze"?"Analyser le texte":step.toolId==="secretariat.correspondence.draft"?"Préparer un courrier / e-mail":"Étape "+(index+1)));
+        if(step.toolId==="secretariat.correspondence.draft"){
+          copy.append(missionElement("small","","Brouillon uniquement · relecture humaine obligatoire"));
+        }
         if(step.input&&typeof step.input.left==="number"&&typeof step.input.right==="number"){
           const symbols={add:"+",subtract:"−",multiply:"×",divide:"÷"};
           copy.append(missionElement("small","",new Intl.NumberFormat("fr-FR").format(step.input.left)+" "+(symbols[step.input.operation]||"·")+" "+new Intl.NumberFormat("fr-FR").format(step.input.right)));
@@ -1212,7 +1215,18 @@ document.addEventListener("DOMContentLoaded", () => {
       });
       missionDetail.append(plan);
     }
-    if(mission.result&&typeof mission.result.value==="number"){
+    if(mission.result&&mission.result.documentType==="correspondence"){
+      const result=missionElement("section","mission-result-value");
+      result.append(missionElement("span","mission-overline","BROUILLON DE CORRESPONDANCE"));
+      result.append(missionElement("strong","",mission.result.subject||"Objet à compléter"));
+      result.append(missionElement("pre","mission-correspondence-body",mission.result.body||""));
+      if(Array.isArray(mission.result.missingFields)&&mission.result.missingFields.length){
+        const missing=missionElement("p","mission-missing-fields","Informations à compléter : "+mission.result.missingFields.join(", "));
+        result.append(missing);
+      }
+      result.append(missionElement("p","mission-human-review-note","Brouillon non envoyé. Relis et valide le contenu avant toute utilisation."));
+      missionDetail.append(result);
+    }else if(mission.result&&typeof mission.result.value==="number"){
       const result=missionElement("section","mission-result-value");
       result.append(missionElement("span","mission-overline","RÉSULTAT"),missionElement("strong","",new Intl.NumberFormat("fr-FR",{maximumFractionDigits:10}).format(mission.result.value)));
       missionDetail.append(result);

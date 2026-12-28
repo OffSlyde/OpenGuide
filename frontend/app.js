@@ -298,6 +298,9 @@ document.addEventListener("DOMContentLoaded", () => {
     secretariatButton.disabled=true;
     secretariatStatus.textContent="ERGAVO analyse ta demande et prépare le brouillon…";
     try{
+      const capabilities=await apiRequest("/missions/capabilities",{method:"GET",headers:{}});
+      const aiProvider=Array.isArray(capabilities.limitations)?capabilities.limitations.find(item=>item.id==="live-ai-provider"):null;
+      if(!aiProvider||aiProvider.available!==true)throw new Error(aiProvider?.message||"Le moteur IA n’est pas activé sur cette prévisualisation. Le formulaire est prêt, mais la rédaction automatique sera disponible après activation contrôlée du fournisseur IA.");
       const task="Prépare un e-mail professionnel à partir de cette demande, sans inventer de faits : "+prompt;
       const data=await apiRequest("/missions",{method:"POST",headers:{"Idempotency-Key":pendingSecretariatRequest.key},body:JSON.stringify({task})});
       pendingSecretariatRequest=null;

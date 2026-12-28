@@ -12,6 +12,7 @@ const ORIGIN = "https://openguide.7dwmf9z454.workers.dev";
 const MIGRATION = readFileSync(new URL("../../migrations/0003_mission_runtime.sql", import.meta.url), "utf8");
 const RECOVERY_MIGRATION = readFileSync(new URL("../../migrations/0004_mission_recovery.sql", import.meta.url), "utf8");
 const SNAPSHOT_MIGRATION = readFileSync(new URL("../../migrations/0007_ergavo_snapshots.sql", import.meta.url), "utf8");
+const APPROVAL_MIGRATION = readFileSync(new URL("../../migrations/0008_mission_approvals.sql", import.meta.url), "utf8");
 const PREVIEW_ORIGIN = "https://ergavo-preview.7dwmf9z454.workers.dev";
 
 class SQLiteD1 {
@@ -31,6 +32,7 @@ class SQLiteD1 {
     this.raw.exec(MIGRATION);
     this.raw.exec(RECOVERY_MIGRATION);
     this.raw.exec(SNAPSHOT_MIGRATION);
+    this.raw.exec(APPROVAL_MIGRATION);
   }
   prepare(sql) {
     const db = this;

@@ -33,7 +33,7 @@ test("l’import Snapshot fonctionne dans l’espace authentifié, y compris sur
       body: JSON.stringify(body)
     });
 
-    if (path === "/api/auth/me") {
+    if (path === "/api/auth/login") {
       await send({ user: { id: "snapshot-ui-user", email: "test@example.org", firstName: "Test", displayName: "Test" } });
     } else if (path === "/api/profile") {
       await send({ profile: { firstName: "Test", displayName: "Test" } });
@@ -71,7 +71,10 @@ test("l’import Snapshot fonctionne dans l’espace authentifié, y compris sur
     }
   });
 
-  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.goto("/?connexion=1", { waitUntil: "domcontentloaded" });
+  await page.locator("#auth-email").fill("test@example.org");
+  await page.locator("#auth-password").fill("TestPassword123!");
+  await page.locator("#auth-submit").click();
   await expect(page.locator("#auth-gate")).toBeHidden();
   // On narrow viewports the sidebar is intentionally off-canvas until opened.
   const mobileMenu = page.locator("#mobile-menu");

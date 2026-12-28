@@ -1215,6 +1215,34 @@ document.addEventListener("DOMContentLoaded", () => {
       missionHistory.append(button);
     });
   }
+  const capabilityList=document.querySelector("#mission-capabilities-list");
+  const capabilityLoadState=document.querySelector("#capability-load-state");
+  async function loadMissionCapabilities(){
+    if(!capabilityList)return;
+    capabilityList.replaceChildren(missionElement("p","capability-loading","Vérification des fonctions disponibles…"));
+    try{
+      const data=await apiRequest("/missions/capabilities",{method:"GET",headers:{}});
+      capabilityList.replaceChildren();
+      const tools=Array.isArray(data.capabilities)?data.capabilities:[];
+      const limits=Array.isArray(data.limitations)?data.limitations:[];
+      const rows=[
+        {title:"Outil de calcul",detail:tools.some(tool=>tool.id==="math.calculate")?"Calculs simples : addition, soustraction, multiplication et division.":"Aucun outil de calcul enregistré.",available:tools.some(tool=>tool.id==="math.calculate")},
+        {title:"Assistant IA",detail:limits.find(item=>item.id==="live-ai-provider")?.message||"État du fournisseur IA inconnu.",available:limits.find(item=>item.id==="live-ai-provider")?.available===true},
+        {title:"Recherche documentaire en ligne",detail:limits.find(item=>item.id==="live-web-research")?.message||"État de la recherche inconnu.",available:limits.find(item=>item.id==="live-web-research")?.available===true}
+      ];
+      rows.forEach(item=>{
+        const row=missionElement("div","capability-row");
+        const copy=missionElement("div","capability-copy");
+        copy.append(missionElement("strong","",item.title),missionElement("small","",item.detail));
+        row.append(copy,missionElement("span","capability-badge "+(item.available?"is-available":"is-unavailable"),item.available?"Disponible":"Indisponible"));
+        capabilityList.append(row);
+      });
+      if(capabilityLoadState)capabilityLoadState.textContent="Mis à jour";
+    }catch(error){
+      capabilityList.replaceChildren(missionElement("p","capability-loading",error.status===401?"Connectez-vous pour consulter les capacités.":"Impossible de vérifier les capacités pour le moment."));
+      if(capabilityLoadState)capabilityLoadState.textContent="Non vérifié";
+    }
+  }
   async function loadMissionHistory(){
     if(!missionHistory)return;
     missionHistory.replaceChildren(missionElement("p","mission-history-empty","Chargement de votre historique…"));
@@ -1225,7 +1253,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   async function openMissionView(){
     if(!missionHistory)return;
-    await loadMissionHistory();
+    await Promise.all([loadMissionHistory(),loadMissionCapabilities()]);
   }
   document.querySelectorAll('[data-mission-example]').forEach(button=>button.addEventListener("click",()=>{
     missionTask.value=button.dataset.missionExample||"";

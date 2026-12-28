@@ -1308,5 +1308,33 @@ document.addEventListener("DOMContentLoaded", () => {
     }finally{missionSubmit.disabled=false;}
   });
 
+  const textAnalysisForm=document.querySelector("#mission-text-analysis-form");
+  const textAnalysisInput=document.querySelector("#mission-text-analysis");
+  const textAnalysisSubmit=document.querySelector("#mission-text-analysis-submit");
+  const textAnalysisFeedback=document.querySelector("#mission-text-analysis-feedback");
+  let pendingTextAnalysisRequest=null;
+  textAnalysisForm?.addEventListener("submit",async event=>{
+    event.preventDefault();
+    const text=textAnalysisInput.value;
+    if(!text.trim()){textAnalysisFeedback.textContent="Collez un texte avant de lancer l’analyse.";return;}
+    if(text.length>20000){textAnalysisFeedback.textContent="Le texte dépasse la limite de 20 000 caractères.";return;}
+    textAnalysisSubmit.disabled=true;
+    textAnalysisFeedback.textContent="Analyse locale en cours et vérification indépendante…";
+    try{
+      if(!pendingTextAnalysisRequest||pendingTextAnalysisRequest.text!==text){
+        const key=window.crypto?.randomUUID?window.crypto.randomUUID():"text-analysis-"+Date.now()+"-"+Math.random().toString(36).slice(2);
+        pendingTextAnalysisRequest={text,key};
+      }
+      const data=await apiRequest("/missions",{method:"POST",headers:{"Idempotency-Key":pendingTextAnalysisRequest.key},body:JSON.stringify({toolId:"text.analyze",input:{text}})});
+      pendingTextAnalysisRequest=null;
+      renderMissionDetail(data.mission);
+      textAnalysisFeedback.textContent=data.replayed?"Analyse précédente rechargée depuis l’historique.":"Analyse terminée et résultat vérifié.";
+      await loadMissionHistory();
+      textAnalysisInput.value="";
+    }catch(error){
+      textAnalysisFeedback.textContent=error.message||"Impossible d’analyser ce texte.";
+    }finally{textAnalysisSubmit.disabled=false;}
+  });
+
   console.info("ERGAVO workspace prototype loaded.");
 });

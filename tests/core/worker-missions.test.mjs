@@ -171,6 +171,10 @@ test("mission capabilities disclose only registered tools and current provider a
     const payload = await json(response);
     assert.deepEqual(payload.capabilities.map(tool => tool.id), ["math.calculate","text.analyze"]);
     assert.equal(payload.capabilities[1].maxCharacters, 20000);
+    assert.deepEqual(payload.capabilities.map(tool => tool.approval), [
+      { allowed: true, requiresApproval: false, reason: "LOW_RISK_AUTOMATED" },
+      { allowed: true, requiresApproval: false, reason: "LOW_RISK_AUTOMATED" }
+    ]);
     assert.deepEqual(payload.capabilities[0].operations.sort(), ["add","divide","multiply","subtract"]);
     assert.equal(payload.limitations.find(item => item.id === "live-ai-provider").available, false);
     assert.equal(payload.limitations.find(item => item.id === "live-web-research").available, false);

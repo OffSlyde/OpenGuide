@@ -277,6 +277,39 @@ document.addEventListener("DOMContentLoaded", () => {
     finally{generateDraftButton.disabled=false;}
   });
 
+  const secretariatForm=document.querySelector("#secretariat-correspondence-form");
+  const secretariatStatus=document.querySelector("#secretariat-status");
+  const secretariatButton=document.querySelector("#secretariat-generate");
+  secretariatForm?.addEventListener("submit",async event=>{
+    event.preventDefault();
+    if(!secretariatButton||secretariatButton.disabled)return;
+    const values=Object.fromEntries(new FormData(secretariatForm).entries());
+    secretariatButton.disabled=true;
+    secretariatStatus.textContent="ERGAVO prépare le brouillon…";
+    try{
+      const response=await fetch(API_BASE+"/skills/secretariat/correspondence/draft",{
+        method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({correspondence:values})
+      });
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(data.error||"La préparation du brouillon a échoué.");
+      if(!data.draft||typeof data.draft.body!=="string")throw new Error("Le brouillon reçu est incomplet.");
+      const missing=Array.isArray(data.draft.missingFields)?data.draft.missingFields:[];
+      const labels={senderName:"expéditeur",recipientName:"destinataire",purpose:"objet",context:"contexte",requestedAction:"action attendue"};
+      const review=missing.length?"\n\nINFORMATIONS À COMPLÉTER : "+missing.map(key=>labels[key]||key).join(", "):"";
+      const body=(data.draft.subject||"Objet : Correspondance")+"\n\n"+data.draft.body+review+"\n\n---\nBrouillon préparé par ERGAVO · Relecture humaine requise · Aucun envoi effectué.";
+      const title=(data.draft.subject||"Correspondance").replace(/^Objet\s*:\s*/i,"").slice(0,120)||"Correspondance professionnelle";
+      const doc={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),title,body,updatedAt:Date.now()};
+      documents.push(doc);activeId=doc.id;persistDocuments();renderDocuments();openDocument(doc.id);navigate("documents");
+      secretariatStatus.textContent=missing.length
+        ?"Brouillon créé dans Documents. Informations à compléter : "+missing.map(key=>labels[key]||key).join(", ")+"."
+        :"Brouillon créé dans Documents. Relis-le avant toute utilisation.";
+      secretariatForm.reset();
+    }catch(error){
+      secretariatStatus.textContent=error.message||"Impossible de préparer le brouillon. Réessaie.";
+    }finally{secretariatButton.disabled=false;}
+  });
+
   const templatePanel=document.querySelector("#template-panel");
   const templateToggle=document.querySelector("#toggle-templates");
   function closeTemplatePanel(){if(templatePanel)templatePanel.hidden=true;if(templateToggle)templateToggle.setAttribute("aria-expanded","false");}

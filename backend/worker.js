@@ -18,7 +18,7 @@ function getAllowedOrigin(env, requestOrigin) {
   try {
     const requestUrl = new URL(requestOrigin);
     const isIsolatedPreview = requestUrl.protocol === "https:"
-      && /^(?:[a-f0-9-]+-)?ergavo-preview\\.7dwmf9z454\\.workers\\.dev$/i.test(requestUrl.hostname);
+      && /^(?:[a-f0-9-]+-)?ergavo-preview\.7dwmf9z454\.workers\.dev$/i.test(requestUrl.hostname);
     if (isIsolatedPreview) return requestUrl.origin;
   } catch {}
   const candidate = typeof env.ALLOWED_ORIGIN === "string" && env.ALLOWED_ORIGIN.trim()

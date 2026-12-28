@@ -2,7 +2,8 @@
 const PRODUCTION_API_BASE = "https://openguide-api.7dwmf9z454.workers.dev/api";
 const PREVIEW_HOST = "ergavo-preview.7dwmf9z454.workers.dev";
 function resolveApiBase(hostname, origin) {
-  return hostname === PREVIEW_HOST && origin.startsWith("https://")
+  const isPreviewHost = hostname === PREVIEW_HOST || hostname.endsWith("-" + PREVIEW_HOST);
+  return isPreviewHost && origin.startsWith("https://")
     ? origin + "/api"
     : PRODUCTION_API_BASE;
 }

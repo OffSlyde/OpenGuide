@@ -344,3 +344,22 @@ body{width:100%;min-width:0;min-height:100vh;min-height:100dvh;overflow-x:clip}
 .mission-correspondence-body{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.65;margin:12px 0;padding:14px;border:1px solid var(--border,#e5e7eb);border-radius:12px;background:var(--surface-muted,#f8fafc);color:inherit}
 .mission-missing-fields,.mission-human-review-note{font-size:.9rem;line-height:1.5;margin:10px 0;color:var(--text-secondary,#64748b)}
 .mission-human-review-note{font-weight:600}
+
+/* Secretariat form: improve contrast and explain each field on mobile and desktop */
+.secretariat-panel .secretariat-form-grid label{color:#f1f5ff;font-size:15px;font-weight:700;line-height:1.4;gap:6px}
+.secretariat-panel .secretariat-form-grid label>span{display:block;color:#f1f5ff}
+.secretariat-panel .secretariat-form-grid label>small{display:block;color:#c4cee0;font-size:13px;font-weight:400;line-height:1.45}
+.secretariat-panel .secretariat-form-grid input,
+.secretariat-panel .secretariat-form-grid textarea,
+.secretariat-panel .secretariat-form-grid select{color:#172033;background:#fff;border:1px solid #cbd5e1;font-size:16px;line-height:1.45}
+.secretariat-panel .secretariat-form-grid input::placeholder,
+.secretariat-panel .secretariat-form-grid textarea::placeholder{color:#64748b;opacity:1}
+.secretariat-instructions{margin:18px 0 8px;padding:14px 16px;border:1px solid rgba(147,179,255,.35);border-radius:12px;background:rgba(70,105,170,.13);color:#eaf0ff;line-height:1.55}
+.secretariat-instructions strong{display:block;color:#fff;font-size:15px;margin-bottom:6px}
+.secretariat-instructions p{margin:5px 0;color:#d4deef;font-size:14px}
+.secretariat-instructions b{color:#fff}
+@media(max-width:640px){
+ .secretariat-panel .secretariat-form-grid label{font-size:15px}
+ .secretariat-panel .secretariat-form-grid label>small{font-size:13px}
+ .secretariat-instructions{padding:12px}
+}

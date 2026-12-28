@@ -85,9 +85,28 @@ document.addEventListener("DOMContentLoaded", () => {
       sendButton.disabled = busy;
       input.disabled = busy;
       sendButton.querySelector("span").textContent = busy ? "Réflexion…" : "Envoyer";
-      status.classList.remove("error");
-      if (!busy) status.textContent = "Les réponses sont générées par un modèle IA hébergé sur Cloudflare.";
+      if (busy) status.classList.remove("error");
     }
+    async function refreshAssistantCapability() {
+      status.textContent = "Vérification de la disponibilité du moteur IA…";
+      try {
+        const response = await fetch(API_BASE + "/missions/capabilities", { credentials: "include", cache: "no-store" });
+        if (!response.ok) throw new Error("CAPABILITIES_UNAVAILABLE");
+        const data = await response.json();
+        const provider = Array.isArray(data.limitations) ? data.limitations.find(item => item.id === "live-ai-provider") : null;
+        const research = Array.isArray(data.limitations) ? data.limitations.find(item => item.id === "live-web-research") : null;
+        if (provider?.available) {
+          status.textContent = research?.available
+            ? "Moteur IA et recherche documentaire disponibles dans cet environnement."
+            : "Moteur IA disponible. Recherche documentaire en ligne non configurée.";
+        } else {
+          status.textContent = "Moteur IA non activé dans cet environnement. L’assistant ne peut pas encore répondre.";
+        }
+      } catch {
+        status.textContent = "Disponibilité du moteur IA impossible à vérifier. Connecte-toi puis actualise la page.";
+      }
+    }
+    refreshAssistantCapability();
     async function sendMessage(message) {
       history.push({role:"user",content:message});
       setBusy(true);

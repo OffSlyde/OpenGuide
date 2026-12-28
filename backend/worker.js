@@ -1,4 +1,4 @@
-import { createMission, createMissionFromTask, getMission, listMissions } from "./core/mission-service.mjs";
+import { createMission, createMissionFromTask, createTextAnalysisMission, getMission, listMissions } from "./core/mission-service.mjs";
 import { listRegisteredTools } from "./core/mission-engine.mjs";
 import { resumeMission } from "./core/mission-recovery.mjs";
 import { createResearchMission } from "./core/research-mission.mjs";
@@ -418,6 +418,11 @@ export default {
             }
             const provider=createCloudflareAiProvider(env);
             result=await createMissionFromTask(env,user.id,body.task,idempotencyKey,provider);
+          } else if(Object.hasOwn(body,"toolId")) {
+            if(Object.keys(body).length!==2 || body.toolId!=="text.analyze" || !body.input || typeof body.input!=="object" || Array.isArray(body.input) || Object.keys(body.input).length!==1 || typeof body.input.text!=="string") {
+              return response(request,{error:"Pour une analyse locale, envoie toolId 'text.analyze' et input.text uniquement."},400);
+            }
+            result=await createTextAnalysisMission(env,user.id,body.input.text,idempotencyKey);
           } else {
             result=await createMission(env,user.id,body,idempotencyKey);
           }

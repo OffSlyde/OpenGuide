@@ -362,8 +362,8 @@ export default {
           return response(request,{
             capabilities:listRegisteredTools(),
             limitations:[
-              {id:"live-ai-provider",available:!!env.AI && typeof env.AI.run==="function",message:"Le fournisseur IA de cet environnement n’est pas configuré."},
-              {id:"live-web-research",available:!!env.RESEARCH_PROVIDER && typeof env.RESEARCH_PROVIDER.search==="function",message:"La recherche documentaire en ligne n’est pas configurée."}
+              {id:"live-ai-provider",available:!!env.AI && typeof env.AI.run==="function",message:env.AI && typeof env.AI.run==="function"?"Fournisseur IA configuré.":"Le fournisseur IA de cet environnement n’est pas configuré."},
+              {id:"live-web-research",available:!!env.RESEARCH_PROVIDER && typeof env.RESEARCH_PROVIDER.search==="function",message:env.RESEARCH_PROVIDER && typeof env.RESEARCH_PROVIDER.search==="function"?"Recherche documentaire configurée.":"La recherche documentaire en ligne n’est pas configurée."}
             ]
           });
         }

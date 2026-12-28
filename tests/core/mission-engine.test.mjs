@@ -107,3 +107,28 @@ test("cannot resolve a reference until its predecessor has passed verification",
   assert.throws(()=>resolveMissionStepInput(step,new Map()),/STEP_REFERENCE_NOT_VERIFIED/);
   assert.throws(()=>resolveMissionStepInput(step,new Map([["step-1",{output:{value:2},verification:{passed:false}}]])),/STEP_REFERENCE_NOT_VERIFIED/);
 });
+
+
+test("analyse un texte Unicode localement et vérifie indépendamment toutes les statistiques", async () => {
+  const { analyzeText, verifyToolResult, validateMissionPlan, executeRegisteredTool } = await import("../../backend/core/mission-engine.mjs");
+  const text = "Bonjour l’été !\n\nDeuxième paragraphe.";
+  const output = analyzeText(text);
+  assert.deepEqual(output, {
+    words: 5, characters: [...text].length,
+    charactersWithoutWhitespace: [...text].filter(char => !/\\s/u.test(char)).length,
+    sentences: 2, paragraphs: 2, readingTimeMinutes: 1
+  });
+  assert.deepEqual(executeRegisteredTool("text.analyze", {text}), output);
+  assert.equal(verifyToolResult("text.analyze", {text}, output).passed, true);
+  assert.equal(verifyToolResult("text.analyze", {text}, {...output, words:99}).passed, false);
+  const plan = {
+    version:1, objective:"Analyser ce texte", strategy:"Calculer les statistiques localement.",
+    steps:[{id:"step-1",order:1,toolId:"text.analyze",input:{text},expectedOutput:{
+      words:"number",characters:"number",charactersWithoutWhitespace:"number",sentences:"number",paragraphs:"number",readingTimeMinutes:"number"
+    },verification:"Recalculer indépendamment les statistiques."}]
+  };
+  assert.equal(validateMissionPlan(plan).ok,true);
+  assert.equal(validateMissionPlan({...plan,steps:[{...plan.steps[0],input:{text:"x".repeat(20001)}}]}).code,"INVALID_TEXT_INPUT");
+  assert.throws(()=>analyzeText("x".repeat(20001)),/INVALID_TEXT_INPUT/);
+  assert.throws(()=>analyzeText("   "),/INVALID_TEXT_INPUT/);
+});

@@ -699,8 +699,10 @@ test("mission approval decision routes are authenticated, owner-scoped and stric
   try {
     db.raw.prepare("INSERT INTO missions (id,user_id,idempotency_key,title,goal,status,tool_id,input_json,plan_json,created_at,updated_at) VALUES ('approval-mission','approval-owner','approval-key','Approval','Approval test','awaiting_approval','future.write','{}','{}',?,?)").run(at,at);
     db.raw.prepare("INSERT INTO mission_steps (id,mission_id,step_order,tool_id,status,input_json,created_at,updated_at) VALUES ('approval-step','approval-mission',1,'future.write','pending','{}',?,?)").run(at,at);
-    db.raw.prepare("INSERT INTO mission_approvals (id,mission_id,step_id,user_id,tool_id,action_fingerprint,action_json,status,requested_at,expires_at) VALUES ('approval-row','approval-mission','approval-step','approval-owner','future.write',?,'{}','pending',?,?)")
-      .run("a".repeat(64),at,new Date(Date.now()+60000).toISOString());
+    const storedAction={missionId:"approval-mission",stepId:"approval-step",toolId:"future.write",input:{}};
+    const actionFingerprint=await sha256(JSON.stringify(storedAction));
+    db.raw.prepare("INSERT INTO mission_approvals (id,mission_id,step_id,user_id,tool_id,action_fingerprint,action_json,status,requested_at,expires_at) VALUES ('approval-row','approval-mission','approval-step','approval-owner','future.write',?,?,'pending',?,?)")
+      .run(actionFingerprint,JSON.stringify(storedAction),at,new Date(Date.now()+60000).toISOString());
 
     const unauthenticated=await worker.fetch(apiRequest("/api/missions/approvals/pending"),env);
     assert.equal(unauthenticated.status,401);

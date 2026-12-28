@@ -166,39 +166,45 @@
           <section class="surface ai-draft-panel secretariat-panel" id="secretariat-correspondence-panel">
             <div class="ai-draft-heading"><div><strong>Secrétariat · Courrier et e-mail</strong><p>Prépare un brouillon à partir des informations que tu fournis. Les champs manquants seront signalés.</p></div><span>V1</span></div>
             <div class="secretariat-instructions">
-              <strong>Comment remplir ce formulaire ?</strong>
-              <p>Indique qui écrit, à qui le message s’adresse, pourquoi tu écris et ce que tu attends. Tu peux saisir le nom d’une personne ou d’un service : <b>pas besoin d’adresse e-mail ni d’identifiant de compte ici.</b></p>
-              <p>Les champs facultatifs peuvent rester vides. ERGAVO préparera un texte à relire ; il ne l’enverra pas.</p>
+              <strong>Un e-mail en quelques mots</strong>
+              <p>Explique simplement ce que tu veux communiquer. ERGAVO prépare un brouillon que tu pourras relire et modifier.</p>
             </div>
-            <form id="secretariat-correspondence-form">
-              <div class="secretariat-form-grid">
-                <label><span>1. Qui envoie le message ?</span><small>Ton nom, ou le nom de ton entreprise / service.</small><input name="senderName" maxlength="200" autocomplete="name" placeholder="Ex. : Camille Martin ou Société Martin"></label>
-                <label><span>2. À qui écris-tu ?</span><small>Nom de la personne ou du service destinataire.</small><input name="recipientName" maxlength="200" placeholder="Ex. : Julie Dupont ou Service facturation"></label>
-                <label class="secretariat-wide"><span>Adresse e-mail du destinataire (facultatif pour le brouillon)</span><small>Adresse externe à ERGAVO, par exemple contact@entreprise.fr. Elle sera affichée dans l’aperçu.</small><input name="recipientEmail" type="email" autocomplete="email" placeholder="contact@entreprise.fr"></label>
-                <label><span>Copie (Cc), facultatif</span><small>Adresses e-mail à mettre en copie, séparées par des virgules.</small><input name="cc" type="text" placeholder="collegue@entreprise.fr"></label>
-                <label><span>Copie cachée (Cci), facultatif</span><small>Adresses e-mail masquées aux autres destinataires.</small><input name="bcc" type="text" placeholder="archive@entreprise.fr"></label>
-                <label class="secretariat-wide"><span>3. Quel est le sujet du message ?</span><small>Résume la raison du courrier en quelques mots.</small><input name="purpose" maxlength="2000" required placeholder="Ex. : Demande de duplicata de facture"></label>
-                <label class="secretariat-wide"><span>4. Quelle est la situation ?</span><small>Décris les faits utiles : ce qui s’est passé, dates ou éléments connus. N’ajoute pas de données confidentielles inutiles.</small><textarea name="context" rows="3" maxlength="2000" placeholder="Ex. : La facture de mars ne figure plus dans mon dossier."></textarea></label>
-                <label class="secretariat-wide"><span>5. Que souhaites-tu obtenir ?</span><small>Précise la réponse ou l’action que tu demandes au destinataire.</small><textarea name="requestedAction" rows="2" maxlength="2000" placeholder="Ex. : Merci de m’envoyer une copie de cette facture."></textarea></label>
-                <label><span>Référence (facultatif)</span><small>Un numéro utile pour retrouver le dossier, la facture ou le client.</small><input name="reference" maxlength="2000" placeholder="Ex. : Facture n° F-2026-014"></label>
-                <label><span>Échéance souhaitée (facultatif)</span><small>La date ou le délai souhaité, si tu en as un.</small><input name="deadline" maxlength="2000" placeholder="Ex. : Avant le 15 janvier 2027"></label>
-                <label><span>Quel ton employer ?</span><small>Formel : courrier professionnel. Neutre : formulation simple et directe.</small><select name="tone"><option value="formal">Formel</option><option value="neutral">Neutre</option></select></label>
+            <form id="secretariat-correspondence-form" class="secretariat-simple-form">
+              <label class="secretariat-prompt-label" for="secretariat-prompt">Que veux-tu dire dans ton e-mail ?</label>
+              <textarea id="secretariat-prompt" name="prompt" rows="5" maxlength="3000" required placeholder="Ex. : Demander un duplicata de facture n°15345. Rester poli et professionnel. Préciser que j’en ai besoin rapidement."></textarea>
+              <label class="secretariat-prompt-label" for="secretariat-recipient-email">Adresse e-mail du destinataire</label>
+              <input id="secretariat-recipient-email" name="recipientEmail" type="email" maxlength="254" autocomplete="email" placeholder="contact@entreprise.fr">
+              <details class="secretariat-extra-fields">
+                <summary>Ajouter des personnes en copie (facultatif)</summary>
+                <label for="secretariat-cc">Cc — copie visible</label>
+                <input id="secretariat-cc" name="cc" type="text" maxlength="1000" placeholder="collegue@entreprise.fr">
+                <label for="secretariat-bcc">Cci — copie cachée</label>
+                <input id="secretariat-bcc" name="bcc" type="text" maxlength="1000" placeholder="archive@entreprise.fr">
+              </details>
+              <div class="ai-draft-footer">
+                <small>Le brouillon sera vérifié avant affichage. Aucun e-mail ne sera envoyé depuis cette prévisualisation.</small>
+                <button class="primary-button" id="secretariat-generate" type="submit">Rédiger mon e-mail <span>↗</span></button>
               </div>
-              <div class="ai-draft-footer"><small>Le brouillon ne sera jamais envoyé automatiquement. Tu gardes la main sur sa relecture et son utilisation.</small><button class="primary-button" id="secretariat-generate" type="submit">Préparer le brouillon</button></div>
               <p class="ai-draft-status" id="secretariat-status" role="status" aria-live="polite"></p>
             </form>
             <section class="secretariat-preview" id="secretariat-preview" hidden aria-labelledby="secretariat-preview-title">
-              <div class="secretariat-preview-heading"><div><strong id="secretariat-preview-title">Prévisualisation de l’e-mail</strong><p>Vérifie et modifie tous les champs avant de conserver le brouillon.</p></div><span class="secretariat-preview-state">APERÇU · NON ENVOYÉ</span></div>
+              <div class="secretariat-preview-heading">
+                <div><strong id="secretariat-preview-title">Relire ton e-mail</strong><p>Tu peux modifier le destinataire, l’objet et le message.</p></div>
+                <span class="secretariat-preview-state">APERÇU · NON ENVOYÉ</span>
+              </div>
               <div class="secretariat-preview-fields">
                 <label>Compte expéditeur<input id="secretariat-preview-sender" readonly value="Aucune boîte mail connectée"></label>
                 <label>À<input id="secretariat-preview-to" type="email" placeholder="adresse@entreprise.fr"></label>
                 <label>Cc<input id="secretariat-preview-cc" placeholder="adresse en copie"></label>
                 <label>Cci<input id="secretariat-preview-bcc" placeholder="adresse en copie cachée"></label>
                 <label class="secretariat-wide">Objet<input id="secretariat-preview-subject"></label>
-                <label class="secretariat-wide">Message<textarea id="secretariat-preview-body" rows="10"></textarea></label>
+                <label class="secretariat-wide">Message<textarea id="secretariat-preview-body" rows="12"></textarea></label>
               </div>
-              <p class="secretariat-preview-note">Aucune boîte Outlook ou Gmail n’est connectée dans cette version. Cet aperçu ne peut pas envoyer de message.</p>
-              <div class="ai-draft-footer"><button type="button" class="secondary-button" id="secretariat-preview-back">Retour à la rédaction</button><button type="button" class="primary-button" id="secretariat-preview-save">Enregistrer dans Documents</button></div>
+              <p class="secretariat-preview-note">Les connexions Outlook et Gmail et l’envoi réel seront ajoutés séparément. Pour le moment, tu peux enregistrer le brouillon dans Documents.</p>
+              <div class="ai-draft-footer">
+                <button type="button" class="secondary-button" id="secretariat-preview-back">Modifier ma demande</button>
+                <button type="button" class="primary-button" id="secretariat-preview-save">Enregistrer le brouillon</button>
+              </div>
             </section>
           </section>
           <section class="surface ai-draft-panel" id="ai-draft-panel">

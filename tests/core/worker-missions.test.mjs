@@ -612,3 +612,33 @@ test("legacy chat fails explicitly when the AI provider is not configured", asyn
     assert.equal((await json(response)).code, "AI_PROVIDER_UNAVAILABLE");
   } finally { db.close(); }
 });
+
+
+test("text analysis mission runs locally and persists an independently verified result", async () => {
+  const db = new SQLiteD1(), token = "session-text-analysis";
+  await addUser(db, "user-text-analysis", token);
+  const text = "Bonjour l’été !\\n\\nDeuxième paragraphe.";
+  const plan = {
+    version:1, objective:"Analyser un texte", strategy:"Calculer les statistiques localement.",
+    steps:[{id:"step-1",order:1,toolId:"text.analyze",input:{text},expectedOutput:{
+      words:"number",characters:"number",charactersWithoutWhitespace:"number",sentences:"number",paragraphs:"number",readingTimeMinutes:"number"
+    },verification:"Recalculer les statistiques indépendamment."}]
+  };
+  let aiCalls=0;
+  const env = environment(db, async () => { aiCalls+=1; return {response:JSON.stringify(plan)}; });
+  try {
+    const response = await worker.fetch(apiRequest("/api/missions", {
+      method:"POST", token, key:"text-analysis-once", body:{task:"Analyse ce texte : "+text}
+    }), env);
+    assert.equal(response.status,201);
+    const mission=(await json(response)).mission;
+    assert.equal(mission.status,"completed");
+    assert.equal(mission.verification.passed,true);
+    assert.equal(mission.result.words,5);
+    assert.equal(mission.result.paragraphs,2);
+    assert.equal(aiCalls,1);
+    const stored=db.raw.prepare("SELECT status,output_json,verification_json FROM mission_steps WHERE mission_id=?").get(mission.id);
+    assert.equal(stored.status,"completed");
+    assert.equal(JSON.parse(stored.verification_json).passed,true);
+  } finally { db.close(); }
+});

@@ -88,13 +88,24 @@ Returns the latest 50 missions owned by the authenticated user. This list is int
 
 Returns the plan, input, result, verification, step and event history. A mission belonging to another user is indistinguishable from a missing mission and returns HTTP 404.
 
+## Human approval requests (foundation only)
+
+The Worker also exposes two authenticated owner-scoped routes for approval records:
+
+- `GET /api/missions/approvals/pending`: lists up to 50 unexpired pending approvals belonging to the current user.
+- `POST /api/missions/{missionId}/approvals/{approvalId}/decision`: accepts exactly `{"decision":"approved"}` or `{"decision":"rejected"}`.
+
+The server derives the decision actor from the authenticated session. A decision is one-time, checks expiry and validates the stored action fingerprint against its persisted action payload. Rejection cancels the paused mission; expiry also cancels it. Decisions and their mission events are persisted together.
+
+**Important limitation:** this is storage and decision infrastructure only. No currently registered tool has a high-risk write, external-action or communication capability, and no execution path creates approval requests or resumes an approved mission. An approval response therefore does not execute an action. The existing tools remain low-risk calculation and local text analysis. Do not treat this foundation as an end-to-end approval workflow.
+
 ## Lifecycle
 
 The initial implementation persists these transitions:
 
 `planning → running → verifying → completed`
 
-Runtime errors are recorded as `failed`. The schema reserves additional states for future user-input and approval workflows; those are not implemented in this slice.
+Runtime errors are recorded as `failed`. The schema reserves additional states for future user-input and approval workflows. Approval request storage and decision routes exist as a foundation, but execution gating and resumption after approval are not implemented.
 
 ## Deployment prerequisite
 
@@ -105,5 +116,5 @@ Apply `migrations/0003_mission_runtime.sql` to a disposable or non-production te
 - Natural-language planning is provider-backed but limited to one arithmetic step.
 - Unsupported tasks are rejected; there is no fallback to arbitrary tool execution.
 - Execution is synchronous within the request.
-- No frontend mission workspace, background queue, multi-step execution, general professional skills, or human approval flow is included yet.
+- No background queue, multi-step execution, general professional skills, or end-to-end human approval flow is included yet. The current UI does not create or display approval requests.
 - Provider errors are surfaced as a generic service-unavailable result; raw provider output is not returned to the user.

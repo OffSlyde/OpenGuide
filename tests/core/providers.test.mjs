@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createCloudflareAiProvider, createMockProvider } from "../../backend/core/providers.mjs";
+import { createCloudflareAiProvider, createMockProvider, createOpenAiCompatibleProvider, createConfiguredTextProvider } from "../../backend/core/providers.mjs";
 
 const request = { system: "You are a planner.", prompt: "Describe a safe plan.", maxTokens: 120, temperature: 0.1 };
 
@@ -57,4 +57,49 @@ test("provider output is text only and does not expose a tool dispatcher", () =>
   assert.equal(typeof provider.generateText, "function");
   assert.equal("executeTool" in provider, false);
   assert.equal("tools" in provider, false);
+});
+
+test("OpenAI-compatible adapter sends the common text contract to a hosted model endpoint", async () => {
+  let call;
+  const provider=createOpenAiCompatibleProvider({
+    baseUrl:"https://models.example.test/v1",
+    model:"ergavo-test",
+    apiKey:"test-secret",
+    fetchImpl:async (url,options)=>{
+      call={url,options};
+      return {ok:true,json:async()=>({choices:[{message:{content:"  hosted answer  "}}]})};
+    }
+  });
+  const result=await provider.generateText(request);
+  assert.equal(result.text,"hosted answer");
+  assert.equal(result.provider,"openai-compatible");
+  assert.equal(call.url,"https://models.example.test/v1/chat/completions");
+  assert.equal(call.options.headers.Authorization,"Bearer test-secret");
+  assert.deepEqual(JSON.parse(call.options.body).messages,[
+    {role:"system",content:request.system},
+    {role:"user",content:request.prompt}
+  ]);
+});
+
+test("OpenAI-compatible adapter rejects insecure or credential-bearing endpoint URLs", () => {
+  assert.throws(()=>createOpenAiCompatibleProvider({baseUrl:"http://models.example.test",model:"m"}),/MODEL_BASE_URL_MUST_BE_HTTPS/);
+  assert.throws(()=>createOpenAiCompatibleProvider({baseUrl:"https://user:pass@models.example.test",model:"m"}),/MODEL_BASE_URL_MUST_BE_HTTPS/);
+});
+
+test("configured provider remains inactive when no provider is configured", () => {
+  assert.equal(createConfiguredTextProvider({}),null);
+});
+
+test("configured provider selects an explicitly configured compatible endpoint", () => {
+  const provider=createConfiguredTextProvider({
+    MODEL_PROVIDER:"openai-compatible",
+    MODEL_BASE_URL:"https://models.example.test/v1",
+    MODEL_NAME:"ergavo-local"
+  });
+  assert.equal(provider.id,"openai-compatible");
+  assert.equal(provider.model,"ergavo-local");
+});
+
+test("configured provider rejects unknown provider identifiers", () => {
+  assert.throws(()=>createConfiguredTextProvider({MODEL_PROVIDER:"unknown"}),/UNSUPPORTED_MODEL_PROVIDER/);
 });

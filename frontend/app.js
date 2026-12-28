@@ -106,7 +106,6 @@ document.addEventListener("DOMContentLoaded", () => {
         status.textContent = "Disponibilité du moteur IA impossible à vérifier. Connecte-toi puis actualise la page.";
       }
     }
-    refreshAssistantCapability();
     async function sendMessage(message) {
       history.push({role:"user",content:message});
       setBusy(true);
@@ -1192,6 +1191,7 @@ document.addEventListener("DOMContentLoaded", () => {
     authGate.hidden=true;
     await loadOrganization();
     await loadSnapshots();
+    await refreshAssistantCapability();
     notify("Espace synchronisé. Vous êtes connecté.");
   }
   authForm?.addEventListener("submit",async event=>{

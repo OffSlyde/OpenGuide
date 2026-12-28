@@ -277,7 +277,12 @@ test("les capacités de mission affichent les disponibilités réelles du serveu
   await page.locator("#auth-password").fill("ExamplePassword1!");
   await page.locator("#auth-submit").click();
   await expect(page.locator("#auth-gate")).toBeHidden();
+  if ((page.viewportSize()?.width || 0) <= 760) {
+    await page.locator("#mobile-menu").click();
+    await expect(page.locator("#sidebar")).toHaveClass(/open/);
+  }
   await page.locator('[data-view="missions"]').click();
+  await expect(page.locator("#sidebar")).not.toHaveClass(/open/);
   await expect(page.locator("#mission-capabilities-list")).toContainText("Outil de calcul");
   await expect(page.locator("#mission-capabilities-list")).toContainText("Disponible");
   await expect(page.locator("#mission-capabilities-list")).toContainText("Assistant IA");

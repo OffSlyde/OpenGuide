@@ -106,5 +106,21 @@ test("rejection cancels the mission and expired requests cannot be approved", as
     assert.equal(decision.status,409);
     assert.equal(decision.error.code,"APPROVAL_EXPIRED");
     assert.equal(expiredDb.raw.prepare("SELECT status FROM mission_approvals WHERE id=?").get(created.approval.id).status,"expired");
+    assert.equal(expiredDb.raw.prepare("SELECT status,error_code FROM missions WHERE id='mission-1'").get().status,"cancelled");
+    assert.equal(expiredDb.raw.prepare("SELECT error_code FROM missions WHERE id='mission-1'").get().error_code,"APPROVAL_EXPIRED");
   } finally { expiredDb.close(); }
+});
+
+test("approval refuses a tampered persisted action fingerprint", async()=>{
+  const db=new TestD1(); seed(db); const env={DB:db};
+  try {
+    const created=await createMissionApproval(env,"owner","mission-1","step-1");
+    db.raw.prepare("UPDATE mission_approvals SET action_json=? WHERE id=?").run(JSON.stringify({
+      missionId:"mission-1",stepId:"step-1",toolId:"future.write",input:{recordId:"changed",value:"tampered"}
+    }),created.approval.id);
+    const decision=await decideMissionApproval(env,"owner","mission-1",created.approval.id,"approved");
+    assert.equal(decision.status,409);
+    assert.equal(decision.error.code,"APPROVAL_ACTION_INTEGRITY_FAILED");
+    assert.equal(db.raw.prepare("SELECT status FROM mission_approvals WHERE id=?").get(created.approval.id).status,"pending");
+  } finally { db.close(); }
 });

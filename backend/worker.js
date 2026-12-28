@@ -360,6 +360,21 @@ export default {
       if(path==="/api/missions" || path.startsWith("/api/missions/")) {
         const user=await currentUser(request,env);
         if(!user)return response(request,{error:"Connexion requise pour créer et consulter des missions."},401);
+        if(path==="/api/missions/approvals/pending" && request.method==="GET") {
+          return response(request,{approvals:await listPendingMissionApprovals(env,user.id)},{});
+        }
+        const approvalDecisionMatch=path.match(/^\/api\/missions\/([^/]+)\/approvals\/([^/]+)\/decision$/);
+        if(approvalDecisionMatch && request.method==="POST") {
+          const raw=await request.text();
+          if(raw.length>1000)return response(request,{error:"Demande trop volumineuse."},413);
+          let body;try{body=JSON.parse(raw);}catch{return response(request,{error:"Corps JSON invalide."},400);}
+          if(!body || typeof body!=="object" || Array.isArray(body) || Object.keys(body).length!==1 || !["approved","rejected"].includes(body.decision)) {
+            return response(request,{error:"Envoie uniquement decision: approved ou rejected."},400);
+          }
+          const result=await decideMissionApproval(env,user.id,approvalDecisionMatch[1],approvalDecisionMatch[2],body.decision);
+          if(!result.ok)return response(request,{error:"La décision n'a pas pu être enregistrée.",code:result.error.code},result.status);
+          return response(request,{approval:result.approval},result.status);
+        }
         if(path==="/api/missions/capabilities" && request.method==="GET") {
           return response(request,{
             capabilities:listRegisteredTools().map(tool => ({ ...tool, approval: classifyToolApproval(tool) })),

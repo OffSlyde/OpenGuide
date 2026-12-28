@@ -114,7 +114,7 @@ test("analyse un texte Unicode localement et vérifie indépendamment toutes les
   const text = "Bonjour l’été !\n\nDeuxième paragraphe.";
   const output = analyzeText(text);
   assert.deepEqual(output, {
-    words: 5, characters: [...text].length,
+    words: 4, characters: [...text].length,
     charactersWithoutWhitespace: [...text].filter(char => !/\\s/u.test(char)).length,
     sentences: 2, paragraphs: 2, readingTimeMinutes: 1
   });

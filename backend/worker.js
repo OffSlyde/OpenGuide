@@ -403,7 +403,7 @@ export default {
           return response(request,{
             capabilities:listRegisteredTools().map(tool => ({ ...tool, approval: classifyToolApproval(tool) })),
             limitations:[
-              {id:"live-ai-provider",available:modelProviderAvailable,message:modelProviderAvailable?"Fournisseur IA configuré.":"Aucun fournisseur IA valide n’est configuré dans cet environnement."},
+              {id:"live-ai-provider",available:modelProviderAvailable,message:modelProviderAvailable?"Fournisseur IA configuré.":"Le fournisseur IA de cet environnement n’est pas configuré."},
               {id:"live-web-research",available:!!env.RESEARCH_PROVIDER && typeof env.RESEARCH_PROVIDER.search==="function",message:env.RESEARCH_PROVIDER && typeof env.RESEARCH_PROVIDER.search==="function"?"Recherche documentaire configurée.":"La recherche documentaire en ligne n’est pas configurée."}
             ]
           });

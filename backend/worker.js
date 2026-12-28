@@ -7,6 +7,7 @@ import { createResearchMission } from "./core/research-mission.mjs";
 import { createCloudflareAiProvider } from "./core/providers.mjs";
 import { createD1SnapshotRepository } from "./core/ergavo-snapshot-d1.mjs";
 import { handleSnapshotApi } from "./core/ergavo-snapshot-api.mjs";
+import { composeCorrespondenceDraft } from "./skills/secretariat/correspondence.mjs";
 
 const ORIGIN = "https://openguide.7dwmf9z454.workers.dev";
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
@@ -356,6 +357,22 @@ export default {
         const repository=createD1SnapshotRepository(env.DB,{userId:user.id});
         const result=await handleSnapshotApi(request,{userId:user.id,repository});
         return snapshotResponse(result.body,result.status);
+      }
+      if(path==="/api/skills/secretariat/correspondence/draft") {
+        const user=await currentUser(request,env);
+        if(!user)return response(request,{error:"Connexion requise pour préparer une correspondance."},401);
+        if(request.method!=="POST")return response(request,{error:"Méthode non autorisée."},405);
+        const allowed=await env.CHAT_LIMITER.limit({key:user.id});
+        if(!allowed.success)return response(request,{error:"Trop de demandes. Réessaie dans une minute."},429);
+        const raw=await request.text();
+        if(raw.length>12000)return response(request,{error:"Demande trop volumineuse."},413);
+        let body;try{body=JSON.parse(raw);}catch{return response(request,{error:"Corps JSON invalide."},400);}
+        if(!body || typeof body!=="object" || Array.isArray(body) || Object.keys(body).length!==1 || !body.correspondence || typeof body.correspondence!=="object" || Array.isArray(body.correspondence)) {
+          return response(request,{error:"Envoie uniquement un objet correspondence."},400);
+        }
+        const result=composeCorrespondenceDraft(body.correspondence);
+        if(!result.ok)return response(request,{error:"Les informations fournies ne sont pas valides.",code:result.code},400);
+        return response(request,{draft:result.draft},200,{"Cache-Control":"private, no-store, max-age=0"});
       }
       if(path==="/api/missions" || path.startsWith("/api/missions/")) {
         const user=await currentUser(request,env);

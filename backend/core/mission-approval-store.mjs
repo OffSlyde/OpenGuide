@@ -67,7 +67,7 @@ export async function decideMissionApproval(env, userId, missionId, approvalId, 
   }
   const at = now();
   const row = await env.DB.prepare(
-    "SELECT id,step_id AS stepId,action_fingerprint AS actionFingerprint,expires_at AS expiresAt,status FROM mission_approvals WHERE id=? AND mission_id=? AND user_id=?"
+    "SELECT id,step_id AS stepId,action_fingerprint AS actionFingerprint,action_json AS actionJson,expires_at AS expiresAt,status FROM mission_approvals WHERE id=? AND mission_id=? AND user_id=?"
   ).bind(approvalId,missionId,userId).first();
   if (!row) return { ok: false, status: 404, error: { code: "APPROVAL_NOT_FOUND" } };
   if (row.status !== "pending") return { ok: false, status: 409, error: { code: "APPROVAL_ALREADY_DECIDED" } };
@@ -79,17 +79,14 @@ export async function decideMissionApproval(env, userId, missionId, approvalId, 
     ]);
     return { ok: false, status: 409, error: { code: "APPROVAL_EXPIRED" } };
   }
-  const actionRow = await env.DB.prepare(
-    "SELECT action_json AS actionJson FROM mission_approvals WHERE id=? AND mission_id=? AND user_id=?"
-  ).bind(approvalId,missionId,userId).first();
-  const storedAction = parse(actionRow?.actionJson);
+  const storedAction = parse(row.actionJson);
   if (!storedAction || storedAction.missionId !== missionId || storedAction.stepId !== row.stepId ||
       typeof storedAction.toolId !== "string" || !storedAction.input || typeof storedAction.input !== "object" ||
       Array.isArray(storedAction.input) || await fingerprint(storedAction) !== row.actionFingerprint) {
     return { ok: false, status: 409, error: { code: "APPROVAL_ACTION_INTEGRITY_FAILED" } };
   }
   const results = await env.DB.batch([
-    env.DB.prepare("UPDATE mission_approvals SET status=?,decided_at=?,decided_by=? WHERE id=? AND mission_id=? AND user_id=? AND status='pending' AND expires_at>? AND EXISTS (SELECT 1 FROM missions WHERE id=? AND user_id=? AND status='awaiting_approval')").bind(decision,at,userId,approvalId,missionId,userId,at,missionId,userId),
+    env.DB.prepare("UPDATE mission_approvals SET status=?,decided_at=?,decided_by=? WHERE id=? AND mission_id=? AND user_id=? AND status='pending' AND expires_at>? AND action_fingerprint=? AND action_json=? AND EXISTS (SELECT 1 FROM missions WHERE id=? AND user_id=? AND status='awaiting_approval')").bind(decision,at,userId,approvalId,missionId,userId,at,row.actionFingerprint,row.actionJson,missionId,userId),
     env.DB.prepare("UPDATE missions SET status=?,error_code=?,updated_at=? WHERE id=? AND user_id=? AND status='awaiting_approval' AND EXISTS (SELECT 1 FROM mission_approvals WHERE id=? AND status=?)").bind(decision === "rejected" ? "cancelled" : "awaiting_approval",decision === "rejected" ? "APPROVAL_REJECTED" : null,at,missionId,userId,approvalId,decision),
     env.DB.prepare("INSERT INTO mission_events (id,mission_id,event_type,from_status,to_status,details_json,created_at) SELECT ?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM mission_approvals WHERE id=? AND status=?) AND EXISTS (SELECT 1 FROM missions WHERE id=? AND user_id=? AND status=?)").bind(crypto.randomUUID(),missionId,decision === "approved" ? "approval_granted" : "approval_rejected","awaiting_approval",decision === "approved" ? "awaiting_approval" : "cancelled",JSON.stringify({approvalId,stepId:row.stepId,actionFingerprint:row.actionFingerprint}),at,approvalId,decision,missionId,userId,decision === "rejected" ? "cancelled" : "awaiting_approval")
   ]);

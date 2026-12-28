@@ -1,6 +1,8 @@
 const DEFAULT_CLOUDFLARE_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const MAX_PROMPT_CHARS = 12000;
 const MAX_OUTPUT_TOKENS = 1200;
+const MAX_MESSAGES = 12;
+const MAX_MESSAGE_CHARS = 4000;
 
 function validateRequest(request) {
   if (!request || typeof request !== "object") throw new TypeError("INVALID_PROVIDER_REQUEST");
@@ -10,7 +12,21 @@ function validateRequest(request) {
   if (!Number.isInteger(maxTokens) || maxTokens < 1 || maxTokens > MAX_OUTPUT_TOKENS) throw new RangeError("INVALID_MAX_TOKENS");
   const temperature = request.temperature ?? 0.2;
   if (typeof temperature !== "number" || !Number.isFinite(temperature) || temperature < 0 || temperature > 1) throw new RangeError("INVALID_TEMPERATURE");
-  return { system: request.system.trim(), prompt: request.prompt.trim(), maxTokens, temperature };
+  let messages;
+  if (request.messages !== undefined) {
+    if (!Array.isArray(request.messages) || request.messages.length < 1 || request.messages.length > MAX_MESSAGES) throw new TypeError("INVALID_PROVIDER_MESSAGES");
+    messages = request.messages.map(message => {
+      if (!message || typeof message !== "object" || Array.isArray(message) ||
+          !["system", "user", "assistant"].includes(message.role) ||
+          typeof message.content !== "string" || !message.content.trim() ||
+          message.content.length > MAX_MESSAGE_CHARS) throw new TypeError("INVALID_PROVIDER_MESSAGE");
+      return { role: message.role, content: message.content.trim() };
+    });
+    if (messages[0].role !== "system") throw new TypeError("PROVIDER_SYSTEM_MESSAGE_REQUIRED");
+  } else {
+    messages = [{ role: "system", content: request.system.trim() }, { role: "user", content: request.prompt.trim() }];
+  }
+  return { messages, maxTokens, temperature };
 }
 function normalizeText(value) {
   if (typeof value !== "string" || !value.trim()) throw new Error("PROVIDER_EMPTY_RESPONSE");
@@ -27,7 +43,7 @@ export function createCloudflareAiProvider(env, { model = DEFAULT_CLOUDFLARE_MOD
   if (typeof model !== "string" || !model.trim() || model.length > 160) throw new TypeError("INVALID_MODEL");
   return Object.freeze({ id:"cloudflare-ai", model, async generateText(request) {
     const input=validateRequest(request);
-    const result=await env.AI.run(model,{messages:[{role:"system",content:input.system},{role:"user",content:input.prompt}],max_tokens:input.maxTokens,temperature:input.temperature});
+    const result=await env.AI.run(model,{messages:input.messages,max_tokens:input.maxTokens,temperature:input.temperature});
     const text=result?.response??result?.choices?.[0]?.message?.content;
     return {text:normalizeText(text),provider:"cloudflare-ai",model};
   }});

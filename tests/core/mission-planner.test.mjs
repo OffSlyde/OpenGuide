@@ -22,6 +22,7 @@ test("generates and validates a structured plan through the provider contract", 
   assert.deepEqual(result.plan, validPlan);
   assert.equal(result.provider.id, "test");
   assert.equal(mock.getRequest().temperature, 0);
+  assert.equal(mock.getRequest().maxTokens, 1200);
   assert.match(mock.getRequest().system, /Do not claim to have executed anything/);
 });
 

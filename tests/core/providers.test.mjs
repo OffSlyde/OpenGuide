@@ -142,3 +142,36 @@ test("explicit provider configuration takes precedence over a legacy AI binding"
     AI:{async run(){return {response:"should not be called"};}}
   }),/UNSUPPORTED_MODEL_PROVIDER/);
 });
+
+test("provider adapters preserve native system, user, and assistant message roles", async () => {
+  let payload;
+  const provider=createOpenAiCompatibleProvider({
+    baseUrl:"https://models.example.test/v1",
+    model:"role-aware-model",
+    fetchImpl:async (_url,options)=>{
+      payload=JSON.parse(options.body);
+      return {ok:true,json:async()=>({choices:[{message:{content:"continued"}}]})};
+    }
+  });
+  const messages=[
+    {role:"system",content:"System rules"},
+    {role:"user",content:"First question"},
+    {role:"assistant",content:"Previous answer"},
+    {role:"user",content:"Follow-up"}
+  ];
+  await provider.generateText({system:"unused",prompt:"Follow-up",messages});
+  assert.deepEqual(payload.messages,messages);
+});
+
+test("provider rejects malformed or unsafe conversation message histories", async () => {
+  const provider=createMockProvider();
+  await assert.rejects(provider.generateText({
+    system:"rules",prompt:"hello",messages:[{role:"tool",content:"untrusted"}]
+  }),/INVALID_PROVIDER_MESSAGE/);
+  await assert.rejects(provider.generateText({
+    system:"rules",prompt:"hello",messages:[{role:"user",content:"missing system"}]
+  }),/PROVIDER_SYSTEM_MESSAGE_REQUIRED/);
+  await assert.rejects(provider.generateText({
+    system:"rules",prompt:"hello",messages:Array.from({length:13},()=>({role:"user",content:"x"}))
+  }),/INVALID_PROVIDER_MESSAGES/);
+});

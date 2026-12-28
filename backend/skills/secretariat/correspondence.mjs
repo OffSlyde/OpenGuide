@@ -52,7 +52,7 @@ export function composeCorrespondenceDraft(input) {
 
   const paragraphs = [
     greeting,
-    fields.recipientName ? `À l'attention de : ${recipient}.` : "",
+    `À l'attention de : ${recipient}.`,
     `Je vous contacte au sujet de : ${purpose}.`,
     fields.reference ? `Référence communiquée : ${fields.reference}.` : "",
     fields.context || "[Préciser le contexte et les éléments factuels utiles.]",

@@ -76,3 +76,19 @@ test("accepts a single locally verified text analysis step", async () => {
   assert.equal(result.ok,true);
   assert.equal(result.plan.steps[0].toolId,"text.analyze");
 });
+
+
+test("accepts a single secretariat correspondence draft plan", async () => {
+  const plan = {
+    version:1, objective:"Préparer un e-mail", strategy:"Créer un brouillon à partir des faits fournis.",
+    steps:[{id:"step-1",order:1,toolId:"secretariat.correspondence.draft",
+      input:{purpose:"Demander un duplicata",tone:"formal"},
+      expectedOutput:{documentType:"string",status:"string",subject:"string",body:"string",missingFields:"array",warnings:"array",requiresHumanReview:"boolean",externalActionPerformed:"boolean"},
+      verification:"Recomposer le brouillon depuis les faits fournis et comparer exactement."}]
+  };
+  const mock=providerReturning(JSON.stringify(plan));
+  const result=await generateMissionPlan(mock.provider,"Prépare un e-mail pour demander un duplicata.");
+  assert.equal(result.ok,true);
+  assert.equal(result.plan.steps[0].toolId,"secretariat.correspondence.draft");
+  assert.match(mock.getRequest().system,/never sends an email/i);
+});

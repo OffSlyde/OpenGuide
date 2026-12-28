@@ -31,6 +31,6 @@ Le formulaire est intégré à la page Documents. Il appelle la route authentifi
 Cette première tranche comprend un composeur déterministe à champs structurés. L'intégration au registre des outils et au parcours Missions est proposée dans la PR dédiée `feat/secretariat-mission-tool`. La planification en langage naturel dépend toujours d'un fournisseur IA activé dans l'environnement concerné.
 
 
-## Missions integration
+## Intégration au moteur de missions
 
-The correspondence composer is also registered as `secretariat.correspondence.draft` in the mission tool registry. The natural-language planner may propose one isolated correspondence-draft step using only the supplied fields. The mission engine recomputes the draft and compares the complete output before marking the mission verified. The tool creates a draft only: it never sends email, contacts a recipient, or performs an external action. A person must review the draft before use.
+Le composeur de correspondance est également enregistré sous `secretariat.correspondence.draft` dans le registre des outils de mission. Le planificateur en langage naturel peut proposer une étape isolée de préparation de courrier à partir des seuls champs fournis. Le moteur recalcule le brouillon et compare l'intégralité du résultat avant de déclarer la mission vérifiée. L'outil crée uniquement un brouillon : il n'envoie aucun e-mail, ne contacte aucun destinataire et n'effectue aucune action externe. Une personne doit relire le brouillon avant toute utilisation.

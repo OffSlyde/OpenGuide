@@ -165,16 +165,21 @@
           </section>
           <section class="surface ai-draft-panel secretariat-panel" id="secretariat-correspondence-panel">
             <div class="ai-draft-heading"><div><strong>Secrétariat · Courrier et e-mail</strong><p>Prépare un brouillon à partir des informations que tu fournis. Les champs manquants seront signalés.</p></div><span>V1</span></div>
+            <div class="secretariat-instructions">
+              <strong>Comment remplir ce formulaire ?</strong>
+              <p>Indique qui écrit, à qui le message s’adresse, pourquoi tu écris et ce que tu attends. Tu peux saisir le nom d’une personne ou d’un service : <b>pas besoin d’adresse e-mail ni d’identifiant de compte ici.</b></p>
+              <p>Les champs facultatifs peuvent rester vides. ERGAVO préparera un texte à relire ; il ne l’enverra pas.</p>
+            </div>
             <form id="secretariat-correspondence-form">
               <div class="secretariat-form-grid">
-                <label>Votre nom<input name="senderName" maxlength="200" placeholder="Nom de l’expéditeur"></label>
-                <label>Destinataire<input name="recipientName" maxlength="200" placeholder="Personne ou service"></label>
-                <label class="secretariat-wide">Objet de la demande<input name="purpose" maxlength="2000" required placeholder="Ex. : Demande de duplicata de facture"></label>
-                <label class="secretariat-wide">Contexte et faits<textarea name="context" rows="3" maxlength="2000" placeholder="Décris la situation avec les faits utiles…"></textarea></label>
-                <label class="secretariat-wide">Ce que tu souhaites demander<textarea name="requestedAction" rows="2" maxlength="2000" placeholder="Ex. : Merci de me transmettre une copie…"></textarea></label>
-                <label>Référence (facultatif)<input name="reference" maxlength="2000" placeholder="N° de dossier, facture…"></label>
-                <label>Échéance (facultatif)<input name="deadline" maxlength="2000" placeholder="Date ou délai souhaité"></label>
-                <label>Ton<select name="tone"><option value="formal">Formel</option><option value="neutral">Neutre</option></select></label>
+                <label><span>1. Qui envoie le message ?</span><small>Ton nom, ou le nom de ton entreprise / service.</small><input name="senderName" maxlength="200" autocomplete="name" placeholder="Ex. : Camille Martin ou Société Martin"></label>
+                <label><span>2. À qui écris-tu ?</span><small>Nom de la personne ou du service destinataire. Pas son adresse e-mail.</small><input name="recipientName" maxlength="200" placeholder="Ex. : Julie Dupont ou Service facturation"></label>
+                <label class="secretariat-wide"><span>3. Quel est le sujet du message ?</span><small>Résume la raison du courrier en quelques mots.</small><input name="purpose" maxlength="2000" required placeholder="Ex. : Demande de duplicata de facture"></label>
+                <label class="secretariat-wide"><span>4. Quelle est la situation ?</span><small>Décris les faits utiles : ce qui s’est passé, dates ou éléments connus. N’ajoute pas de données confidentielles inutiles.</small><textarea name="context" rows="3" maxlength="2000" placeholder="Ex. : La facture de mars ne figure plus dans mon dossier."></textarea></label>
+                <label class="secretariat-wide"><span>5. Que souhaites-tu obtenir ?</span><small>Précise la réponse ou l’action que tu demandes au destinataire.</small><textarea name="requestedAction" rows="2" maxlength="2000" placeholder="Ex. : Merci de m’envoyer une copie de cette facture."></textarea></label>
+                <label><span>Référence (facultatif)</span><small>Un numéro utile pour retrouver le dossier, la facture ou le client.</small><input name="reference" maxlength="2000" placeholder="Ex. : Facture n° F-2026-014"></label>
+                <label><span>Échéance souhaitée (facultatif)</span><small>La date ou le délai souhaité, si tu en as un.</small><input name="deadline" maxlength="2000" placeholder="Ex. : Avant le 15 janvier 2027"></label>
+                <label><span>Quel ton employer ?</span><small>Formel : courrier professionnel. Neutre : formulation simple et directe.</small><select name="tone"><option value="formal">Formel</option><option value="neutral">Neutre</option></select></label>
               </div>
               <div class="ai-draft-footer"><small>Le brouillon ne sera jamais envoyé automatiquement. Tu gardes la main sur sa relecture et son utilisation.</small><button class="primary-button" id="secretariat-generate" type="submit">Préparer le brouillon</button></div>
               <p class="ai-draft-status" id="secretariat-status" role="status" aria-live="polite"></p>

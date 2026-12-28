@@ -6,7 +6,7 @@ test("l’import Snapshot fonctionne dans l’espace authentifié, y compris sur
   const calls = [];
 
   await page.addInitScript(() => localStorage.clear());
-  await page.route(api + "/**", async route => {
+  await page.route("**/api/**", async route => {
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname;

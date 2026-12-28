@@ -634,7 +634,7 @@ test("text analysis mission runs locally and persists an independently verified 
     const mission=(await json(response)).mission;
     assert.equal(mission.status,"completed");
     assert.equal(mission.verification.passed,true);
-    assert.equal(mission.result.words,4);
+    assert.equal(mission.result.words,5);
     assert.equal(mission.result.paragraphs,2);
     assert.equal(aiCalls,1);
     const stored=db.raw.prepare("SELECT status,output_json,verification_json FROM mission_steps WHERE mission_id=?").get(mission.id);

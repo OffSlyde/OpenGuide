@@ -780,3 +780,31 @@ test("secretariat correspondence endpoint is authenticated, draft-only and rejec
     assert.equal(invalid.status, 400);
   } finally { db.close(); }
 });
+
+
+test("natural-language secretariat mission creates and verifies a draft without external actions", async () => {
+  const db = new SQLiteD1(), token = "session-secretariat-mission";
+  await addUser(db, "user-secretariat", token);
+  const plan = {
+    version:1, objective:"Préparer un e-mail", strategy:"Créer un brouillon à partir des faits fournis.",
+    steps:[{id:"step-1",order:1,toolId:"secretariat.correspondence.draft",
+      input:{recipientName:"Service facturation",purpose:"Demande de duplicata",context:"La facture originale a été égarée.",requestedAction:"Merci de transmettre une copie.",tone:"formal"},
+      expectedOutput:{documentType:"string",status:"string",subject:"string",body:"string",missingFields:"array",warnings:"array",requiresHumanReview:"boolean",externalActionPerformed:"boolean"},
+      verification:"Recomposer le brouillon depuis les faits fournis et comparer exactement."}]
+  };
+  let aiCalls=0;
+  const env=environment(db,async()=>{aiCalls+=1;return {response:JSON.stringify(plan)};});
+  try {
+    const response=await worker.fetch(apiRequest("/api/missions",{method:"POST",token,key:"secretariat-draft-1",body:{task:"Prépare un e-mail au service facturation pour demander un duplicata de facture. La facture originale a été égarée. Demande une copie."}}),env);
+    assert.equal(response.status,201);
+    const payload=await json(response);
+    assert.equal(payload.mission.status,"completed");
+    assert.equal(payload.mission.result.status,"draft");
+    assert.equal(payload.mission.result.requiresHumanReview,true);
+    assert.equal(payload.mission.result.externalActionPerformed,false);
+    assert.match(payload.mission.result.body,/facture originale a été égarée/);
+    assert.equal(payload.mission.verification.passed,true);
+    assert.equal(payload.mission.steps[0].toolId,"secretariat.correspondence.draft");
+    assert.equal(aiCalls,1);
+  } finally { db.close(); }
+});

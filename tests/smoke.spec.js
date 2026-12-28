@@ -11,6 +11,11 @@ test("l'espace de connexion ERGAVO se charge", async ({ page }) => {
     }
   });
 
+  await page.route("https://openguide-api.7dwmf9z454.workers.dev/api/missions/capabilities", async route => {
+    const origin = route.request().headers().origin || "http://127.0.0.1:4173";
+    await route.fulfill({ status: 200, headers: { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Credentials": "true", "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", "Content-Type": "application/json", "Vary": "Origin" }, body: JSON.stringify({ capabilities: [], limitations: [{ id: "live-ai-provider", available: false, message: "Non configuré" }, { id: "live-web-research", available: false, message: "Non configurée" }] }) });
+  });
+
   await page.route("https://openguide-api.7dwmf9z454.workers.dev/api/auth/me", async route => {
     const origin = route.request().headers().origin || "http://127.0.0.1:4173";
     const cors = {
@@ -288,5 +293,5 @@ test("les capacités de mission affichent les disponibilités réelles du serveu
   await expect(page.locator("#mission-capabilities-list")).toContainText("Assistant IA");
   await expect(page.locator("#mission-capabilities-list")).toContainText("Indisponible");
   await expect(page.locator("#mission-capabilities-list")).toContainText("Recherche documentaire en ligne");
-  expect(capabilityRequests).toHaveLength(1);
+  expect(capabilityRequests).toHaveLength(2);
 });

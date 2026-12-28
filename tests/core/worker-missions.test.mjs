@@ -563,3 +563,33 @@ test("chat route returns client errors for malformed and oversized JSON without 
     assert.equal(aiCalls, 0);
   } finally { db.close(); }
 });
+
+
+test("natural-language missions fail explicitly when the AI provider is not configured", async () => {
+  const db = new SQLiteD1(), token = "session-token-no-ai";
+  await addUser(db, "user-no-ai", token);
+  const env = environment(db, () => { throw new Error("AI must not be called"); });
+  delete env.AI;
+  try {
+    const response = await worker.fetch(apiRequest("/api/missions", {
+      method: "POST", token, key: "mission-no-ai", body: { task: "Calcule 12 multiplié par 8" }
+    }), env);
+    assert.equal(response.status, 503);
+    assert.equal((await json(response)).code, "AI_PROVIDER_UNAVAILABLE");
+    assert.equal(db.raw.prepare("SELECT COUNT(*) AS count FROM missions").get().count, 0);
+  } finally { db.close(); }
+});
+
+test("legacy chat fails explicitly when the AI provider is not configured", async () => {
+  const db = new SQLiteD1(), token = "session-token-no-ai-chat";
+  await addUser(db, "user-no-ai-chat", token);
+  const env = environment(db, () => { throw new Error("AI must not be called"); });
+  delete env.AI;
+  try {
+    const response = await worker.fetch(apiRequest("/api/chat", {
+      method: "POST", token, body: { messages: [{ role: "user", content: "Bonjour" }] }
+    }), env);
+    assert.equal(response.status, 503);
+    assert.equal((await json(response)).code, "AI_PROVIDER_UNAVAILABLE");
+  } finally { db.close(); }
+});

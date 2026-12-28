@@ -614,6 +614,33 @@ test("legacy chat fails explicitly when the AI provider is not configured", asyn
 });
 
 
+test("direct text analysis mission works without an AI provider and is idempotent", async () => {
+  const db = new SQLiteD1(), token = "session-direct-text-analysis";
+  await addUser(db, "user-direct-text-analysis", token);
+  let aiCalls=0;
+  const env = environment(db, async () => { aiCalls+=1; throw new Error("AI must not be called"); });
+  delete env.AI;
+  const text = "Bonjour l’été !\n\nDeuxième paragraphe.";
+  try {
+    const request = () => apiRequest("/api/missions", {
+      method:"POST", token, key:"direct-text-analysis-once",
+      body:{toolId:"text.analyze",input:{text}}
+    });
+    const first = await worker.fetch(request(), env);
+    assert.equal(first.status,201);
+    const mission=(await json(first)).mission;
+    assert.equal(mission.status,"completed");
+    assert.equal(mission.verification.passed,true);
+    assert.equal(mission.result.words,4);
+    assert.equal(mission.result.paragraphs,2);
+    const replay = await worker.fetch(request(), env);
+    assert.equal(replay.status,200);
+    assert.equal((await json(replay)).replayed,true);
+    assert.equal(aiCalls,0);
+    assert.equal(db.raw.prepare("SELECT COUNT(*) AS count FROM missions").get().count,1);
+  } finally { db.close(); }
+});
+
 test("text analysis mission runs locally and persists an independently verified result", async () => {
   const db = new SQLiteD1(), token = "session-text-analysis";
   await addUser(db, "user-text-analysis", token);

@@ -14,6 +14,11 @@ function scopeMatches(required, actual) {
 function classifyEvidence(items, requiredScope, now, freshnessDays) {
   const applicable = items.filter(item => scopeMatches(requiredScope, item.source.scope));
   if (!applicable.length) return { status: "requires_expert_review", evidence: [] };
+  // A publication date in the future cannot be treated as current evidence.
+  // Keep the source visible, but require human review instead of silently trusting it.
+  const futureDated = applicable.some(item => item.source.publishedAt &&
+    Date.parse(item.source.publishedAt) > now.getTime());
+  if (futureDated) return { status: "requires_expert_review", evidence: applicable.map(item => item.evidence) };
   const stale = applicable.some(item => item.source.publishedAt &&
     now.getTime() - Date.parse(item.source.publishedAt) > freshnessDays * DAY_MS);
   if (stale) return { status: "outdated", evidence: applicable.map(item => item.evidence) };

@@ -103,3 +103,42 @@ test("configured provider selects an explicitly configured compatible endpoint",
 test("configured provider rejects unknown provider identifiers", () => {
   assert.throws(()=>createConfiguredTextProvider({MODEL_PROVIDER:"unknown"}),/UNSUPPORTED_MODEL_PROVIDER/);
 });
+
+test("OpenAI-compatible adapter omits authorization when no API key is configured", async () => {
+  let headers;
+  const provider=createOpenAiCompatibleProvider({
+    baseUrl:"https://models.example.test/v1/",
+    model:"open-model",
+    fetchImpl:async (_url,options)=>{
+      headers=options.headers;
+      return {ok:true,json:async()=>({choices:[{message:{content:"answer"}}]})};
+    }
+  });
+  await provider.generateText(request);
+  assert.equal("Authorization" in headers,false);
+});
+
+test("OpenAI-compatible adapter reports HTTP failures without exposing response bodies", async () => {
+  const provider=createOpenAiCompatibleProvider({
+    baseUrl:"https://models.example.test/v1",
+    model:"open-model",
+    fetchImpl:async()=>({ok:false,status:429})
+  });
+  await assert.rejects(provider.generateText(request),/MODEL_PROVIDER_HTTP_429/);
+});
+
+test("OpenAI-compatible adapter rejects empty model output", async () => {
+  const provider=createOpenAiCompatibleProvider({
+    baseUrl:"https://models.example.test/v1",
+    model:"open-model",
+    fetchImpl:async()=>({ok:true,json:async()=>({choices:[{message:{content:"  "}}]})})
+  });
+  await assert.rejects(provider.generateText(request),/PROVIDER_EMPTY_RESPONSE/);
+});
+
+test("explicit provider configuration takes precedence over a legacy AI binding", () => {
+  assert.throws(()=>createConfiguredTextProvider({
+    MODEL_PROVIDER:"unknown",
+    AI:{async run(){return {response:"should not be called"};}}
+  }),/UNSUPPORTED_MODEL_PROVIDER/);
+});

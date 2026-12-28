@@ -403,6 +403,9 @@ export default {
             if(Object.hasOwn(body,"title") || Object.hasOwn(body,"input") || typeof body.task!=="string") {
               return response(request,{error:"Pour une mission en langage naturel, envoie uniquement le champ task."},400);
             }
+            if(!env.AI || typeof env.AI.run!=="function") {
+              return response(request,{error:"Le moteur IA n’est pas encore activé sur cet environnement.",code:"AI_PROVIDER_UNAVAILABLE"},503);
+            }
             const provider=createCloudflareAiProvider(env);
             result=await createMissionFromTask(env,user.id,body.task,idempotencyKey,provider);
           } else {
@@ -435,6 +438,9 @@ export default {
           messages.push({role:m.role,content:m.content.trim()});
         }
         messages.unshift({role:"system",content:"Tu es OpenGuide, un assistant numérique utile, clair, respectueux et accessible. Réponds dans la langue de l'utilisateur, avec des explications structurées et honnêtes. N'invente pas de faits. Si tu ne sais pas, dis-le. Tu n'as pas accès au web ni aux comptes de l'utilisateur."});
+        if(!env.AI || typeof env.AI.run!=="function") {
+          return response(request,{error:"Le moteur IA n’est pas encore activé sur cet environnement.",code:"AI_PROVIDER_UNAVAILABLE"},503);
+        }
         const result=await env.AI.run(MODEL,{messages,max_tokens:700,temperature:0.6});
         const answer=result?.response??result?.choices?.[0]?.message?.content;
         if(typeof answer!=="string"||!answer.trim())throw new Error("Réponse IA vide");

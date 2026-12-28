@@ -29,6 +29,34 @@ Build a small, reliable mission engine before expanding the number of métiers. 
 
 **Exit criteria:** a mission can be planned, execute a registered tool, verify its output and return a structured artifact.
 
+## Deployment strategy — multi-environment ERGAVO
+
+The product target is to serve organizations of different sizes through one mission-oriented core, with deployment options that match their security and operational requirements. This is an architectural direction, not a claim that these deployment modes are available today.
+
+- **ERGAVO Cloud UE:** shared service with strict tenant isolation, EU-based hosting and processing objectives, per-organization access controls, retention settings and auditable operations.
+- **ERGAVO Private:** dedicated environment for an organization, hosted in a controlled private cloud or dedicated infrastructure.
+- **ERGAVO Sovereign:** customer-managed installation on its own infrastructure, with an offline/air-gapped mode where operationally required.
+
+### Architecture requirements to preserve from the V1
+
+- Keep the mission engine independent from any single model provider or hosting platform.
+- Make storage, model inference, retrieval and integrations explicit adapters so deployment-specific implementations can be selected.
+- Enforce organization and document permissions server-side before retrieval, tool execution or response generation.
+- Keep tenant identifiers and authorization context attached to every mission, artifact, event and knowledge source.
+- Make data location, processing location, backups, logs, support access and subprocessors explicit deployment properties.
+- Support encryption, key management, audit trails, retention/deletion controls, backup/restore and controlled updates.
+- Treat offline operation as a separate deployment profile with local model/runtime requirements; do not imply that it is achieved merely by putting the web app on an intranet.
+
+### Delivery sequence
+
+- [ ] Design tenant and authorization boundaries into the Intelligence Core.
+- [ ] Keep provider and storage interfaces deployment-neutral.
+- [ ] Deliver Cloud UE as the first operational target, once provider, hosting and compliance choices are approved.
+- [ ] Design Private deployment after the core and organization workspace are stable.
+- [ ] Validate Sovereign/offline feasibility separately, including hardware sizing, model licensing, patching and security operations.
+
+No paid AI provider, new hosting commitment or production infrastructure is to be activated without explicit approval.
+
 ## Candidate métiers
 
 Initial candidates include automotive mechanics, secretarial and administrative assistance, general administration and user services, accounting and office management, and BTP/field work. Each skill starts with one narrow task, explicit quality criteria and an evaluation set. Secretarial workflows and a future controlled pilot are detailed in [MASTER-PLAN.md](MASTER-PLAN.md).

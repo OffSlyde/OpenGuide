@@ -283,41 +283,45 @@ document.addEventListener("DOMContentLoaded", () => {
   const secretariatButton=document.querySelector("#secretariat-generate");
   const secretariatPreview=document.querySelector("#secretariat-preview");
   let pendingSecretariatDocument=null;
+  let pendingSecretariatRequest=null;
   secretariatForm?.addEventListener("submit",async event=>{
     event.preventDefault();
     if(!secretariatButton||secretariatButton.disabled)return;
-    const values=Object.fromEntries(new FormData(secretariatForm).entries());
-    const {recipientEmail,cc,bcc,...correspondence}=values;
+    const prompt=document.querySelector("#secretariat-prompt")?.value.trim()||"";
+    const recipientEmail=document.querySelector("#secretariat-recipient-email")?.value.trim()||"";
+    const cc=document.querySelector("#secretariat-cc")?.value.trim()||"";
+    const bcc=document.querySelector("#secretariat-bcc")?.value.trim()||"";
+    if(prompt.length<8){secretariatStatus.textContent="Ajoute quelques précisions sur le message souhaité.";return;}
+    if(!pendingSecretariatRequest||pendingSecretariatRequest.prompt!==prompt){
+      pendingSecretariatRequest={prompt,key:window.crypto?.randomUUID?window.crypto.randomUUID():"secretariat-"+Date.now()+"-"+Math.random().toString(36).slice(2)};
+    }
     secretariatButton.disabled=true;
-    secretariatStatus.textContent="ERGAVO prépare le brouillon…";
+    secretariatStatus.textContent="ERGAVO analyse ta demande et prépare le brouillon…";
     try{
-      const response=await fetch(API_BASE+"/skills/secretariat/correspondence/draft",{
-        method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({correspondence})
-      });
-      const data=await response.json().catch(()=>({}));
-      if(!response.ok)throw new Error(data.error||"La préparation du brouillon a échoué.");
-      if(!data.draft||typeof data.draft.body!=="string")throw new Error("Le brouillon reçu est incomplet.");
-      const missing=Array.isArray(data.draft.missingFields)?data.draft.missingFields:[];
-      const labels={senderName:"expéditeur",recipientName:"destinataire",purpose:"objet",context:"contexte",requestedAction:"action attendue"};
-      const review=missing.length?"\n\nINFORMATIONS À COMPLÉTER : "+missing.map(key=>labels[key]||key).join(", "):"";
-      const body=(data.draft.body||"")+review;
-      const title=(data.draft.subject||"Correspondance").replace(/^Objet\s*:\s*/i,"").slice(0,120)||"Correspondance professionnelle";
-      pendingSecretariatDocument={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),title,body,updatedAt:Date.now()};
-      document.querySelector("#secretariat-preview-to").value=recipientEmail||"";
-      document.querySelector("#secretariat-preview-cc").value=cc||"";
-      document.querySelector("#secretariat-preview-bcc").value=bcc||"";
-      document.querySelector("#secretariat-preview-subject").value=data.draft.subject||"Objet : Correspondance";
-      document.querySelector("#secretariat-preview-body").value=body;
+      const task="Prépare un e-mail professionnel à partir de cette demande, sans inventer de faits : "+prompt;
+      const data=await apiRequest("/missions",{method:"POST",headers:{"Idempotency-Key":pendingSecretariatRequest.key},body:JSON.stringify({task})});
+      pendingSecretariatRequest=null;
+      const mission=data.mission;
+      if(!mission||mission.status!=="completed"||mission.result?.documentType!=="correspondence")throw new Error("Le moteur n’a pas produit de brouillon d’e-mail exploitable. Reformule ta demande et réessaie.");
+      if(mission.verification?.passed!==true)throw new Error("Le brouillon n’a pas passé la vérification. Il n’est pas proposé à l’envoi.");
+      const result=mission.result;
+      pendingSecretariatDocument={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),title:(result.subject||"E-mail professionnel").replace(/^Objet\s*:\s*/i,"").slice(0,120),body:"",updatedAt:Date.now()};
+      document.querySelector("#secretariat-preview-to").value=recipientEmail;
+      document.querySelector("#secretariat-preview-cc").value=cc;
+      document.querySelector("#secretariat-preview-bcc").value=bcc;
+      document.querySelector("#secretariat-preview-subject").value=(result.subject||"Objet : [à compléter]").replace(/^Objet\s*:\s*/i,"");
+      document.querySelector("#secretariat-preview-body").value=result.body||"";
       secretariatPreview.hidden=false;
       secretariatPreview.scrollIntoView({behavior:"smooth",block:"start"});
-      secretariatStatus.textContent="Brouillon préparé. Vérifie maintenant l’aperçu : aucun e-mail n’a été envoyé.";
+      secretariatStatus.textContent="Brouillon préparé et vérifié. Relis-le avant de l’enregistrer. Aucun e-mail n’a été envoyé.";
+      await loadMissionHistory();
     }catch(error){
       secretariatStatus.textContent=error.message||"Impossible de préparer le brouillon. Réessaie.";
     }finally{secretariatButton.disabled=false;}
   });
   document.querySelector("#secretariat-preview-back")?.addEventListener("click",()=>{
     if(secretariatPreview)secretariatPreview.hidden=true;
+    document.querySelector("#secretariat-prompt")?.focus();
     secretariatForm?.scrollIntoView({behavior:"smooth",block:"start"});
   });
   document.querySelector("#secretariat-preview-save")?.addEventListener("click",()=>{
@@ -327,8 +331,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const bccValue=document.querySelector("#secretariat-preview-bcc").value.trim();
     const subject=document.querySelector("#secretariat-preview-subject").value.trim();
     const body=document.querySelector("#secretariat-preview-body").value;
-    pendingSecretariatDocument.title=(subject.replace(/^Objet\s*:\s*/i,"").slice(0,120)||"Correspondance professionnelle");
-    pendingSecretariatDocument.body="À : "+(to||"[adresse du destinataire à compléter]")+"\n"+(ccValue?"Cc : "+ccValue+"\n":"")+(bccValue?"Cci : "+bccValue+"\n":"")+"\n"+(subject||"Objet : [à compléter]")+"\n\n"+body+"\n\n---\nBrouillon ERGAVO · Non envoyé · Relecture humaine requise.";
+    if(to&&!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(to)){secretariatStatus.textContent="Vérifie l’adresse e-mail du destinataire.";return;}
+    pendingSecretariatDocument.title=(subject.slice(0,120)||"E-mail professionnel");
+    pendingSecretariatDocument.body="À : "+(to||"[adresse du destinataire à compléter]")+"\n"+(ccValue?"Cc : "+ccValue+"\n":"")+(bccValue?"Cci : "+bccValue+"\n":"")+"\nObjet : "+(subject||"[à compléter]")+"\n\n"+body+"\n\n---\nBrouillon ERGAVO · Non envoyé · Relecture humaine requise.";
     pendingSecretariatDocument.updatedAt=Date.now();
     documents.push(pendingSecretariatDocument);activeId=pendingSecretariatDocument.id;persistDocuments();renderDocuments();openDocument(pendingSecretariatDocument.id);navigate("documents");
     secretariatStatus.textContent="Brouillon enregistré dans Documents. Aucun e-mail n’a été envoyé.";
@@ -336,6 +341,7 @@ document.addEventListener("DOMContentLoaded", () => {
     secretariatPreview.hidden=true;
     secretariatForm.reset();
   });
+
 
   const templatePanel=document.querySelector("#template-panel");
   const templateToggle=document.querySelector("#toggle-templates");

@@ -229,3 +229,59 @@ test("la mise en page reste dans la largeur visible sur les formats mobiles et d
     expect(layout.title?.right ?? viewport.width, `Titre coupé à droite à ${viewport.width}px`).toBeLessThanOrEqual(viewport.width + 1);
   }
 });
+
+
+test("les capacités de mission affichent les disponibilités réelles du serveur", async ({ page }) => {
+  const capabilityRequests = [];
+  await page.route("**/api/**", async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const cors = {
+      "Access-Control-Allow-Origin": request.headers().origin || "http://127.0.0.1:4173",
+      "Access-Control-Allow-Credentials": "true",
+      "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type",
+      "Vary": "Origin",
+      "Content-Type": "application/json"
+    };
+    if (request.method() === "OPTIONS") {
+      await route.fulfill({ status: 204, headers: cors });
+    } else if (path.endsWith("/auth/me")) {
+      await route.fulfill({ status: 401, headers: cors, body: JSON.stringify({ error: "Connexion requise." }) });
+    } else if (path.endsWith("/auth/login")) {
+      await route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ user: { id: "capability-user", email: "capability@example.test" } }) });
+    } else if (path.endsWith("/profile")) {
+      await route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ profile: {} }) });
+    } else if (path.endsWith("/workspace") && request.method() === "GET") {
+      await route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ revision: 0, projects: [], documents: [], deletions: [] }) });
+    } else if (path.endsWith("/workspace/sync")) {
+      await route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ revision: 1 }) });
+    } else if (path.endsWith("/missions/capabilities")) {
+      capabilityRequests.push(path);
+      await route.fulfill({ status: 200, headers: cors, body: JSON.stringify({
+        capabilities: [{ id: "math.calculate", operations: ["add", "subtract", "multiply", "divide"] }],
+        limitations: [
+          { id: "live-ai-provider", available: false, message: "Le fournisseur IA de cet environnement n’est pas configuré." },
+          { id: "live-web-research", available: false, message: "La recherche documentaire en ligne n’est pas configurée." }
+        ]
+      }) });
+    } else if (path.endsWith("/missions")) {
+      await route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ missions: [] }) });
+    } else {
+      await route.fulfill({ status: 200, headers: cors, body: JSON.stringify({}) });
+    }
+  });
+
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.locator("#auth-email").fill("capability@example.test");
+  await page.locator("#auth-password").fill("ExamplePassword1!");
+  await page.locator("#auth-submit").click();
+  await expect(page.locator("#auth-gate")).toBeHidden();
+  await page.locator('[data-view="missions"]').click();
+  await expect(page.locator("#mission-capabilities-list")).toContainText("Outil de calcul");
+  await expect(page.locator("#mission-capabilities-list")).toContainText("Disponible");
+  await expect(page.locator("#mission-capabilities-list")).toContainText("Assistant IA");
+  await expect(page.locator("#mission-capabilities-list")).toContainText("Indisponible");
+  await expect(page.locator("#mission-capabilities-list")).toContainText("Recherche documentaire en ligne");
+  expect(capabilityRequests).toHaveLength(1);
+});

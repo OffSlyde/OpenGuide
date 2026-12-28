@@ -398,10 +398,12 @@ export default {
           return response(request,{approval:result.approval},result.status);
         }
         if(path==="/api/missions/capabilities" && request.method==="GET") {
+          let modelProviderAvailable=false;
+          try { modelProviderAvailable=!!createConfiguredTextProvider(env); } catch {}
           return response(request,{
             capabilities:listRegisteredTools().map(tool => ({ ...tool, approval: classifyToolApproval(tool) })),
             limitations:[
-              {id:"live-ai-provider",available:!!createConfiguredTextProvider(env),message:createConfiguredTextProvider(env)?"Fournisseur IA configuré.":"Aucun fournisseur IA n’est configuré dans cet environnement."},
+              {id:"live-ai-provider",available:modelProviderAvailable,message:modelProviderAvailable?"Fournisseur IA configuré.":"Aucun fournisseur IA valide n’est configuré dans cet environnement."},
               {id:"live-web-research",available:!!env.RESEARCH_PROVIDER && typeof env.RESEARCH_PROVIDER.search==="function",message:env.RESEARCH_PROVIDER && typeof env.RESEARCH_PROVIDER.search==="function"?"Recherche documentaire configurée.":"La recherche documentaire en ligne n’est pas configurée."}
             ]
           });

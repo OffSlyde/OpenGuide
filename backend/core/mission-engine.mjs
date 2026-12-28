@@ -48,6 +48,18 @@ const toolRegistry = Object.freeze({
   })
 });
 
+/** Public, non-executable description of the tools currently available to missions. */
+export function listRegisteredTools() {
+  return [{
+    id: "math.calculate",
+    version: toolRegistry["math.calculate"].version,
+    category: "calculation",
+    risk: toolRegistry["math.calculate"].risk,
+    description: "Effectue une opération arithmétique et permet de vérifier son résultat.",
+    operations: [...OPERATIONS]
+  }];
+}
+
 function isStepReference(value) {
   return value && typeof value === "object" && !Array.isArray(value) &&
     Object.keys(value).length === 1 && typeof value.fromStep === "string" &&

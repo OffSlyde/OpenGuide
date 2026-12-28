@@ -91,5 +91,5 @@ test("accepts a single secretariat correspondence draft plan", async () => {
   assert.equal(result.ok,true);
   assert.equal(result.plan.steps[0].toolId,"secretariat.correspondence.draft");
   assert.match(mock.getRequest().system,/never sends an email/i);
-  assert.match(mock.getRequest().system,/exactly one secretariat\\.correspondence\\.draft step/i);
+  assert.match(mock.getRequest().system,/exactly one secretariat\.correspondence\.draft step/i);
 });

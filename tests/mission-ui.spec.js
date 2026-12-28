@@ -142,3 +142,30 @@ test("une nouvelle tentative réutilise la même clé d’idempotence après une
   expect(keys[0]).toBeTruthy();
   expect(keys[1]).toBe(keys[0]);
 });
+
+
+test("l’assistant affiche honnêtement les capacités IA et recherche réellement disponibles", async ({ page }) => {
+  await page.route("https://openguide-api.7dwmf9z454.workers.dev/api/missions/capabilities", async route => {
+    const origin = route.request().headers().origin || "http://127.0.0.1:4173";
+    await route.fulfill({
+      status: 200,
+      headers: {
+        "Content-Type": "application/json",
+        "Access-Control-Allow-Origin": origin,
+        "Access-Control-Allow-Credentials": "true",
+        "Vary": "Origin"
+      },
+      body: JSON.stringify({
+        capabilities: [],
+        limitations: [
+          { id: "live-ai-provider", available: false, message: "Le fournisseur IA de cet environnement n’est pas configuré." },
+          { id: "live-web-research", available: false, message: "La recherche documentaire en ligne n’est pas configurée." }
+        ]
+      })
+    });
+  });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await expect(page.locator("#chat-status")).toHaveText(
+    "Moteur IA non activé dans cet environnement. L’assistant ne peut pas encore répondre."
+  );
+});

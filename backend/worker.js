@@ -361,7 +361,7 @@ export default {
         const user=await currentUser(request,env);
         if(!user)return response(request,{error:"Connexion requise pour créer et consulter des missions."},401);
         if(path==="/api/missions/approvals/pending" && request.method==="GET") {
-          return response(request,{approvals:await listPendingMissionApprovals(env,user.id)},{});
+          return response(request,{approvals:await listPendingMissionApprovals(env,user.id)});
         }
         const approvalDecisionMatch=path.match(/^\/api\/missions\/([^/]+)\/approvals\/([^/]+)\/decision$/);
         if(approvalDecisionMatch && request.method==="POST") {

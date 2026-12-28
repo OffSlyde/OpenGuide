@@ -103,7 +103,7 @@ test("rejects unknown, forward and malformed references", () => {
 
 test("cannot resolve a reference until its predecessor has passed verification", async () => {
   const {resolveMissionStepInput}=await import("../../backend/core/mission-engine.mjs");
-  const step={input:{operation:"add",left:{fromStep:"step-1"},right:1}};
+  const step={toolId:"math.calculate",input:{operation:"add",left:{fromStep:"step-1"},right:1}};
   assert.throws(()=>resolveMissionStepInput(step,new Map()),/STEP_REFERENCE_NOT_VERIFIED/);
   assert.throws(()=>resolveMissionStepInput(step,new Map([["step-1",{output:{value:2},verification:{passed:false}}]])),/STEP_REFERENCE_NOT_VERIFIED/);
 });

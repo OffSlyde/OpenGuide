@@ -15,22 +15,18 @@ const SESSION_DAYS = 30;
 const encoder = new TextEncoder();
 const json = (data, status=200, headers={}) => Response.json(data,{status,headers});
 function getAllowedOrigin(env, requestOrigin) {
+  try {
+    const requestUrl = new URL(requestOrigin);
+    const isIsolatedPreview = requestUrl.protocol === "https:"
+      && /^(?:[a-f0-9-]+-)?ergavo-preview\\.7dwmf9z454\\.workers\\.dev$/i.test(requestUrl.hostname);
+    if (isIsolatedPreview) return requestUrl.origin;
+  } catch {}
   const candidate = typeof env.ALLOWED_ORIGIN === "string" && env.ALLOWED_ORIGIN.trim()
     ? env.ALLOWED_ORIGIN.trim()
-    : "";
-  if (candidate) {
-    try {
-      const parsed = new URL(candidate);
-      return parsed.protocol === "https:" && parsed.origin === candidate ? candidate : ORIGIN;
-    } catch {
-      return ORIGIN;
-    }
-  }
+    : ORIGIN;
   try {
-    const parsed = new URL(requestOrigin);
-    const isIsolatedPreview = parsed.protocol === "https:"
-      && /^(?:[a-f0-9-]+-)?ergavo-preview\\.7dwmf9z454\\.workers\\.dev$/i.test(parsed.hostname);
-    return isIsolatedPreview ? parsed.origin : ORIGIN;
+    const parsed = new URL(candidate);
+    return parsed.protocol === "https:" && parsed.origin === candidate ? candidate : ORIGIN;
   } catch {
     return ORIGIN;
   }

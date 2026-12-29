@@ -75,6 +75,8 @@ test("OpenAI-compatible adapter sends the common text contract to a hosted model
   assert.equal(result.provider,"openai-compatible");
   assert.equal(call.url,"https://models.example.test/v1/chat/completions");
   assert.equal(call.options.headers.Authorization,"Bearer test-secret");
+  assert.equal(call.options.redirect,"error");
+  assert.equal(call.options.cache,"no-store");
   assert.deepEqual(JSON.parse(call.options.body).messages,[
     {role:"system",content:request.system},
     {role:"user",content:request.prompt}

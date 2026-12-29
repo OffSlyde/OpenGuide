@@ -8,6 +8,7 @@ import { createConfiguredTextProvider } from "./core/providers.mjs";
 import { createD1SnapshotRepository } from "./core/ergavo-snapshot-d1.mjs";
 import { handleSnapshotApi } from "./core/ergavo-snapshot-api.mjs";
 import { composeCorrespondenceDraft } from "./skills/secretariat/correspondence.mjs";
+import { validateWorkspaceSyncPayload } from "./core/workspace-validation.mjs";
 
 const ORIGIN = "https://openguide.7dwmf9z454.workers.dev";
 const SESSION_DAYS = 30;
@@ -313,12 +314,8 @@ async function workspaceRoute(request,env,path) {
  if(path==="/api/workspace/sync"&&request.method==="PUT"){
   const raw=await request.text();if(raw.length>2500000)return response(request,{error:"Espace trop volumineux."},413);
   let body;try{body=JSON.parse(raw);}catch{return response(request,{error:"Données invalides."},400);}
-  if(!Array.isArray(body.projects)||!Array.isArray(body.documents)||!Array.isArray(body.deletions)||body.projects.length>500||body.documents.length>5000||body.deletions.length>5500)return response(request,{error:"Structure de sauvegarde invalide."},400);
-  const projectIds=new Set();
-  for(const p of body.projects){if(!p||typeof p.id!=="string"||p.id.length>100||typeof p.name!=="string"||p.name.length>120||typeof(p.description||"")!=="string"||(p.description||"").length>500)return response(request,{error:"Projet invalide."},400);projectIds.add(p.id);}
-  for(const d of body.documents){if(!d||typeof d.id!=="string"||d.id.length>100||typeof d.title!=="string"||d.title.length>120||typeof d.body!=="string"||d.body.length>2000000||(d.projectId&&!projectIds.has(d.projectId))||(d.history!==undefined&&(!Array.isArray(d.history)||d.history.length>20)))return response(request,{error:"Document invalide."},400);}
-  const seen=new Set();for(const x of body.deletions){if(!x||!["project","document"].includes(x.itemType)||typeof x.itemId!=="string"||!x.itemId||x.itemId.length>100)return response(request,{error:"Marqueur invalide."},400);const k=x.itemType+":"+x.itemId;if(seen.has(k))return response(request,{error:"Marqueur en double."},400);seen.add(k);}
-  if(!Number.isInteger(body.baseRevision)||body.baseRevision<0)return response(request,{error:"Version de synchronisation absente."},400);
+  const validation=validateWorkspaceSyncPayload(body);
+  if(!validation.ok)return response(request,{error:"Les données de l’espace sont invalides.",code:validation.code},400);
   const now=new Date().toISOString(),syncToken=crypto.randomUUID();await env.DB.prepare("INSERT OR IGNORE INTO workspace_state (user_id,revision,updated_at,sync_token) VALUES (?,0,?,'')").bind(user.id,now).run();
   const next=body.baseRevision+1,statements=[env.DB.prepare("UPDATE workspace_state SET revision=revision+1,updated_at=?,sync_token=? WHERE user_id=? AND revision=?").bind(now,syncToken,user.id,body.baseRevision)];
   for(const x of body.deletions){

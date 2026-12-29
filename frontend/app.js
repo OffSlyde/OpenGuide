@@ -763,9 +763,16 @@ document.addEventListener("DOMContentLoaded", () => {
       const validProjects=backup.projects.filter(p=>p&&typeof p.id==="string"&&typeof p.name==="string"&&p.name.trim()&&p.name.length<=120&&typeof (p.description||"")==="string");
       const validDocuments=backup.documents.filter(d=>d&&typeof d.id==="string"&&typeof (d.title||"")==="string"&&typeof (d.body||"")==="string"&&(d.title||"").length<=120&&(d.body||"").length<=2000000);
       if(validProjects.length!==backup.projects.length||validDocuments.length!==backup.documents.length)throw new Error("Certains éléments de la sauvegarde sont incomplets ou invalides. Rien n’a été importé.");
+      const incomingProjectIds=validProjects.map(p=>p.id);
+      const incomingDocumentIds=validDocuments.map(d=>d.id);
+      if(incomingProjectIds.some((id,index)=>!id.trim()||incomingProjectIds.indexOf(id)!==index)||incomingDocumentIds.some((id,index)=>!id.trim()||incomingDocumentIds.indexOf(id)!==index))throw new Error("La sauvegarde contient des identifiants vides ou en double. Rien n’a été importé.");
+      const knownProjectIds=new Set([...projects.map(p=>p.id),...incomingProjectIds]);
+      if(validDocuments.some(d=>d.projectId&& !knownProjectIds.has(d.projectId)))throw new Error("Un document fait référence à un projet absent de la sauvegarde et de cet espace. Rien n’a été importé.");
+      if(validDocuments.some(d=>d.history!==undefined&&(!Array.isArray(d.history)||d.history.length>20||d.history.some((v,index,all)=>!v||typeof v.id!=="string"||!v.id.trim()||all.findIndex(other=>other?.id===v.id)!==index||typeof v.title!=="string"||v.title.length>120||typeof v.body!=="string"||v.body.length>2000000||!Number.isFinite(Date.parse(v.savedAt)))))throw new Error("L’historique d’un document est invalide. Rien n’a été importé.");
       const existingProjectIds=new Set(projects.map(p=>p.id));
       const existingDocumentIds=new Set(documents.map(d=>d.id));
       const incomingDeletions=backup.version===2?backup.deletions.filter(x=>x&&["project","document"].includes(x.itemType)&&typeof x.itemId==="string").map(x=>({itemType:x.itemType,itemId:x.itemId,deletedAt:asTime(x.deletedAt)})):[];
+      if(backup.version===2&&(incomingDeletions.length!==backup.deletions.length||incomingDeletions.some((x,index,all)=>!x.itemId.trim()||all.findIndex(y=>y.itemType===x.itemType&&y.itemId===x.itemId)!==index)))throw new Error("Les marqueurs de suppression de la sauvegarde sont invalides. Rien n’a été importé.");
       const addedProjects=validProjects.filter(p=>!existingProjectIds.has(p.id));
       const addedDocuments=validDocuments.filter(d=>!existingDocumentIds.has(d.id));
       const addedDeletions=incomingDeletions.filter(x=>!workspaceDeletions.some(y=>y.itemType===x.itemType&&y.itemId===x.itemId));

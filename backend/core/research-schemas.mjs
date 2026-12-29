@@ -4,8 +4,10 @@ const MAX_EVIDENCE = 20;
 const fail = code => ({ ok: false, code });
 const isRecord = value => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const exactKeys = (value, keys) => Object.keys(value).length === keys.length && Object.keys(value).every(key => keys.includes(key));
-const validIsoDate = value => typeof value === "string" && Number.isFinite(Date.parse(value)) && /^\d{4}-\d{2}-\d{2}T/.test(value);
+const validIsoDate = value => typeof value === "string" && Number.isFinite(Date.parse(value)) && /^\\d{4}-\\d{2}-\\d{2}T/.test(value);
 const validText = (value, max = MAX_TEXT) => typeof value === "string" && value.trim().length > 0 && value.length <= max;
+const validHttpsUrl = value => typeof value === "string" && value.length <= 2000 &&
+  /^https:\\/\\/[a-z0-9.-]+(?::\\d+)?\\//i.test(value);
 
 export function validateResearchQuestion(value) {
   if (!isRecord(value) || !exactKeys(value, ["version", "text", "metier", "scope", "maxSources"])) return fail("INVALID_RESEARCH_QUESTION");
@@ -20,7 +22,7 @@ export function validateSourceRecord(value) {
   const keys = ["id", "url", "title", "publisher", "publishedAt", "retrievedAt", "scope", "content", "evidence"];
   if (!isRecord(value) || !exactKeys(value, keys)) return fail("INVALID_SOURCE_RECORD");
   if (!/^[a-zA-Z0-9._:-]{1,100}$/.test(value.id) ||
-      typeof value.url !== "string" || !/^https:\/\/[a-z0-9.-]+(?::\d+)?\//i.test(value.url) || value.url.length > 2000 ||
+      !validHttpsUrl(value.url) ||
       !validText(value.title, 240) || !validText(value.publisher, 160) ||
       !validIsoDate(value.retrievedAt) || (value.publishedAt !== null && !validIsoDate(value.publishedAt)) ||
       !validText(value.content, 20000) || !isRecord(value.scope) ||
@@ -37,16 +39,38 @@ export function validateSourceRecord(value) {
 export function validateResearchReport(value) {
   const statuses = new Set(["supported", "partially_supported", "conflicting", "outdated", "not_found", "requires_expert_review"]);
   if (!isRecord(value) || value.version !== 1 || !validText(value.question, 1000) ||
+      !validText(value.metier, 80) ||
       !Array.isArray(value.sources) || value.sources.length > MAX_SOURCES ||
       !Array.isArray(value.claims) || value.claims.length > MAX_EVIDENCE * MAX_SOURCES ||
       !statuses.has(value.status) || !validIsoDate(value.generatedAt)) return fail("INVALID_RESEARCH_REPORT");
-  const sourceIds = new Set(value.sources.map(source => source.id));
-  if (sourceIds.size !== value.sources.length) return fail("DUPLICATE_SOURCE_ID");
+
+  const sourceById = new Map();
+  for (const source of value.sources) {
+    if (!isRecord(source) || !exactKeys(source, ["id", "url", "title", "publisher", "publishedAt", "retrievedAt", "scope"]) ||
+        !/^[a-zA-Z0-9._:-]{1,100}$/.test(source.id) || !validHttpsUrl(source.url) ||
+        !validText(source.title, 240) || !validText(source.publisher, 160) ||
+        !validIsoDate(source.retrievedAt) || (source.publishedAt !== null && !validIsoDate(source.publishedAt)) ||
+        !isRecord(source.scope) ||
+        Object.entries(source.scope).some(([key, item]) => !validText(key, 40) || !validText(item, 120))) {
+      return fail("INVALID_RESEARCH_SOURCE");
+    }
+    if (sourceById.has(source.id)) return fail("DUPLICATE_SOURCE_ID");
+    sourceById.set(source.id, source);
+  }
+
+  const claimIds = new Set();
   for (const claim of value.claims) {
     if (!isRecord(claim) || !validText(claim.id, 100) || !validText(claim.text, 500) ||
-        !statuses.has(claim.status) || !Array.isArray(claim.evidence) ||
-        claim.evidence.some(item => !isRecord(item) || !sourceIds.has(item.sourceId) ||
-          !validText(item.excerpt, 1000) || !validText(item.value, 300))) return fail("INVALID_RESEARCH_CLAIM");
+        !statuses.has(claim.status) || !Array.isArray(claim.evidence)) return fail("INVALID_RESEARCH_CLAIM");
+    if (claimIds.has(claim.id)) return fail("DUPLICATE_CLAIM_ID");
+    claimIds.add(claim.id);
+    for (const item of claim.evidence) {
+      const source = isRecord(item) ? sourceById.get(item.sourceId) : null;
+      if (!source || !validHttpsUrl(item.url) || item.url !== source.url ||
+          !validText(item.excerpt, 1000) || !validText(item.value, 300) ||
+          (item.publishedAt !== null && !validIsoDate(item.publishedAt)) ||
+          item.publishedAt !== source.publishedAt) return fail("INVALID_RESEARCH_CLAIM_EVIDENCE");
+    }
   }
   return { ok: true, value };
 }

@@ -126,7 +126,7 @@ test("configured provider selects an explicitly configured compatible endpoint",
 });
 
 test("configured provider rejects unknown provider identifiers", () => {
-  assert.throws(()=>createConfiguredTextProvider({MODEL_PROVIDER:"unknown"}),/UNSUPPORTED_MODEL_PROVIDER/);
+  assert.throws(()=>createConfiguredTextProvider({MODEL_PROVIDER:"unknown",MODEL_NAME:"test-model"}),/UNSUPPORTED_MODEL_PROVIDER/);
 });
 
 test("OpenAI-compatible adapter omits authorization when no API key is configured", async () => {
@@ -164,6 +164,7 @@ test("OpenAI-compatible adapter rejects empty model output", async () => {
 test("explicit provider configuration takes precedence over a legacy AI binding", () => {
   assert.throws(()=>createConfiguredTextProvider({
     MODEL_PROVIDER:"unknown",
+    MODEL_NAME:"test-model",
     AI:{async run(){return {response:"should not be called"};}}
   }),/UNSUPPORTED_MODEL_PROVIDER/);
 });

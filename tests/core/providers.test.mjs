@@ -92,6 +92,29 @@ test("configured provider remains inactive when no provider is configured", () =
   assert.equal(createConfiguredTextProvider({}),null);
 });
 
+test("an AI binding alone never activates a provider implicitly", () => {
+  assert.equal(createConfiguredTextProvider({
+    AI:{async run(){return {response:"must remain inactive"};}}
+  }),null);
+});
+
+test("Cloudflare provider configuration requires an explicit model name", () => {
+  assert.throws(()=>createConfiguredTextProvider({
+    MODEL_PROVIDER:"cloudflare-ai",
+    AI:{async run(){return {response:"must not run"};}}
+  }),/MODEL_NAME_REQUIRED/);
+});
+
+test("explicit Cloudflare configuration uses only the explicitly selected model", () => {
+  const provider=createConfiguredTextProvider({
+    MODEL_PROVIDER:"cloudflare-ai",
+    MODEL_NAME:"@cf/example/open-model",
+    AI:{async run(){return {response:"ok"};}}
+  });
+  assert.equal(provider.id,"cloudflare-ai");
+  assert.equal(provider.model,"@cf/example/open-model");
+});
+
 test("configured provider selects an explicitly configured compatible endpoint", () => {
   const provider=createConfiguredTextProvider({
     MODEL_PROVIDER:"openai-compatible",

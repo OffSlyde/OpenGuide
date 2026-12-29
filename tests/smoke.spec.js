@@ -675,3 +675,46 @@ test("un projet accueille un document et la sauvegarde exporte leur relation", a
   expect(backup.documents[0].projectId).toBe(backup.projects[0].id);
   expect(backup.documents[0].body).toContain("Contrôle terminé");
 });
+
+test("une sauvegarde restaure un projet, ses documents et leur historique", async ({ page }) => {
+  await page.route("**/api/**", async route => {
+    const origin = route.request().headers().origin || "http://127.0.0.1:4173";
+    const headers = { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Credentials": "true", "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", "Content-Type": "application/json", "Vary": "Origin" };
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    return route.fulfill({ status: 401, headers, body: JSON.stringify({ error: "Connexion requise." }) });
+  });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  page.on("dialog", dialog => dialog.accept());
+  const backup = {
+    format: "openguide-workspace-backup",
+    version: 2,
+    createdAt: new Date().toISOString(),
+    projects: [{ id: "restored-project", name: "Projet restauré", description: "Sauvegarde restaurée", createdAt: new Date().toISOString() }],
+    documents: [{
+      id: "restored-document",
+      title: "Document restauré",
+      body: "Version actuelle restaurée.",
+      projectId: "restored-project",
+      projectName: "Projet restauré",
+      updatedAt: new Date().toISOString(),
+      history: [{ id: "restored-version-1", title: "Ancienne version", body: "Contenu historique restauré.", savedAt: new Date().toISOString() }]
+    }],
+    deletions: []
+  };
+  await page.locator("#import-backup").setInputFiles({
+    name: "sauvegarde-restauration.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(backup))
+  });
+  await expect(page.locator("#backup-status")).toContainText("Import terminé");
+  const restored = await page.evaluate(() => ({
+    projects: JSON.parse(localStorage.getItem("openguide.projects.v1") || "[]"),
+    documents: JSON.parse(localStorage.getItem("openguide.documents.v1") || "[]")
+  }));
+  expect(restored.projects).toHaveLength(1);
+  expect(restored.projects[0].name).toBe("Projet restauré");
+  expect(restored.documents).toHaveLength(1);
+  expect(restored.documents[0].projectId).toBe("restored-project");
+  expect(restored.documents[0].projectName).toBe("Projet restauré");
+  expect(restored.documents[0].history[0].body).toBe("Contenu historique restauré.");
+});

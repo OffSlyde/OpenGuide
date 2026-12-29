@@ -171,3 +171,16 @@ test("report validation rejects an aggregate status that hides a conflicting cla
     { ok: false, code: "INCONSISTENT_RESEARCH_REPORT_STATUS" }
   );
 });
+
+
+test("report validation rejects claims without any supporting evidence", async () => {
+  const result = await buildResearchReport(
+    question(), createMockResearchProvider({ sources: [MOCK_RESEARCH_FIXTURES[0]] }), { now: NOW }
+  );
+  const tampered = structuredClone(result.report);
+  tampered.claims[0].evidence = [];
+  assert.deepEqual(
+    validateResearchReport(tampered),
+    { ok: false, code: "INVALID_RESEARCH_CLAIM" }
+  );
+});

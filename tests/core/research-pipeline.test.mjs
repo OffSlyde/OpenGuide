@@ -49,6 +49,7 @@ test("marks evidence outside the requested applicability scope for expert review
   );
   assert.equal(result.ok, true);
   assert.equal(result.report.status, "requires_expert_review");
+  assert.equal(result.report.claims[0].evidence[0].sourceId, "fixture-maintenance-a");
 });
 
 test("marks stale evidence as outdated", async () => {

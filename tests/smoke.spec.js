@@ -295,3 +295,62 @@ test("les capacités de mission affichent les disponibilités réelles du serveu
   await expect(page.locator("#mission-capabilities-list")).toContainText("Recherche documentaire en ligne");
   expect(capabilityRequests).toHaveLength(1);
 });
+
+
+test("un conflit de synchronisation conserve une copie locale de sécurité", async ({ page }) => {
+  let syncAttempts = 0;
+  await page.addInitScript(() => {
+    localStorage.setItem("openguide.workspace.owner.v1", "conflict-user");
+    localStorage.setItem("openguide.documents.v1", JSON.stringify([{
+      id: "local-unsynced-doc", title: "Document local non synchronisé",
+      body: "Contenu local à préserver.", updatedAt: Date.now()
+    }]));
+    localStorage.setItem("openguide.projects.v1", JSON.stringify([]));
+    localStorage.setItem("openguide.deletions.v1", JSON.stringify([]));
+  });
+  await page.route("**/api/**", async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const origin = request.headers().origin || "http://127.0.0.1:4173";
+    const headers = {
+      "Access-Control-Allow-Origin": origin,
+      "Access-Control-Allow-Credentials": "true",
+      "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type",
+      "Vary": "Origin",
+      "Content-Type": "application/json"
+    };
+    if (request.method() === "OPTIONS") {
+      await route.fulfill({ status: 204, headers });
+    } else if (path.endsWith("/auth/me")) {
+      await route.fulfill({ status: 401, headers, body: JSON.stringify({ error: "Connexion requise." }) });
+    } else if (path.endsWith("/auth/login")) {
+      await route.fulfill({ status: 200, headers, body: JSON.stringify({ user: { id: "conflict-user", email: "conflict@example.test" } }) });
+    } else if (path.endsWith("/profile") && request.method() === "GET") {
+      await route.fulfill({ status: 200, headers, body: JSON.stringify({ profile: {} }) });
+    } else if (path.endsWith("/workspace") && request.method() === "GET") {
+      await route.fulfill({ status: 200, headers, body: JSON.stringify({ revision: 4, projects: [], documents: [], deletions: [] }) });
+    } else if (path.endsWith("/workspace/sync") && request.method() === "PUT") {
+      syncAttempts += 1;
+      await route.fulfill({ status: 409, headers, body: JSON.stringify({ error: "Cet espace a été modifié depuis votre dernière synchronisation. Rechargez la page." }) });
+    } else {
+      await route.fulfill({ status: 200, headers, body: JSON.stringify({}) });
+    }
+  });
+
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.locator("#auth-email").fill("conflict@example.test");
+  await page.locator("#auth-password").fill("ExamplePassword1!");
+  await page.locator("#auth-submit").click();
+
+  await expect.poll(() => syncAttempts).toBe(1);
+  const state = await page.evaluate(() => ({
+    backup: JSON.parse(localStorage.getItem("ergavo.workspace.conflict-backup.v1") || "null"),
+    documents: JSON.parse(localStorage.getItem("openguide.documents.v1") || "[]")
+  }));
+  expect(state.backup).not.toBeNull();
+  expect(state.backup.ownerId).toBe("conflict-user");
+  expect(state.backup.documents[0].id).toBe("local-unsynced-doc");
+  expect(state.documents[0].body).toBe("Contenu local à préserver.");
+  await expect(page.locator("#toast")).toContainText("Ne rechargez pas la page");
+});

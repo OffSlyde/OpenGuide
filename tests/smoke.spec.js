@@ -498,6 +498,10 @@ test("le cycle de vie d’un document couvre création, modification, historique
   await page.locator("#auth-password").fill("ExamplePassword1!");
   await page.locator("#auth-submit").click();
   await expect(page.locator("#auth-gate")).toBeHidden();
+  if ((page.viewportSize()?.width || 0) <= 760) {
+    await page.locator("#mobile-menu").click();
+    await expect(page.locator("#sidebar")).toHaveClass(/open/);
+  }
   await page.locator('[data-view="documents"]').click();
   await page.locator("#new-document").click();
 

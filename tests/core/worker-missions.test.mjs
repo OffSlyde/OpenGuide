@@ -97,6 +97,8 @@ function environment(db, aiRun, allowedOrigin) {
     AUTH_LIMITER: { async limit() { return { success: true }; } },
     ALLOWED_ORIGIN: allowedOrigin,
     CHAT_LIMITER: { async limit() { return { success: true }; } },
+    MODEL_PROVIDER: "cloudflare-ai",
+    MODEL_NAME: "ergavo-test-model",
     AI: { async run(model, payload) { return aiRun(model, payload); } }
   };
 }
@@ -180,6 +182,8 @@ test("mission capabilities disclose only registered tools and current provider a
   await addUser(db, "user-capabilities", token);
   const env = environment(db, () => { throw new Error("Capabilities must not call AI"); });
   delete env.AI;
+  delete env.MODEL_PROVIDER;
+  delete env.MODEL_NAME;
   try {
     const response = await worker.fetch(apiRequest("/api/missions/capabilities", { token }), env);
     assert.equal(response.status, 200);

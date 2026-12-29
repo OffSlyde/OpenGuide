@@ -11,7 +11,7 @@ function validateHistory(history) {
     if (!isRecord(version) || !validId(version.id) ||
         typeof version.title !== "string" || version.title.trim().length < 1 || version.title.length > 120 ||
         typeof version.body !== "string" || version.body.length > 2_000_000 ||
-        !validTimestamp(version.savedAt) || ids.has(version.id)) return false;
+        version.savedAt === undefined || version.savedAt === null || !validTimestamp(version.savedAt) || ids.has(version.id)) return false;
     ids.add(version.id);
   }
   return true;
@@ -60,7 +60,7 @@ export function validateWorkspaceSyncPayload(body) {
   const deletionKeys = new Set();
   for (const deletion of body.deletions) {
     if (!isRecord(deletion) || !["project", "document"].includes(deletion.itemType) ||
-        !validId(deletion.itemId) || !validTimestamp(deletion.deletedAt)) {
+        !validId(deletion.itemId) || deletion.deletedAt === undefined || deletion.deletedAt === null || !validTimestamp(deletion.deletedAt)) {
       return { ok: false, code: "INVALID_WORKSPACE_DELETION" };
     }
     const key = deletion.itemType + ":" + deletion.itemId;

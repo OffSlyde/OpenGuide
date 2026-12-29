@@ -149,6 +149,10 @@ test("rejects insecure and credential-bearing source URLs", () => {
   for (const url of [
     "http://docs.example.test/maintenance",
     "https://user:password@docs.example.test/maintenance",
+    "https://localhost/maintenance",
+    "https://metadata.google.internal/computeMetadata/v1/",
+    "https://127.0.0.1/maintenance",
+    "https://[::1]/maintenance",
     "not-a-url"
   ]) {
     const source = structuredClone(MOCK_RESEARCH_FIXTURES[0]);

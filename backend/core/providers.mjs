@@ -3,6 +3,8 @@ const MAX_PROMPT_CHARS = 12000;
 const MAX_OUTPUT_TOKENS = 1200;
 const MAX_MESSAGES = 12;
 const MAX_MESSAGE_CHARS = 4000;
+const MODEL_REQUEST_TIMEOUT_MS = 15000;
+const MAX_MODEL_RESPONSE_BYTES = 65536;
 
 function validateRequest(request) {
   if (!request || typeof request !== "object") throw new TypeError("INVALID_PROVIDER_REQUEST");
@@ -61,9 +63,20 @@ export function createOpenAiCompatibleProvider({baseUrl,model,apiKey,fetchImpl=f
   return Object.freeze({id:"openai-compatible",model,async generateText(request){
     const input=validateRequest(request),headers={"Content-Type":"application/json"};
     if(apiKey)headers.Authorization="Bearer "+apiKey;
-    const response=await fetchImpl(url,{method:"POST",headers,body:JSON.stringify({model,messages:input.messages,max_tokens:input.maxTokens,temperature:input.temperature}),redirect:"error",cache:"no-store"});
+    const response=await fetchImpl(url,{method:"POST",headers,body:JSON.stringify({model,messages:input.messages,max_tokens:input.maxTokens,temperature:input.temperature}),redirect:"error",cache:"no-store",signal:AbortSignal.timeout(MODEL_REQUEST_TIMEOUT_MS)});
     if(!response?.ok)throw new Error("MODEL_PROVIDER_HTTP_"+(response?.status||"ERROR"));
-    const result=await response.json();
+    const declaredLength=Number(response.headers?.get?.("content-length"));
+    if(Number.isFinite(declaredLength)&&declaredLength>MAX_MODEL_RESPONSE_BYTES)throw new Error("MODEL_PROVIDER_RESPONSE_TOO_LARGE");
+    let result;
+    if(typeof response.text==="function"){
+      const body=await response.text();
+      if(typeof body!=="string"||body.length>MAX_MODEL_RESPONSE_BYTES)throw new Error("MODEL_PROVIDER_RESPONSE_TOO_LARGE");
+      try{result=JSON.parse(body);}catch{throw new Error("MODEL_PROVIDER_INVALID_JSON");}
+    }else if(typeof response.json==="function"){
+      result=await response.json();
+    }else{
+      throw new Error("MODEL_PROVIDER_INVALID_RESPONSE");
+    }
     return {text:normalizeText(result?.choices?.[0]?.message?.content),provider:"openai-compatible",model};
   }});
 }

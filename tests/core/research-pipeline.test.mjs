@@ -142,3 +142,19 @@ test("report validation rejects duplicate claim identifiers", async () => {
   tampered.claims.push(structuredClone(tampered.claims[0]));
   assert.deepEqual(validateResearchReport(tampered), { ok: false, code: "DUPLICATE_CLAIM_ID" });
 });
+
+
+test("rejects insecure and credential-bearing source URLs", async () => {
+  for (const url of [
+    "http://docs.example.test/maintenance",
+    "https://user:password@docs.example.test/maintenance",
+    "not-a-url"
+  ]) {
+    const source = structuredClone(MOCK_RESEARCH_FIXTURES[0]);
+    source.url = url;
+    const result = await buildResearchReport(
+      question(), createMockResearchProvider({ sources: [source] }), { now: NOW }
+    ).catch(error => ({ thrown: error.message }));
+    assert.equal(result.thrown, "INVALID_SOURCE_RECORD");
+  }
+});

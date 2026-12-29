@@ -656,6 +656,10 @@ test("un projet accueille un document et la sauvegarde exporte leur relation", a
   expect(localState.documents[0].projectId).toBe(projectId);
   expect(localState.documents[0].projectName).toBe("Dossier atelier");
 
+  if ((page.viewportSize()?.width || 0) <= 760) {
+    await page.locator("#mobile-menu").click();
+    await expect(page.locator("#sidebar")).toHaveClass(/open/);
+  }
   await page.locator('[data-view="settings"]').click();
   const downloadPromise = page.waitForEvent("download");
   await page.locator("#export-backup").click();

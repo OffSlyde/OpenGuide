@@ -249,3 +249,28 @@ test("rejects non-array provider results and keeps the configured source bound",
   }, { now: NOW });
   assert.deepEqual(excess, { ok: false, code: "INVALID_PROVIDER_SOURCES" });
 });
+
+
+test("report validation rejects a supported claim that hides differing evidence values", async () => {
+  const result = await buildResearchReport(
+    question(), createMockResearchProvider({ sources: MOCK_RESEARCH_FIXTURES.slice(0, 2) }), { now: NOW }
+  );
+  const tampered = structuredClone(result.report);
+  tampered.claims[0].status = "supported";
+  assert.deepEqual(
+    validateResearchReport(tampered),
+    { ok: false, code: "INCONSISTENT_RESEARCH_CLAIM_STATUS" }
+  );
+});
+
+test("report validation rejects a conflict label when all evidence values agree", async () => {
+  const result = await buildResearchReport(
+    question(), createMockResearchProvider({ sources: [MOCK_RESEARCH_FIXTURES[0]] }), { now: NOW }
+  );
+  const tampered = structuredClone(result.report);
+  tampered.claims[0].status = "conflicting";
+  assert.deepEqual(
+    validateResearchReport(tampered),
+    { ok: false, code: "INCONSISTENT_RESEARCH_CLAIM_STATUS" }
+  );
+});

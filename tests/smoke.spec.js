@@ -428,3 +428,45 @@ test("une sauvegarde valide ajoute les nouveaux éléments sans écraser les él
   expect(state.documents.find(item => item.id === "existing-document").body).toBe("Version locale conservée.");
   expect(state.documents.find(item => item.id === "new-document").body).toBe("Contenu importé.");
 });
+
+
+test("une sauvegarde avec des dates invalides ou des références orphelines est rejetée", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("openguide.projects.v1", JSON.stringify([{ id: "safe-project", name: "Projet conservé", description: "" }]));
+    localStorage.setItem("openguide.documents.v1", JSON.stringify([{ id: "safe-document", title: "Document conservé", body: "Données intactes." }]));
+  });
+  await page.route("**/api/**", async route => {
+    const origin = route.request().headers().origin || "http://127.0.0.1:4173";
+    const headers = { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Credentials": "true", "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", "Content-Type": "application/json", "Vary": "Origin" };
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    return route.fulfill({ status: 401, headers, body: JSON.stringify({ error: "Connexion requise." }) });
+  });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const invalidBackups = [
+    {
+      format: "openguide-workspace-backup", version: 2,
+      projects: [{ id: "bad-date", name: "Projet date invalide", description: "", createdAt: "pas-une-date" }],
+      documents: [], deletions: []
+    },
+    {
+      format: "openguide-workspace-backup", version: 2,
+      projects: [],
+      documents: [{ id: "orphan-document", title: "Document orphelin", body: "Texte", projectId: "missing-project" }],
+      deletions: []
+    }
+  ];
+  for (const [index, backup] of invalidBackups.entries()) {
+    await page.locator("#import-backup").setInputFiles({
+      name: `sauvegarde-invalide-${index}.json`,
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(backup))
+    });
+    await expect(page.locator("#backup-status")).toContainText(index === 0 ? "incomplets ou invalides" : "projet absent");
+  }
+  const state = await page.evaluate(() => ({
+    projects: JSON.parse(localStorage.getItem("openguide.projects.v1") || "[]"),
+    documents: JSON.parse(localStorage.getItem("openguide.documents.v1") || "[]")
+  }));
+  expect(state.projects).toEqual([{ id: "safe-project", name: "Projet conservé", description: "" }]);
+  expect(state.documents[0].body).toBe("Données intactes.");
+});

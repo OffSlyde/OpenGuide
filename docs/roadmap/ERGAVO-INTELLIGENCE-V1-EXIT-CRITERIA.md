@@ -61,7 +61,7 @@ La V1 doit être réellement utile sur iPhone et desktop. Elle ne doit pas être
 - E. Faire les tests automatisés complets, corriger les défauts, déployer la Preview finale.
 - F. Prévenir l'utilisateur que la V1 est prête ; ne demander aucun test avant cette étape.
 
-## État vérifié au 29 décembre 2026
+## État vérifié au 29 décembre 2026 — actualisation après CI #579
 
 ### Socle confirmé sur la branche de travail
 
@@ -70,15 +70,16 @@ La V1 doit être réellement utile sur iPhone et desktop. Elle ne doit pas être
 - Le contrat de fournisseur IA est désormais indépendant du fournisseur. Les adaptateurs Cloudflare AI et OpenAI-compatible sont présents ; ce dernier conserve les rôles système, utilisateur et assistant dans les conversations multi-tours.
 - La configuration du fournisseur est explicite et échoue de manière fermée si elle est invalide. Aucun endpoint IA n'est configuré dans la Preview.
 - La recherche documentaire possède un pipeline de validation des sources et des preuves, avec détection des contradictions, des dates futures et des éléments périmés. Les tests utilisent des fournisseurs simulés ; aucun fournisseur de recherche en ligne n'est activé.
-- Le commit `673c09edd0dfadc6fee72035170667379da95d2d` a passé les tests du moteur de missions et les tests navigateur desktop/mobile sur GitHub Actions.
-- Le déploiement isolé `ergavo-preview` a réussi sur ce même commit. Il utilise la base D1 de test `openguide-migrations-test-20261224`, les limites de requêtes de Preview et aucun binding Workers AI, aucun secret de modèle et aucun fournisseur de recherche.
+- Le commit `e6f654e30c269a846e44b6610cafaa03d5b7f38e` est le dernier commit vérifié dans cette actualisation.
+- GitHub Actions #579 a réussi sur ce commit : tests du moteur, tests navigateur desktop/mobile et déploiement isolé `ergavo-preview`.
+- Le fournisseur OpenAI-compatible applique désormais un délai de requête de 15 secondes et une limite de réponse de 64 Kio ; les tests couvrent les réponses trop volumineuses et le JSON malformé. Il utilise la base D1 de test `openguide-migrations-test-20261224`, les limites de requêtes de Preview et aucun binding Workers AI, aucun secret de modèle et aucun fournisseur de recherche.
 - La PR #62 reste ouverte, en brouillon et non fusionnée.
 
 ### Blocages restants avant la V1 testable
 
 - Aucun modèle IA n'est sélectionné ni activé dans l'environnement de test. L'assistant en langage naturel ne peut donc pas encore être déclaré opérationnel de bout en bout.
 - Aucun fournisseur de recherche documentaire en ligne n'est configuré ; le pipeline ne peut pour l'instant être validé qu'avec des fixtures simulées.
-- Les critères complets de création, lecture, modification, sauvegarde et export des documents doivent encore être vérifiés ensemble.
-- Les parcours métier de bout en bout, les essais négatifs et la liste finale des limites doivent encore être consolidés sur un commit de livraison unique.
+- Le parcours Documents possède déjà création, lecture, modification, historique local, synchronisation D1 par compte, import de TXT/Markdown/PDF/DOCX, export texte, impression et sauvegarde/restauration JSON de l’espace. Ces fonctions existent dans l’interface et le Worker ; leur validation complète de bout en bout et la restauration multi-appareil restent à consolider.
+- Les missions et l’espace documentaire disposent de tests unitaires / navigateur ciblés, mais les parcours métier complets, les essais négatifs de bout en bout et la liste finale des limites doivent encore être consolidés sur un commit de livraison unique.
 
 **Conclusion : la V1 n'est pas encore prête à être testée.** Le prochain travail doit rester sans dépense : consolider les intégrations et les critères de vérification, puis présenter les options de fournisseur uniquement lorsqu'une solution réellement à coût nul et compatible avec la stratégie d'indépendance peut être démontrée. Aucun service, secret, quota payant ou déploiement de production ne sera activé sans accord explicite.

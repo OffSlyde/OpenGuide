@@ -85,6 +85,13 @@ export function validateResearchReport(value) {
           (item.publishedAt !== null && !validIsoDate(item.publishedAt)) ||
           item.publishedAt !== source.publishedAt) return fail("INVALID_RESEARCH_CLAIM_EVIDENCE");
     }
+    // A report must not label materially different evidence values as simply supported,
+    // nor claim a conflict when every cited source gives the same value.
+    const evidenceValues = new Set(claim.evidence.map(item => item.value));
+    if ((claim.status === "conflicting" && evidenceValues.size < 2) ||
+        (claim.status === "supported" && evidenceValues.size > 1)) {
+      return fail("INCONSISTENT_RESEARCH_CLAIM_STATUS");
+    }
   }
   const statusOrder = ["conflicting", "outdated", "requires_expert_review", "partially_supported", "supported", "not_found"];
   const expectedStatus = value.claims.length

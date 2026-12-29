@@ -1210,14 +1210,23 @@ document.addEventListener("DOMContentLoaded", () => {
     localStorage.setItem(WORKSPACE_OWNER_KEY,user.id);
     renderProjects();renderDocuments();
     cloudReady=true;
-    await syncWorkspace();
+    let syncConflict=false;
+    try{await syncWorkspace();}
+    catch(error){
+      if(error.status!==409)throw error;
+      syncConflict=true;
+      const backupSaved=preserveWorkspaceAfterConflict();
+      notify(backupSaved
+        ?"Conflit de synchronisation : une copie locale de sécurité a été conservée. Ne rechargez pas la page. Téléchargez une sauvegarde depuis Paramètres avant toute reconnexion."
+        :"Conflit de synchronisation : vos données restent sur cet appareil, mais la copie de sécurité automatique n’a pas pu être créée. Ne rechargez pas la page.");
+    }
     navigate("overview");
     setMobileMenuOpen(false);
     authGate.hidden=true;
     await loadOrganization();
     await loadSnapshots();
     await refreshAssistantCapability();
-    notify("Espace synchronisé. Vous êtes connecté.");
+    if(!syncConflict)notify("Espace synchronisé. Vous êtes connecté.");
   }
   authForm?.addEventListener("submit",async event=>{
     event.preventDefault();

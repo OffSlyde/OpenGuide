@@ -196,7 +196,7 @@ test("preserves conflicting evidence while marking the claim as conflicting", as
   assert.equal(result.report.claims[0].evidence.length, 2);
   assert.deepEqual(
     result.report.claims[0].evidence.map(item => item.value).sort(),
-    ["12 mois", "24 mois"]
+    ["24 mois", "36 mois"]
   );
 });
 

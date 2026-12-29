@@ -69,3 +69,13 @@ test("rejects invalid revision and non-object payloads", () => {
   invalidRevision.baseRevision = -1;
   assert.equal(validateWorkspaceSyncPayload(invalidRevision).code, "INVALID_WORKSPACE_PAYLOAD");
 });
+
+test("rejects workspace history and deletion markers without required timestamps", () => {
+  const missingHistoryTimestamp = validPayload();
+  delete missingHistoryTimestamp.documents[0].history[0].savedAt;
+  assert.equal(validateWorkspaceSyncPayload(missingHistoryTimestamp).code, "INVALID_WORKSPACE_DOCUMENT");
+
+  const missingDeletionTimestamp = validPayload();
+  delete missingDeletionTimestamp.deletions[0].deletedAt;
+  assert.equal(validateWorkspaceSyncPayload(missingDeletionTimestamp).code, "INVALID_WORKSPACE_DELETION");
+});

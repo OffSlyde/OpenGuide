@@ -185,3 +185,28 @@ test("report validation rejects claims without any supporting evidence", async (
     { ok: false, code: "INVALID_RESEARCH_CLAIM" }
   );
 });
+
+
+test("preserves conflicting evidence while marking the claim as conflicting", async () => {
+  const result = await buildResearchReport(
+    question(), createMockResearchProvider({ sources: MOCK_RESEARCH_FIXTURES.slice(0, 2) }), { now: NOW }
+  );
+  assert.equal(result.ok, true);
+  assert.equal(result.report.claims[0].status, "conflicting");
+  assert.equal(result.report.claims[0].evidence.length, 2);
+  assert.deepEqual(
+    result.report.claims[0].evidence.map(item => item.value).sort(),
+    ["12 mois", "24 mois"]
+  );
+});
+
+test("preserves stale evidence in the report while marking it outdated", async () => {
+  const source = structuredClone(MOCK_RESEARCH_FIXTURES[0]);
+  source.publishedAt = "2020-01-01T00:00:00.000Z";
+  const result = await buildResearchReport(
+    question(), createMockResearchProvider({ sources: [source] }), { now: NOW, freshnessDays: 365 }
+  );
+  assert.equal(result.ok, true);
+  assert.equal(result.report.claims[0].status, "outdated");
+  assert.equal(result.report.claims[0].evidence.length, 1);
+});

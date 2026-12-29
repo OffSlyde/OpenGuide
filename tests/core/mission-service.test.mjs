@@ -226,3 +226,56 @@ test("recovery claim event is handled inside the recovery failure boundary", asy
   assert.ok(claimEvent > recoveryTry && claimEvent < recoveryCatch);
   assert.match(source, /if \(!claimedEvent\.meta\?\.changes\) throw new Error\("MISSION_LEASE_LOST"\)/);
 });
+
+test("secretariat correspondence runs end-to-end, persists a verified draft and never sends it", async () => {
+  const db = new FakeD1();
+  const task = "Prépare un e-mail au service facturation pour demander un duplicata de facture.";
+  const input = {
+    senderName: "Camille Martin",
+    recipientName: "Service facturation",
+    purpose: "Demande de duplicata de facture",
+    context: "La facture originale a été égarée.",
+    requestedAction: "Merci de transmettre une copie.",
+    tone: "formal"
+  };
+  const plan = {
+    version: 1,
+    objective: "Préparer un e-mail de demande de duplicata",
+    strategy: "Rédiger un brouillon à partir des seuls faits fournis, puis le recomposer pour vérification.",
+    steps: [{
+      id: "step-1",
+      order: 1,
+      toolId: "secretariat.correspondence.draft",
+      input,
+      expectedOutput: {
+        documentType: "string",
+        status: "string",
+        subject: "string",
+        body: "string",
+        missingFields: "array",
+        warnings: "array",
+        requiresHumanReview: "boolean",
+        externalActionPerformed: "boolean"
+      },
+      verification: "Recomposer le brouillon depuis les faits fournis et comparer exactement."
+    }]
+  };
+
+  const result = await createMissionFromTask(
+    { DB: db }, "user-1", task, "secretariat-e2e", providerFor(plan)
+  );
+
+  assert.equal(result.ok, true);
+  assert.equal(result.mission.status, "completed");
+  assert.equal(result.mission.verification.passed, true);
+  assert.equal(result.mission.steps.length, 1);
+  assert.equal(result.mission.steps[0].status, "completed");
+  assert.equal(result.mission.steps[0].verification.passed, true);
+  assert.equal(result.mission.result.status, "draft");
+  assert.equal(result.mission.result.requiresHumanReview, true);
+  assert.equal(result.mission.result.externalActionPerformed, false);
+  assert.match(result.mission.result.body, /La facture originale a été égarée/);
+  assert.equal(db.missions.length, 1);
+  assert.equal(db.steps.length, 1);
+  assert.ok(db.events.some(event => event.event_type === "mission_verified"));
+});

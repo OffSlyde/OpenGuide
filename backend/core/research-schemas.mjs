@@ -6,8 +6,15 @@ const isRecord = value => Boolean(value) && typeof value === "object" && !Array.
 const exactKeys = (value, keys) => Object.keys(value).length === keys.length && Object.keys(value).every(key => keys.includes(key));
 const validIsoDate = value => typeof value === "string" && Number.isFinite(Date.parse(value)) && /^\\d{4}-\\d{2}-\\d{2}T/.test(value);
 const validText = (value, max = MAX_TEXT) => typeof value === "string" && value.trim().length > 0 && value.length <= max;
-const validHttpsUrl = value => typeof value === "string" && value.length <= 2000 &&
-  /^https:\\/\\/[a-z0-9.-]+(?::\\d+)?\\//i.test(value);
+const validHttpsUrl = value => {
+  if (typeof value !== "string" || value.length > 2000) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && Boolean(url.hostname) && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+};
 
 export function validateResearchQuestion(value) {
   if (!isRecord(value) || !exactKeys(value, ["version", "text", "metier", "scope", "maxSources"])) return fail("INVALID_RESEARCH_QUESTION");

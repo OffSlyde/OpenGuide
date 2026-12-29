@@ -144,7 +144,7 @@ test("report validation rejects duplicate claim identifiers", async () => {
 });
 
 
-test("rejects insecure and credential-bearing source URLs", async () => {
+test("rejects insecure and credential-bearing source URLs", () => {
   for (const url of [
     "http://docs.example.test/maintenance",
     "https://user:password@docs.example.test/maintenance",
@@ -152,9 +152,9 @@ test("rejects insecure and credential-bearing source URLs", async () => {
   ]) {
     const source = structuredClone(MOCK_RESEARCH_FIXTURES[0]);
     source.url = url;
-    const result = await buildResearchReport(
-      question(), createMockResearchProvider({ sources: [source] }), { now: NOW }
-    ).catch(error => ({ thrown: error.message }));
-    assert.equal(result.thrown, "INVALID_SOURCE_RECORD");
+    assert.throws(
+      () => createMockResearchProvider({ sources: [source] }),
+      /INVALID_SOURCE_RECORD/
+    );
   }
 });

@@ -86,10 +86,12 @@ export function createConfiguredTextProvider(env) {
   // are explicit deployment decisions, kept separate from the provider contract.
   const configured=typeof env?.MODEL_PROVIDER==="string"?env.MODEL_PROVIDER.trim().toLowerCase():"";
   if(!configured)return null;
+  if(configured!=="cloudflare-ai"&&configured!=="openai-compatible") {
+    throw new TypeError("UNSUPPORTED_MODEL_PROVIDER");
+  }
   if(typeof env.MODEL_NAME!=="string"||!env.MODEL_NAME.trim()||env.MODEL_NAME.length>160) {
     throw new TypeError("MODEL_NAME_REQUIRED");
   }
   if(configured==="cloudflare-ai")return createCloudflareAiProvider(env,{model:env.MODEL_NAME});
-  if(configured==="openai-compatible")return createOpenAiCompatibleProvider({baseUrl:env.MODEL_BASE_URL,model:env.MODEL_NAME,apiKey:env.MODEL_API_KEY});
-  throw new TypeError("UNSUPPORTED_MODEL_PROVIDER");
+  return createOpenAiCompatibleProvider({baseUrl:env.MODEL_BASE_URL,model:env.MODEL_NAME,apiKey:env.MODEL_API_KEY});
 }

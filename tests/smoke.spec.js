@@ -391,3 +391,40 @@ test("une sauvegarde avec des identifiants en double est rejetée sans modifier 
   expect(state.projects).toEqual([{ id: "existing-project", name: "Projet existant", description: "" }]);
   expect(state.documents[0].body).toBe("Contenu intact.");
 });
+
+
+test("une sauvegarde valide ajoute les nouveaux éléments sans écraser les éléments existants", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("openguide.projects.v1", JSON.stringify([{ id: "existing-project", name: "Projet existant", description: "" }]));
+    localStorage.setItem("openguide.documents.v1", JSON.stringify([{ id: "existing-document", title: "Document existant", body: "Version locale conservée." }]));
+  });
+  await page.route("**/api/**", async route => {
+    const origin = route.request().headers().origin || "http://127.0.0.1:4173";
+    const headers = { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Credentials": "true", "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", "Content-Type": "application/json", "Vary": "Origin" };
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    return route.fulfill({ status: 401, headers, body: JSON.stringify({ error: "Connexion requise." }) });
+  });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  page.on("dialog", dialog => dialog.accept());
+  const validBackup = {
+    format: "openguide-workspace-backup",
+    version: 2,
+    createdAt: new Date().toISOString(),
+    projects: [{ id: "new-project", name: "Nouveau projet", description: "Import de test" }],
+    documents: [{ id: "new-document", title: "Nouveau document", body: "Contenu importé.", projectId: "new-project" }],
+    deletions: []
+  };
+  await page.locator("#import-backup").setInputFiles({
+    name: "sauvegarde-valide.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(validBackup))
+  });
+  await expect(page.locator("#backup-status")).toContainText("Import terminé");
+  const state = await page.evaluate(() => ({
+    projects: JSON.parse(localStorage.getItem("openguide.projects.v1") || "[]"),
+    documents: JSON.parse(localStorage.getItem("openguide.documents.v1") || "[]")
+  }));
+  expect(state.projects.map(item => item.id)).toEqual(["existing-project", "new-project"]);
+  expect(state.documents.find(item => item.id === "existing-document").body).toBe("Version locale conservée.");
+  expect(state.documents.find(item => item.id === "new-document").body).toBe("Contenu importé.");
+});

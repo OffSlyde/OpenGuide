@@ -119,3 +119,12 @@ Estimation provisoire : environ 3 à 5 semaines de travail effectif avant une V1
 - Commits de cette évolution : `acd7defcb4ebfdcf406067254ec725602e5be568` et `7c59b953a6ac2105ee717d375f23192399fb4dc6`.
 - Les workflows GitHub Actions #597 (push) et #598 (pull request) ont démarré ; au dernier contrôle, les deux installaient encore Chromium et WebKit. Aucun résultat de tests n'est donc revendiqué.
 - Aucun modèle, binding, secret, quota payant ou déploiement de production n'a été activé. La V1 reste non prête à tester.
+
+
+### Correction des tests après sélection explicite du fournisseur — 29 décembre 2026
+- Le premier workflow #597 a révélé que le harnais de tests Worker fournissait un binding IA simulé sans déclarer explicitement le fournisseur et le modèle ; les tests de missions échouaient donc volontairement avec un fournisseur inactif. Ce n'était pas un échec du modèle, qui n'est pas activé en production.
+- Le validateur de configuration vérifie désormais d'abord l'identifiant du fournisseur, afin de conserver l'erreur `UNSUPPORTED_MODEL_PROVIDER` pour une valeur inconnue même si le nom du modèle manque.
+- Le harnais Worker déclare maintenant explicitement un fournisseur et un modèle de test ; les tests qui vérifient l'absence de fournisseur suppriment aussi ces deux variables.
+- Commits correctifs : `ffebc5e57cc1f3f13eec08d13939cfbcc914cf62`, `56c5f6f1cfdff0375ca68946583b4d68271a4e5e`, `44d630dec6bef25d7841f56aeb40e57ee5f69e79`.
+- La relance CI sur le dernier commit n'est pas encore visible dans GitHub Actions au moment de cette actualisation ; aucune réussite n'est revendiquée.
+- Aucun fournisseur réel, modèle, secret, quota payant ou déploiement de production n'a été activé.

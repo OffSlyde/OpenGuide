@@ -82,10 +82,14 @@ export function createOpenAiCompatibleProvider({baseUrl,model,apiKey,fetchImpl=f
 }
 /** No provider is activated unless it is explicitly configured or an existing AI binding is present. */
 export function createConfiguredTextProvider(env) {
+  // A binding alone must never activate a model. Provider and model selection
+  // are explicit deployment decisions, kept separate from the provider contract.
   const configured=typeof env?.MODEL_PROVIDER==="string"?env.MODEL_PROVIDER.trim().toLowerCase():"";
-  const providerId=configured||(env?.AI&&typeof env.AI.run==="function"?"cloudflare-ai":"");
-  if(!providerId)return null;
-  if(providerId==="cloudflare-ai")return createCloudflareAiProvider(env,{model:env.MODEL_NAME||DEFAULT_CLOUDFLARE_MODEL});
-  if(providerId==="openai-compatible")return createOpenAiCompatibleProvider({baseUrl:env.MODEL_BASE_URL,model:env.MODEL_NAME,apiKey:env.MODEL_API_KEY});
+  if(!configured)return null;
+  if(typeof env.MODEL_NAME!=="string"||!env.MODEL_NAME.trim()||env.MODEL_NAME.length>160) {
+    throw new TypeError("MODEL_NAME_REQUIRED");
+  }
+  if(configured==="cloudflare-ai")return createCloudflareAiProvider(env,{model:env.MODEL_NAME});
+  if(configured==="openai-compatible")return createOpenAiCompatibleProvider({baseUrl:env.MODEL_BASE_URL,model:env.MODEL_NAME,apiKey:env.MODEL_API_KEY});
   throw new TypeError("UNSUPPORTED_MODEL_PROVIDER");
 }

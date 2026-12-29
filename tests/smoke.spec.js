@@ -354,3 +354,40 @@ test("un conflit de synchronisation conserve une copie locale de sécurité", as
   expect(state.documents[0].body).toBe("Contenu local à préserver.");
   await expect(page.locator("#toast")).toContainText("Ne rechargez pas la page");
 });
+
+
+test("une sauvegarde avec des identifiants en double est rejetée sans modifier l’espace local", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("openguide.projects.v1", JSON.stringify([{ id: "existing-project", name: "Projet existant", description: "" }]));
+    localStorage.setItem("openguide.documents.v1", JSON.stringify([{ id: "existing-document", title: "Document existant", body: "Contenu intact." }]));
+  });
+  await page.route("**/api/**", async route => {
+    const origin = route.request().headers().origin || "http://127.0.0.1:4173";
+    const headers = { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Credentials": "true", "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", "Content-Type": "application/json", "Vary": "Origin" };
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    return route.fulfill({ status: 401, headers, body: JSON.stringify({ error: "Connexion requise." }) });
+  });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const invalidBackup = {
+    format: "openguide-workspace-backup",
+    version: 2,
+    projects: [
+      { id: "duplicate-project", name: "Projet A", description: "" },
+      { id: "duplicate-project", name: "Projet B", description: "" }
+    ],
+    documents: [],
+    deletions: []
+  };
+  await page.locator("#import-backup").setInputFiles({
+    name: "sauvegarde-invalide.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(invalidBackup))
+  });
+  await expect(page.locator("#backup-status")).toContainText("identifiants vides ou en double");
+  const state = await page.evaluate(() => ({
+    projects: JSON.parse(localStorage.getItem("openguide.projects.v1") || "[]"),
+    documents: JSON.parse(localStorage.getItem("openguide.documents.v1") || "[]")
+  }));
+  expect(state.projects).toEqual([{ id: "existing-project", name: "Projet existant", description: "" }]);
+  expect(state.documents[0].body).toBe("Contenu intact.");
+});

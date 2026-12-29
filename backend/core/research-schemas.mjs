@@ -68,7 +68,7 @@ export function validateResearchReport(value) {
   const claimIds = new Set();
   for (const claim of value.claims) {
     if (!isRecord(claim) || !validText(claim.id, 100) || !validText(claim.text, 500) ||
-        !statuses.has(claim.status) || !Array.isArray(claim.evidence)) return fail("INVALID_RESEARCH_CLAIM");
+        !statuses.has(claim.status) || !Array.isArray(claim.evidence) || claim.evidence.length < 1 || claim.evidence.length > MAX_SOURCES * MAX_EVIDENCE) return fail("INVALID_RESEARCH_CLAIM");
     if (claimIds.has(claim.id)) return fail("DUPLICATE_CLAIM_ID");
     claimIds.add(claim.id);
     for (const item of claim.evidence) {

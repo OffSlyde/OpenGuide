@@ -838,3 +838,21 @@ test("chat Worker forwards multi-turn history with native roles to the configure
     ]);
   } finally { db.close(); }
 });
+
+
+test("research Worker route rejects malformed idempotency keys before provider access", async () => {
+  const db = new SQLiteD1(), token = "session-research-invalid-key";
+  await addUser(db, "user-research-key", token);
+  const env = environment(db, () => { throw new Error("Research provider must not be called"); });
+  try {
+    const invalid = await worker.fetch(apiRequest("/api/missions/research", {
+      method: "POST",
+      token,
+      key: "invalid key with spaces",
+      body: { research: researchQuestion }
+    }), env);
+    assert.equal(invalid.status, 400);
+    assert.equal((await json(invalid)).error, "Clé d’idempotence invalide.");
+    assert.equal(db.raw.prepare("SELECT COUNT(*) AS count FROM missions").get().count, 0);
+  } finally { db.close(); }
+});

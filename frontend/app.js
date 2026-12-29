@@ -568,8 +568,16 @@ document.addEventListener("DOMContentLoaded", () => {
         if(!confirm("Restaurer cette version ? Le contenu actuel sera conservé dans l’historique avant restauration."))return;
         saveCurrentDocument(false);
         const current=documents.find(item=>item.id===activeId);
+        const history=Array.isArray(current.history)?current.history:[];
+        const outgoing={title:current.title||"Document sans titre",body:current.body||""};
+        if(outgoing.title!==version.title||outgoing.body!==version.body){
+          const latest=history[0];
+          if(!latest||latest.title!==outgoing.title||latest.body!==outgoing.body){
+            history.unshift({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),...outgoing,savedAt:current.updatedAt||Date.now()});
+          }
+        }
         current.title=version.title;current.body=version.body;current.updatedAt=Date.now();
-        current.history=(current.history||[]).filter(v=>v.id!==version.id);
+        current.history=history.filter(v=>v.id!==version.id).slice(0,20);
         persistDocuments();renderDocuments();openDocument(current.id);historyPanel.hidden=false;renderVersionHistory();notify("Ancienne version restaurée.");
       });
       item.append(info,restore);historyList.appendChild(item);

@@ -70,7 +70,7 @@ export function createOpenAiCompatibleProvider({baseUrl,model,apiKey,fetchImpl=f
     let result;
     if(typeof response.text==="function"){
       const body=await response.text();
-      if(typeof body!=="string"||body.length>MAX_MODEL_RESPONSE_BYTES)throw new Error("MODEL_PROVIDER_RESPONSE_TOO_LARGE");
+      if(typeof body!=="string"||new TextEncoder().encode(body).byteLength>MAX_MODEL_RESPONSE_BYTES)throw new Error("MODEL_PROVIDER_RESPONSE_TOO_LARGE");
       try{result=JSON.parse(body);}catch{throw new Error("MODEL_PROVIDER_INVALID_JSON");}
     }else if(typeof response.json==="function"){
       result=await response.json();

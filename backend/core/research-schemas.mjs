@@ -22,11 +22,6 @@ export function validateResearchQuestion(value) {
   if (!isRecord(value.scope) || Object.keys(value.scope).length > 8 ||
       Object.entries(value.scope).some(([key, item]) => !/^[a-zA-Z][a-zA-Z0-9_]{0,39}$/.test(key) || !validText(item, 120))) return fail("INVALID_RESEARCH_SCOPE");
   if (!Number.isInteger(value.maxSources) || value.maxSources < 1 || value.maxSources > MAX_SOURCES) return fail("INVALID_SOURCE_LIMIT");
-  const statusOrder = ["conflicting", "outdated", "requires_expert_review", "partially_supported", "supported", "not_found"];
-  const expectedStatus = value.claims.length
-    ? statusOrder.find(status => value.claims.some(claim => claim.status === status)) || "not_found"
-    : "not_found";
-  if (value.status !== expectedStatus) return fail("INCONSISTENT_RESEARCH_REPORT_STATUS");
   return { ok: true, value };
 }
 
@@ -84,5 +79,10 @@ export function validateResearchReport(value) {
           item.publishedAt !== source.publishedAt) return fail("INVALID_RESEARCH_CLAIM_EVIDENCE");
     }
   }
+  const statusOrder = ["conflicting", "outdated", "requires_expert_review", "partially_supported", "supported", "not_found"];
+  const expectedStatus = value.claims.length
+    ? statusOrder.find(status => value.claims.some(claim => claim.status === status)) || "not_found"
+    : "not_found";
+  if (value.status !== expectedStatus) return fail("INCONSISTENT_RESEARCH_REPORT_STATUS");
   return { ok: true, value };
 }

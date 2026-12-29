@@ -13,7 +13,7 @@ function scopeMatches(required, actual) {
 
 function classifyEvidence(items, requiredScope, now, freshnessDays) {
   const applicable = items.filter(item => scopeMatches(requiredScope, item.source.scope));
-  if (!applicable.length) return { status: "requires_expert_review", evidence: [] };
+  if (!applicable.length) return { status: "requires_expert_review", evidence: items.map(item => item.evidence) };
 
   // A provider must not be able to reuse one claim ID for different claim text.
   // Keep the evidence visible, but do not silently attach it to the first wording.

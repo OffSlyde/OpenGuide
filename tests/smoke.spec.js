@@ -620,6 +620,6 @@ test("l’import PDF extrait le texte des pages et conserve le document", async 
   await expect(page.locator("#document-title")).toHaveValue("diagnostic");
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("openguide.documents.v1") || "[]"));
   expect(saved).toHaveLength(1);
-  expect(saved[0].body).toContain("Page 1\\nDiagnostic initial");
-  expect(saved[0].body).toContain("Page 2\\nRésultat conforme");
+  expect(saved[0].body).toContain("Page 1\nDiagnostic initial");
+  expect(saved[0].body).toContain("Page 2\nRésultat conforme");
 });

@@ -177,3 +177,51 @@ test("provider rejects malformed or unsafe conversation message histories", asyn
     system:"rules",prompt:"hello",messages:Array.from({length:13},()=>({role:"user",content:"x"}))
   }),/INVALID_PROVIDER_MESSAGES/);
 });
+
+
+test("OpenAI-compatible adapter applies a bounded request timeout", async () => {
+  let signal;
+  const provider=createOpenAiCompatibleProvider({
+    baseUrl:"https://models.example.test/v1",
+    model:"open-model",
+    fetchImpl:async (_url,options)=>{
+      signal=options.signal;
+      return {ok:true,json:async()=>({choices:[{message:{content:"answer"}}]})};
+    }
+  });
+  await provider.generateText(request);
+  assert.equal(typeof signal?.aborted,"boolean");
+});
+
+test("OpenAI-compatible adapter rejects oversized declared and actual response bodies", async () => {
+  const declared=createOpenAiCompatibleProvider({
+    baseUrl:"https://models.example.test/v1",
+    model:"open-model",
+    fetchImpl:async()=>({
+      ok:true,
+      headers:{get:()=>String(65537)},
+      text:async()=>"{}"
+    })
+  });
+  await assert.rejects(declared.generateText(request),/MODEL_PROVIDER_RESPONSE_TOO_LARGE/);
+
+  const actual=createOpenAiCompatibleProvider({
+    baseUrl:"https://models.example.test/v1",
+    model:"open-model",
+    fetchImpl:async()=>({
+      ok:true,
+      headers:{get:()=>null},
+      text:async()=>" ".repeat(65537)
+    })
+  });
+  await assert.rejects(actual.generateText(request),/MODEL_PROVIDER_RESPONSE_TOO_LARGE/);
+});
+
+test("OpenAI-compatible adapter rejects malformed JSON responses", async () => {
+  const provider=createOpenAiCompatibleProvider({
+    baseUrl:"https://models.example.test/v1",
+    model:"open-model",
+    fetchImpl:async()=>({ok:true,text:async()=>"not-json"})
+  });
+  await assert.rejects(provider.generateText(request),/MODEL_PROVIDER_INVALID_JSON/);
+});

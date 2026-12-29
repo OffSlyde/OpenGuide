@@ -279,3 +279,51 @@ test("secretariat correspondence runs end-to-end, persists a verified draft and 
   assert.equal(db.steps.length, 1);
   assert.ok(db.events.some(event => event.event_type === "mission_verified"));
 });
+
+test("text analysis runs end-to-end, persists exact statistics and independently verifies them", async () => {
+  const db = new FakeD1();
+  const task = "Analyse ce texte : ERGAVO aide les professionnels. Les résultats doivent être vérifiés.";
+  const input = { text: "ERGAVO aide les professionnels. Les résultats doivent être vérifiés." };
+  const plan = {
+    version: 1,
+    objective: "Analyser un texte professionnel",
+    strategy: "Calculer localement les statistiques puis les recalculer indépendamment.",
+    steps: [{
+      id: "step-1",
+      order: 1,
+      toolId: "text.analyze",
+      input,
+      expectedOutput: {
+        words: "number",
+        characters: "number",
+        charactersWithoutWhitespace: "number",
+        sentences: "number",
+        paragraphs: "number",
+        readingTimeMinutes: "number"
+      },
+      verification: "Recalculer chaque statistique à partir du texte original et comparer exactement."
+    }]
+  };
+
+  const result = await createMissionFromTask(
+    { DB: db }, "user-1", task, "text-analysis-e2e", providerFor(plan)
+  );
+
+  assert.equal(result.ok, true);
+  assert.equal(result.mission.status, "completed");
+  assert.equal(result.mission.verification.passed, true);
+  assert.equal(result.mission.steps.length, 1);
+  assert.equal(result.mission.steps[0].status, "completed");
+  assert.equal(result.mission.steps[0].verification.passed, true);
+  assert.deepEqual(result.mission.result, {
+    words: 11,
+    characters: 69,
+    charactersWithoutWhitespace: 59,
+    sentences: 2,
+    paragraphs: 1,
+    readingTimeMinutes: 1
+  });
+  assert.equal(db.missions.length, 1);
+  assert.equal(db.steps.length, 1);
+  assert.ok(db.events.some(event => event.event_type === "mission_verified"));
+});

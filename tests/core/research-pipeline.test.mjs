@@ -158,3 +158,16 @@ test("rejects insecure and credential-bearing source URLs", () => {
     );
   }
 });
+
+
+test("report validation rejects an aggregate status that hides a conflicting claim", async () => {
+  const result = await buildResearchReport(
+    question(), createMockResearchProvider({ sources: MOCK_RESEARCH_FIXTURES.slice(0, 2) }), { now: NOW }
+  );
+  const tampered = structuredClone(result.report);
+  tampered.status = "supported";
+  assert.deepEqual(
+    validateResearchReport(tampered),
+    { ok: false, code: "INCONSISTENT_RESEARCH_REPORT_STATUS" }
+  );
+});

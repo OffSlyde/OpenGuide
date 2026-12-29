@@ -521,8 +521,7 @@ test("le cycle de vie d’un document couvre création, modification, historique
   const downloadPromise = page.waitForEvent("download");
   await page.locator("#export-document").click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toMatch(/^openguide-sauvegarde-.*\.json$/);
-  expect(download.suggestedFilename()).toMatch(/\.txt$/);
+  expect(download.suggestedFilename()).toMatch(/^Compte-rendu-final\.txt$/);
 
   page.on("dialog", dialog => dialog.accept());
   await page.locator("#version-history-list button").first().click();
@@ -664,7 +663,7 @@ test("un projet accueille un document et la sauvegarde exporte leur relation", a
   const downloadPromise = page.waitForEvent("download");
   await page.locator("#export-backup").click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toMatch(/^openguide-sauvegarde-.*\\.json$/);
+  expect(download.suggestedFilename()).toMatch(/^openguide-sauvegarde-.*\.json$/);
   const stream = await download.createReadStream();
   const chunks = [];
   for await (const chunk of stream) chunks.push(chunk);

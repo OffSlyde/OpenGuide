@@ -639,6 +639,7 @@ document.addEventListener("DOMContentLoaded", () => {
     localStorage.removeItem(DOC_KEY);
     localStorage.removeItem(PROJECT_KEY);
     localStorage.removeItem(DELETION_KEY);
+    localStorage.removeItem(WORKSPACE_CONFLICT_BACKUP_KEY);
     documents=[];
     projects=[];
     workspaceDeletions=[];
@@ -1131,11 +1132,23 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelector("#share-current-document")?.addEventListener("click",()=>{if(!activeId){document.querySelector("#common-post-status").textContent="Ouvre un document personnel avant de l’insérer.";return;}saveCurrentDocument(false);const d=documents.find(x=>x.id===activeId);document.querySelector("#common-post-title").value=d.title;document.querySelector("#common-post-body").value=d.body;document.querySelector("#common-post-status").textContent="Vérifie le contenu : il sera visible par toute l’entreprise.";});
   document.querySelector("#common-post-form")?.addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget;const b=e.currentTarget.querySelector("button.primary-button");b.disabled=true;try{await apiRequest("/organization/posts",{method:"POST",body:JSON.stringify({title:document.querySelector("#common-post-title").value,body:document.querySelector("#common-post-body").value})});form.reset();document.querySelector("#common-post-status").textContent="Publication partagée.";await loadOrganization();}catch(x){document.querySelector("#common-post-status").textContent=x.message;}finally{b.disabled=false;}});
 
+  const WORKSPACE_CONFLICT_BACKUP_KEY="ergavo.workspace.conflict-backup.v1";
+  function preserveWorkspaceAfterConflict(){
+    try{
+      const snapshot={ownerId:accountUser?.id||"",revision:workspaceRevision,createdAt:new Date().toISOString(),projects,documents,deletions:workspaceDeletions};
+      localStorage.setItem(WORKSPACE_CONFLICT_BACKUP_KEY,JSON.stringify(snapshot));
+      return true;
+    }catch{return false;}
+  }
   async function syncWorkspace(){
     if(!cloudReady||!accountUser)return;
     const payload={baseRevision:workspaceRevision,projects,documents:documents.map(d=>({id:d.id,projectId:d.projectId||"",title:d.title||"Document sans titre",body:d.body||"",history:Array.isArray(d.history)?d.history.slice(0,20):[],createdAt:d.createdAt||d.updatedAt,updatedAt:d.updatedAt||Date.now()})),deletions:workspaceDeletions};
     const result=await apiRequest("/workspace/sync",{method:"PUT",body:JSON.stringify(payload)});
     if(Number.isInteger(result.revision))workspaceRevision=result.revision;
+    try{
+      const snapshot=JSON.parse(localStorage.getItem(WORKSPACE_CONFLICT_BACKUP_KEY)||"null");
+      if(snapshot?.ownerId===accountUser.id)localStorage.removeItem(WORKSPACE_CONFLICT_BACKUP_KEY);
+    }catch{}
     return result;
   }
   function scheduleCloudSync(){
@@ -1144,7 +1157,19 @@ document.addEventListener("DOMContentLoaded", () => {
     cloudSyncTimer=setTimeout(async()=>{
       cloudSyncTimer=null;
       try{await syncWorkspace();if(editorStatus&&activeId){editorStatus.textContent="Synchronisé avec votre compte · "+new Intl.DateTimeFormat("fr-FR",{hour:"2-digit",minute:"2-digit"}).format(new Date());editorStatus.classList.remove("saving","save-error");editorStatus.classList.add("saved");}}
-      catch(error){if(editorStatus&&activeId){editorStatus.textContent=error.status===409?"Conflit de synchronisation · rechargez la page":"Synchronisation en échec · vos données restent sur cet appareil";editorStatus.classList.remove("saving","saved");editorStatus.classList.add("save-error");}notify(error.status===409?"Un autre appareil a modifié cet espace. Rechargez la page avant de continuer pour récupérer la dernière version.":"Synchronisation non effectuée : "+error.message);}
+      catch(error){
+        const isConflict=error.status===409;
+        const backupSaved=isConflict?preserveWorkspaceAfterConflict():false;
+        if(editorStatus&&activeId){
+          editorStatus.textContent=isConflict
+            ?(backupSaved?"Conflit détecté · copie locale de sécurité conservée":"Conflit détecté · données conservées sur cet appareil")
+            :"Synchronisation en échec · vos données restent sur cet appareil";
+          editorStatus.classList.remove("saving","saved");editorStatus.classList.add("save-error");
+        }
+        notify(isConflict
+          ?"Un autre appareil a modifié cet espace. Ne rechargez pas la page : vos données locales restent sur cet appareil. Téléchargez une sauvegarde depuis Paramètres avant toute reconnexion."
+          :"Synchronisation non effectuée : "+error.message);
+      }
     },1200);
   }
   async function activateAccount(user){

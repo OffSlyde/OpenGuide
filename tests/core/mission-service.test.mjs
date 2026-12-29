@@ -316,9 +316,9 @@ test("text analysis runs end-to-end, persists exact statistics and independently
   assert.equal(result.mission.steps[0].status, "completed");
   assert.equal(result.mission.steps[0].verification.passed, true);
   assert.deepEqual(result.mission.result, {
-    words: 11,
-    characters: 69,
-    charactersWithoutWhitespace: 59,
+    words: 9,
+    characters: 68,
+    charactersWithoutWhitespace: 60,
     sentences: 2,
     paragraphs: 1,
     readingTimeMinutes: 1

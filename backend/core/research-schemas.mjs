@@ -4,7 +4,7 @@ const MAX_EVIDENCE = 20;
 const fail = code => ({ ok: false, code });
 const isRecord = value => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const exactKeys = (value, keys) => Object.keys(value).length === keys.length && Object.keys(value).every(key => keys.includes(key));
-const validIsoDate = value => typeof value === "string" && Number.isFinite(Date.parse(value)) && value.length >= 20 && value[4] === "-" && value[7] === "-" && value[10] === "T" && (value.endsWith("Z") || /[+-]\\d{2}:\\d{2}$/.test(value));
+const validIsoDate = value => typeof value === "string" && Number.isFinite(Date.parse(value)) && value.length >= 20 && value[4] === "-" && value[7] === "-" && value[10] === "T";
 const validText = (value, max = MAX_TEXT) => typeof value === "string" && value.trim().length > 0 && value.length <= max;
 const validHttpsUrl = value => {
   if (typeof value !== "string" || value.length > 2000) return false;

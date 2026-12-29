@@ -108,3 +108,14 @@ Références de tarification et de disponibilité des modèles :
 
 ### Estimation de travail restante
 Estimation provisoire : environ 3 à 5 semaines de travail effectif avant une V1 testable, avec une incertitude élevée. Le délai dépend surtout de la validation du fournisseur gratuit, de son intégration réelle, de la consolidation des parcours métier et documentaires, puis d'une exécution complète des tests et d'une Preview finale. Si aucun fournisseur suffisamment capable n'est utilisable dans les limites gratuites, l'échéance devra être réévaluée plutôt que de contourner le budget de 0 €/mois.
+
+
+## Actualisation du 29 décembre 2026 — sélection explicite du fournisseur
+
+- Les adaptateurs IA restent derrière un contrat commun et indépendant du fournisseur.
+- Un binding Workers AI présent dans l'environnement ne déclenche désormais plus, à lui seul, l'activation d'un fournisseur.
+- La variable `MODEL_PROVIDER` doit être explicitement renseignée ; `MODEL_NAME` doit également être choisi explicitement. Il n'y a plus de modèle Cloudflare implicite par défaut dans la configuration du Worker.
+- Des tests couvrent l'absence d'activation implicite, l'obligation de nommer le modèle et la sélection explicite d'un modèle Cloudflare.
+- Commits de cette évolution : `acd7defcb4ebfdcf406067254ec725602e5be568` et `7c59b953a6ac2105ee717d375f23192399fb4dc6`.
+- Les workflows GitHub Actions #597 (push) et #598 (pull request) ont démarré ; au dernier contrôle, les deux installaient encore Chromium et WebKit. Aucun résultat de tests n'est donc revendiqué.
+- Aucun modèle, binding, secret, quota payant ou déploiement de production n'a été activé. La V1 reste non prête à tester.

@@ -62,9 +62,7 @@ test("marks future-dated evidence for expert review instead of treating it as cu
   const source = structuredClone(MOCK_RESEARCH_FIXTURES[0]);
   source.publishedAt = "2027-01-02T12:00:00.000Z";
   const result = await buildResearchReport(
-    question(),
-    createMockResearchProvider({ sources: [source] }),
-    { now: NOW }
+    question(), createMockResearchProvider({ sources: [source] }), { now: NOW }
   );
   assert.equal(result.ok, true);
   assert.equal(result.report.status, "requires_expert_review");
@@ -76,9 +74,7 @@ test("marks a future retrieval timestamp for expert review", async () => {
   const source = structuredClone(MOCK_RESEARCH_FIXTURES[0]);
   source.retrievedAt = "2027-01-02T12:00:00.000Z";
   const result = await buildResearchReport(
-    question(),
-    createMockResearchProvider({ sources: [source] }),
-    { now: NOW }
+    question(), createMockResearchProvider({ sources: [source] }), { now: NOW }
   );
   assert.equal(result.ok, true);
   assert.equal(result.report.status, "requires_expert_review");
@@ -104,6 +100,21 @@ test("rejects duplicate source identifiers and provider over-return", async () =
   assert.equal(duplicate.code, "DUPLICATE_SOURCE_ID");
   const excess = await buildResearchReport(question({ maxSources: 1 }), { async search() { return [source, MOCK_RESEARCH_FIXTURES[1]]; } }, { now: NOW });
   assert.equal(excess.code, "INVALID_PROVIDER_SOURCES");
+});
+
+test("requires expert review when one claim ID is reused for different claim wording", async () => {
+  const first = structuredClone(MOCK_RESEARCH_FIXTURES[0]);
+  const second = structuredClone(MOCK_RESEARCH_FIXTURES[1]);
+  second.id = "fixture-maintenance-c";
+  second.evidence[0].claim = "A different maintenance requirement is being asserted.";
+  const result = await buildResearchReport(
+    question(),
+    createMockResearchProvider({ sources: [first, second] }),
+    { now: NOW }
+  );
+  assert.equal(result.ok, true);
+  assert.equal(result.report.claims[0].status, "requires_expert_review");
+  assert.equal(result.report.status, "requires_expert_review");
 });
 
 test("provider cannot supply a malformed or untrusted source record", async () => {

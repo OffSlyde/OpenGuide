@@ -623,3 +623,48 @@ test("l’import PDF extrait le texte des pages et conserve le document", async 
   expect(saved[0].body).toContain("Page 1\nDiagnostic initial");
   expect(saved[0].body).toContain("Page 2\nRésultat conforme");
 });
+
+test("un projet accueille un document et la sauvegarde exporte leur relation", async ({ page }) => {
+  await openDocumentsWithMockedSession(page);
+  await page.locator('[data-view="projects"]').click();
+  await page.locator("#new-project").click();
+  await page.locator("#project-name").fill("Dossier atelier");
+  await page.locator("#project-description").fill("Suivi des interventions");
+  await page.locator("#project-form button[type=submit]").click();
+  const projectCard = page.locator("#project-grid .project-card").filter({ hasText: "Dossier atelier" });
+  await expect(projectCard).toBeVisible();
+  await projectCard.locator(".project-create").click();
+  await expect(page.locator("#document-title")).toHaveValue("Nouveau document");
+  await expect(page.locator("#document-project")).toHaveValue(/.+/);
+  const projectId = await page.locator("#document-project").inputValue();
+  await page.locator("#document-title").fill("Rapport atelier");
+  await page.locator("#document-body").fill("Contrôle terminé, pièces vérifiées.");
+  await page.locator("#save-document").click();
+  await expect(page.locator("#editor-status")).toContainText("Enregistré");
+
+  const localState = await page.evaluate(() => ({
+    projects: JSON.parse(localStorage.getItem("openguide.projects.v1") || "[]"),
+    documents: JSON.parse(localStorage.getItem("openguide.documents.v1") || "[]")
+  }));
+  expect(localState.projects).toHaveLength(1);
+  expect(localState.projects[0].name).toBe("Dossier atelier");
+  expect(localState.documents).toHaveLength(1);
+  expect(localState.documents[0].projectId).toBe(projectId);
+  expect(localState.documents[0].projectName).toBe("Dossier atelier");
+
+  await page.locator('[data-view="settings"]').click();
+  const downloadPromise = page.waitForEvent("download");
+  await page.locator("#export-backup").click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/^openguide-sauvegarde-.*\\.json$/);
+  const stream = await download.createReadStream();
+  const chunks = [];
+  for await (const chunk of stream) chunks.push(chunk);
+  const backup = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  expect(backup.format).toBe("openguide-workspace-backup");
+  expect(backup.version).toBe(2);
+  expect(backup.projects).toHaveLength(1);
+  expect(backup.documents).toHaveLength(1);
+  expect(backup.documents[0].projectId).toBe(backup.projects[0].id);
+  expect(backup.documents[0].body).toContain("Contrôle terminé");
+});

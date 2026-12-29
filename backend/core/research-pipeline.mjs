@@ -28,13 +28,17 @@ function classifyEvidence(items, requiredScope, now, freshnessDays) {
     (item.source.publishedAt && Date.parse(item.source.publishedAt) > now.getTime()) ||
     Date.parse(item.source.retrievedAt) > now.getTime()
   );
-  if (futureDated) return { status: "requires_expert_review", evidence: applicable.map(item => item.evidence) };
   const stale = applicable.some(item => item.source.publishedAt &&
     now.getTime() - Date.parse(item.source.publishedAt) > freshnessDays * DAY_MS);
-  if (stale) return { status: "outdated", evidence: applicable.map(item => item.evidence) };
   const values = new Set(applicable.map(item => item.evidence.value));
-  if (values.size > 1) return { status: "conflicting", evidence: applicable.map(item => item.evidence) };
-  return { status: "supported", evidence: applicable.map(item => item.evidence) };
+  const status = futureDated
+    ? "requires_expert_review"
+    : values.size > 1
+      ? "conflicting"
+      : stale
+        ? "outdated"
+        : "supported";
+  return { status, evidence: applicable.map(item => item.evidence) };
 }
 
 /**

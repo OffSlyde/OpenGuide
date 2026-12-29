@@ -520,9 +520,15 @@ test("le cycle de vie d’un document couvre création, modification, historique
   expect(download.suggestedFilename()).toContain("Compte-rendu-final");
   expect(download.suggestedFilename()).toMatch(/\.txt$/);
 
+  page.on("dialog", dialog => dialog.accept());
+  await page.locator("#version-history-list button").first().click();
+  await expect(page.locator("#document-title")).toHaveValue("Compte rendu initial");
+  await expect(page.locator("#document-body")).toHaveValue("Première version du document.");
+  await page.locator("#save-document").click();
+
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("openguide.documents.v1") || "[]"));
   expect(saved).toHaveLength(1);
-  expect(saved[0].title).toBe("Compte rendu final");
-  expect(saved[0].body).toBe("Version finale vérifiée.");
-  expect(saved[0].history[0].title).toBe("Compte rendu initial");
+  expect(saved[0].title).toBe("Compte rendu initial");
+  expect(saved[0].body).toBe("Première version du document.");
+  expect(saved[0].history.some(version => version.title === "Compte rendu final")).toBeTruthy();
 });

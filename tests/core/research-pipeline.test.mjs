@@ -214,3 +214,38 @@ test("preserves stale evidence in the report while marking it outdated", async (
   assert.equal(result.report.claims[0].status, "outdated");
   assert.equal(result.report.claims[0].evidence.length, 1);
 });
+
+test("maps research provider outages to a safe error without leaking provider details", async () => {
+  const result = await buildResearchReport(question(), {
+    async search() { throw new Error("private provider response with secret token"); }
+  }, { now: NOW });
+  assert.deepEqual(result, { ok: false, code: "RESEARCH_PROVIDER_FAILED" });
+  assert.equal(JSON.stringify(result).includes("secret token"), false);
+});
+
+test("rejects invalid freshness options before calling the provider", async () => {
+  let called = false;
+  const provider = { async search() { called = true; return []; } };
+  for (const options of [
+    { now: new Date("invalid") },
+    { freshnessDays: 0 },
+    { freshnessDays: 36501 },
+    { freshnessDays: 1.5 }
+  ]) {
+    const result = await buildResearchReport(question(), provider, { now: NOW, ...options });
+    assert.deepEqual(result, { ok: false, code: "INVALID_RESEARCH_OPTIONS" });
+  }
+  assert.equal(called, false);
+});
+
+test("rejects non-array provider results and keeps the configured source bound", async () => {
+  const malformed = await buildResearchReport(question(), {
+    async search() { return { sources: [MOCK_RESEARCH_FIXTURES[0]] }; }
+  }, { now: NOW });
+  assert.deepEqual(malformed, { ok: false, code: "INVALID_PROVIDER_SOURCES" });
+
+  const excess = await buildResearchReport(question({ maxSources: 1 }), {
+    async search() { return [MOCK_RESEARCH_FIXTURES[0], MOCK_RESEARCH_FIXTURES[1]]; }
+  }, { now: NOW });
+  assert.deepEqual(excess, { ok: false, code: "INVALID_PROVIDER_SOURCES" });
+});

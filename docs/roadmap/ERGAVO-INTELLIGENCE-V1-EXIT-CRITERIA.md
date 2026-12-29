@@ -83,3 +83,28 @@ La V1 doit être réellement utile sur iPhone et desktop. Elle ne doit pas être
 - Les missions et l’espace documentaire disposent de tests unitaires / navigateur ciblés, mais les parcours métier complets, les essais négatifs de bout en bout et la liste finale des limites doivent encore être consolidés sur un commit de livraison unique.
 
 **Conclusion : la V1 n'est pas encore prête à être testée.** Le prochain travail doit rester sans dépense : consolider les intégrations et les critères de vérification, puis présenter les options de fournisseur uniquement lorsqu'une solution réellement à coût nul et compatible avec la stratégie d'indépendance peut être démontrée. Aucun service, secret, quota payant ou déploiement de production ne sera activé sans accord explicite.
+
+
+## Actualisation du 29 décembre 2026 — contrôle après durcissement recherche
+
+### Dernier état de code
+- Le commit de branche est désormais `e9564ec7f9eb4ef192ab6f4a6ace4d2b2c69717a`.
+- Le validateur de rapports rejette maintenant une affirmation `supported` lorsque les valeurs de ses preuves divergent, ainsi qu'une affirmation `conflicting` lorsque toutes les valeurs citées sont identiques.
+- Deux tests de régression couvrent ces altérations de rapports.
+- La PR #62 est toujours ouverte, en brouillon et non fusionnée.
+- GitHub Actions #594 est en cours d'exécution sur le commit courant au moment du contrôle ; l'installation des navigateurs est en cours et les tests moteur/navigateur ne sont pas encore démarrés. Aucune réussite n'est revendiquée pour ce commit.
+
+### Piste de fournisseur IA à coût nul — non activée
+- La documentation Cloudflare consultée le 29 décembre 2026 indique une allocation Workers AI de 10 000 Neurons par jour sans frais.
+- Sur Workers Free, le dépassement de cette allocation bloque les opérations et nécessite de passer à Workers Paid ; le plan Workers Paid commence à 5 USD/mois. Certains modèles sont également réservés au plan payant.
+- Des modèles sont annoncés comme disponibles sur Workers Free, notamment `@cf/zai-org/glm-4.7-flash` et `@cf/google/gemma-4-26b-a4b-it`.
+- Cette piste est donc compatible en principe avec un essai strictement plafonné à 0 €/mois, à condition de rester sur Workers Free, de sélectionner un modèle effectivement gratuit et de bloquer tout dépassement. La qualité, la compatibilité avec les sorties structurées et le fonctionnement sur le compte Cloudflare du projet restent à vérifier.
+- Aucun binding, modèle, secret ou déploiement n'a été activé. Cette documentation n'autorise pas une activation automatique.
+
+Références de tarification et de disponibilité des modèles :
+- https://developers.cloudflare.com/workers-ai/platform/pricing/
+- https://developers.cloudflare.com/changelog/post/2026-07-28-models-require-workers-paid/
+- https://developers.cloudflare.com/workers/platform/pricing/
+
+### Estimation de travail restante
+Estimation provisoire : environ 3 à 5 semaines de travail effectif avant une V1 testable, avec une incertitude élevée. Le délai dépend surtout de la validation du fournisseur gratuit, de son intégration réelle, de la consolidation des parcours métier et documentaires, puis d'une exécution complète des tests et d'une Preview finale. Si aucun fournisseur suffisamment capable n'est utilisable dans les limites gratuites, l'échéance devra être réévaluée plutôt que de contourner le budget de 0 €/mois.

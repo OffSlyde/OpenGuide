@@ -810,3 +810,31 @@ test("natural-language secretariat mission creates and verifies a draft without 
     assert.equal(aiCalls,1);
   } finally { db.close(); }
 });
+
+test("chat Worker forwards multi-turn history with native roles to the configured provider", async () => {
+  const db=new SQLiteD1(),token="chat-native-roles-token";
+  await addUser(db,"chat-native-roles-user",token);
+  let captured;
+  const env=environment(db,async(_model,payload)=>{
+    captured=payload;
+    return {response:"Réponse de suivi"};
+  });
+  try {
+    const response=await worker.fetch(apiRequest("/api/chat",{
+      method:"POST",token,
+      body:{messages:[
+        {role:"user",content:"Bonjour"},
+        {role:"assistant",content:"Bonjour, comment aider ?"},
+        {role:"user",content:"Reprends notre échange"}
+      ]}
+    }),env);
+    assert.equal(response.status,200);
+    assert.equal((await json(response)).answer,"Réponse de suivi");
+    assert.deepEqual(captured.messages,[
+      {role:"system",content:"Tu es ERGAVO, un assistant numérique professionnel, utile, clair et honnête. Réponds dans la langue de l'utilisateur. N'invente pas de faits. Si tu ne sais pas, dis-le. Tu n'as pas accès au web ni aux comptes de l'utilisateur."},
+      {role:"user",content:"Bonjour"},
+      {role:"assistant",content:"Bonjour, comment aider ?"},
+      {role:"user",content:"Reprends notre échange"}
+    ]);
+  } finally { db.close(); }
+});

@@ -521,7 +521,7 @@ test("le cycle de vie d’un document couvre création, modification, historique
   const downloadPromise = page.waitForEvent("download");
   await page.locator("#export-document").click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toContain("Compte-rendu-final");
+  expect(download.suggestedFilename()).toMatch(/^openguide-sauvegarde-.*\.json$/);
   expect(download.suggestedFilename()).toMatch(/\.txt$/);
 
   page.on("dialog", dialog => dialog.accept());
@@ -626,6 +626,10 @@ test("l’import PDF extrait le texte des pages et conserve le document", async 
 
 test("un projet accueille un document et la sauvegarde exporte leur relation", async ({ page }) => {
   await openDocumentsWithMockedSession(page);
+  if ((page.viewportSize()?.width || 0) <= 760) {
+    await page.locator("#mobile-menu").click();
+    await expect(page.locator("#sidebar")).toHaveClass(/open/);
+  }
   await page.locator('[data-view="projects"]').click();
   await page.locator("#new-project").click();
   await page.locator("#project-name").fill("Dossier atelier");

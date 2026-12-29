@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildResearchReport } from "../../backend/core/research-pipeline.mjs";
+import { validateResearchReport } from "../../backend/core/research-schemas.mjs";
 import { createMockResearchProvider, MOCK_RESEARCH_FIXTURES } from "../../backend/core/research-provider.mjs";
 
 const NOW = new Date("2026-01-02T12:00:00.000Z");
@@ -121,4 +122,23 @@ test("provider cannot supply a malformed or untrusted source record", async () =
   const result = await buildResearchReport(question(), { async search() { return [{ id: "x", content: "bad" }]; } }, { now: NOW });
   assert.equal(result.ok, false);
   assert.equal(result.code, "INVALID_SOURCE_RECORD");
+});
+
+
+test("report validation rejects evidence whose URL differs from its source", async () => {
+  const result = await buildResearchReport(
+    question(), createMockResearchProvider({ sources: [MOCK_RESEARCH_FIXTURES[0]] }), { now: NOW }
+  );
+  const tampered = structuredClone(result.report);
+  tampered.claims[0].evidence[0].url = "https://other.example.test/forged";
+  assert.deepEqual(validateResearchReport(tampered), { ok: false, code: "INVALID_RESEARCH_CLAIM_EVIDENCE" });
+});
+
+test("report validation rejects duplicate claim identifiers", async () => {
+  const result = await buildResearchReport(
+    question(), createMockResearchProvider({ sources: [MOCK_RESEARCH_FIXTURES[0]] }), { now: NOW }
+  );
+  const tampered = structuredClone(result.report);
+  tampered.claims.push(structuredClone(tampered.claims[0]));
+  assert.deepEqual(validateResearchReport(tampered), { ok: false, code: "DUPLICATE_CLAIM_ID" });
 });

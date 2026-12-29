@@ -586,40 +586,32 @@ test("l’import TXT crée un document avec le contenu exact et le conserve loca
 });
 
 test("l’import Word extrait le texte et signale clairement les limites de mise en page", async ({ page }) => {
-  await page.route("https://cdnjs.cloudflare.com/**", route => route.abort());
-  await page.addInitScript(() => {
-    Object.defineProperty(window, "mammoth", {
-      configurable: true,
-      value: { extractRawText: async () => ({ value: "Objet : intervention\\nLe contrôle est terminé." }) }
-    });
-  });
   await openDocumentsWithMockedSession(page);
+  await page.evaluate(() => {
+    window.mammoth = { extractRawText: async () => ({ value: "Objet : intervention\\nLe contrôle est terminé." }) };
+  });
   await page.locator("#import-document").setInputFiles({
     name: "rapport-intervention.docx",
     mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     buffer: Buffer.from("mock-docx")
   });
   await expect(page.locator("#document-title")).toHaveValue("rapport-intervention");
-  await expect(page.locator("#document-body")).toContainText("Objet : intervention");
-  await expect(page.locator("#document-body")).toContainText("La mise en page et les tableaux peuvent nécessiter une vérification.");
+  await expect(page.locator("#document-body")).toHaveValue(/Objet : intervention/);
+  await expect(page.locator("#document-body")).toHaveValue(/La mise en page et les tableaux peuvent nécessiter une vérification\./);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("openguide.documents.v1") || "[]"));
   expect(saved[0].body).toContain("Le contrôle est terminé.");
 });
 
 test("l’import PDF extrait le texte des pages et conserve le document", async ({ page }) => {
-  await page.route("https://cdnjs.cloudflare.com/**", route => route.abort());
-  await page.addInitScript(() => {
-    Object.defineProperty(window, "pdfjsLib", {
-      configurable: true,
-      value: {
-        getDocument: () => ({ promise: Promise.resolve({
-          numPages: 2,
-          getPage: async number => ({ getTextContent: async () => ({ items: [{ str: number === 1 ? "Diagnostic initial" : "Résultat conforme" }] }) })
-        }) })
-      }
-    });
-  });
   await openDocumentsWithMockedSession(page);
+  await page.evaluate(() => {
+    window.pdfjsLib = {
+      getDocument: () => ({ promise: Promise.resolve({
+        numPages: 2,
+        getPage: async number => ({ getTextContent: async () => ({ items: [{ str: number === 1 ? "Diagnostic initial" : "Résultat conforme" }] }) })
+      }) })
+    };
+  });
   await page.locator("#import-document").setInputFiles({
     name: "diagnostic.pdf",
     mimeType: "application/pdf",

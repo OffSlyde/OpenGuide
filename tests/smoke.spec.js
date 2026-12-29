@@ -536,3 +536,98 @@ test("le cycle de vie d’un document couvre création, modification, historique
   expect(saved[0].body).toBe("Première version du document.");
   expect(saved[0].history.some(version => version.title === "Compte rendu final")).toBeTruthy();
 });
+
+
+async function openDocumentsWithMockedSession(page) {
+  await page.route("**/api/**", async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const headers = {
+      "Access-Control-Allow-Origin": request.headers().origin || "http://127.0.0.1:4173",
+      "Access-Control-Allow-Credentials": "true",
+      "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type",
+      "Content-Type": "application/json",
+      "Vary": "Origin"
+    };
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    if (path.endsWith("/auth/me")) return route.fulfill({ status: 401, headers, body: JSON.stringify({ error: "Connexion requise." }) });
+    if (path.endsWith("/auth/login")) return route.fulfill({ status: 200, headers, body: JSON.stringify({ user: { id: "import-test-user", email: "imports@example.test" } }) });
+    if (path.endsWith("/profile")) return route.fulfill({ status: 200, headers, body: JSON.stringify({ profile: {} }) });
+    if (path.endsWith("/workspace") && request.method() === "GET") return route.fulfill({ status: 200, headers, body: JSON.stringify({ revision: 0, projects: [], documents: [], deletions: [] }) });
+    if (path.endsWith("/workspace/sync")) return route.fulfill({ status: 200, headers, body: JSON.stringify({ revision: 1 }) });
+    return route.fulfill({ status: 200, headers, body: JSON.stringify({}) });
+  });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.locator("#auth-email").fill("imports@example.test");
+  await page.locator("#auth-password").fill("ExamplePassword1!");
+  await page.locator("#auth-submit").click();
+  await expect(page.locator("#auth-gate")).toBeHidden();
+  if ((page.viewportSize()?.width || 0) <= 760) {
+    await page.locator("#mobile-menu").click();
+    await expect(page.locator("#sidebar")).toHaveClass(/open/);
+  }
+  await page.locator('[data-view="documents"]').click();
+}
+
+test("l’import TXT crée un document avec le contenu exact et le conserve localement", async ({ page }) => {
+  await openDocumentsWithMockedSession(page);
+  await page.locator("#import-document").setInputFiles({
+    name: "notes-reunion.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("Décision validée.\\nAction : envoyer le compte rendu.")
+  });
+  await expect(page.locator("#document-title")).toHaveValue("notes-reunion");
+  await expect(page.locator("#document-body")).toHaveValue("Décision validée.\\nAction : envoyer le compte rendu.");
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("openguide.documents.v1") || "[]"));
+  expect(saved).toHaveLength(1);
+  expect(saved[0].title).toBe("notes-reunion");
+  expect(saved[0].body).toContain("Action : envoyer le compte rendu.");
+});
+
+test("l’import Word extrait le texte et signale clairement les limites de mise en page", async ({ page }) => {
+  await page.route("https://cdnjs.cloudflare.com/**", route => route.abort());
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "mammoth", {
+      configurable: true,
+      value: { extractRawText: async () => ({ value: "Objet : intervention\\nLe contrôle est terminé." }) }
+    });
+  });
+  await openDocumentsWithMockedSession(page);
+  await page.locator("#import-document").setInputFiles({
+    name: "rapport-intervention.docx",
+    mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    buffer: Buffer.from("mock-docx")
+  });
+  await expect(page.locator("#document-title")).toHaveValue("rapport-intervention");
+  await expect(page.locator("#document-body")).toContainText("Objet : intervention");
+  await expect(page.locator("#document-body")).toContainText("La mise en page et les tableaux peuvent nécessiter une vérification.");
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("openguide.documents.v1") || "[]"));
+  expect(saved[0].body).toContain("Le contrôle est terminé.");
+});
+
+test("l’import PDF extrait le texte des pages et conserve le document", async ({ page }) => {
+  await page.route("https://cdnjs.cloudflare.com/**", route => route.abort());
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "pdfjsLib", {
+      configurable: true,
+      value: {
+        getDocument: () => ({ promise: Promise.resolve({
+          numPages: 2,
+          getPage: async number => ({ getTextContent: async () => ({ items: [{ str: number === 1 ? "Diagnostic initial" : "Résultat conforme" }] }) })
+        }) })
+      }
+    });
+  });
+  await openDocumentsWithMockedSession(page);
+  await page.locator("#import-document").setInputFiles({
+    name: "diagnostic.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-mock")
+  });
+  await expect(page.locator("#document-title")).toHaveValue("diagnostic");
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("openguide.documents.v1") || "[]"));
+  expect(saved).toHaveLength(1);
+  expect(saved[0].body).toContain("Page 1\\nDiagnostic initial");
+  expect(saved[0].body).toContain("Page 2\\nRésultat conforme");
+});

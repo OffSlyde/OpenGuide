@@ -14,6 +14,14 @@ function scopeMatches(required, actual) {
 function classifyEvidence(items, requiredScope, now, freshnessDays) {
   const applicable = items.filter(item => scopeMatches(requiredScope, item.source.scope));
   if (!applicable.length) return { status: "requires_expert_review", evidence: [] };
+
+  // A provider must not be able to reuse one claim ID for different claim text.
+  // Keep the evidence visible, but do not silently attach it to the first wording.
+  const claimTexts = new Set(items.map(item => item.claim));
+  if (claimTexts.size > 1) {
+    return { status: "requires_expert_review", evidence: applicable.map(item => item.evidence) };
+  }
+
   // A publication date in the future cannot be treated as current evidence.
   // Keep the source visible, but require human review instead of silently trusting it.
   const futureDated = applicable.some(item =>

@@ -470,3 +470,59 @@ test("une sauvegarde avec des dates invalides ou des références orphelines est
   expect(state.projects).toEqual([{ id: "safe-project", name: "Projet conservé", description: "" }]);
   expect(state.documents[0].body).toBe("Données intactes.");
 });
+
+
+test("le cycle de vie d’un document couvre création, modification, historique et export", async ({ page }) => {
+  await page.route("**/api/**", async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const headers = {
+      "Access-Control-Allow-Origin": request.headers().origin || "http://127.0.0.1:4173",
+      "Access-Control-Allow-Credentials": "true",
+      "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type",
+      "Content-Type": "application/json",
+      "Vary": "Origin"
+    };
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    if (path.endsWith("/auth/me")) return route.fulfill({ status: 401, headers, body: JSON.stringify({ error: "Connexion requise." }) });
+    if (path.endsWith("/auth/login")) return route.fulfill({ status: 200, headers, body: JSON.stringify({ user: { id: "document-test-user", email: "documents@example.test" } }) });
+    if (path.endsWith("/profile")) return route.fulfill({ status: 200, headers, body: JSON.stringify({ profile: {} }) });
+    if (path.endsWith("/workspace") && request.method() === "GET") return route.fulfill({ status: 200, headers, body: JSON.stringify({ revision: 0, projects: [], documents: [], deletions: [] }) });
+    if (path.endsWith("/workspace/sync")) return route.fulfill({ status: 200, headers, body: JSON.stringify({ revision: 1 }) });
+    return route.fulfill({ status: 200, headers, body: JSON.stringify({}) });
+  });
+
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.locator("#auth-email").fill("documents@example.test");
+  await page.locator("#auth-password").fill("ExamplePassword1!");
+  await page.locator("#auth-submit").click();
+  await expect(page.locator("#auth-gate")).toBeHidden();
+  await page.locator('[data-view="documents"]').click();
+  await page.locator("#new-document").click();
+
+  await page.locator("#document-title").fill("Compte rendu initial");
+  await page.locator("#document-body").fill("Première version du document.");
+  await page.locator("#save-document").click();
+  await expect(page.locator("#editor-status")).toContainText("Enregistré");
+
+  await page.locator("#document-title").fill("Compte rendu final");
+  await page.locator("#document-body").fill("Version finale vérifiée.");
+  await page.locator("#save-document").click();
+  await page.locator("#history-document").click();
+  await expect(page.locator("#version-history-panel")).toBeVisible();
+  await expect(page.locator("#version-history-list")).toContainText("Compte rendu initial");
+  await expect(page.locator("#version-history-list")).toContainText("Première version du document.");
+
+  const downloadPromise = page.waitForEvent("download");
+  await page.locator("#export-document").click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toContain("Compte-rendu-final");
+  expect(download.suggestedFilename()).toMatch(/\.txt$/);
+
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("openguide.documents.v1") || "[]"));
+  expect(saved).toHaveLength(1);
+  expect(saved[0].title).toBe("Compte rendu final");
+  expect(saved[0].body).toBe("Version finale vérifiée.");
+  expect(saved[0].history[0].title).toBe("Compte rendu initial");
+});

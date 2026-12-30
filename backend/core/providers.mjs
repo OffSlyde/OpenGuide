@@ -80,7 +80,7 @@ export function createOpenAiCompatibleProvider({baseUrl,model,apiKey,fetchImpl=f
     return {text:normalizeText(result?.choices?.[0]?.message?.content),provider:"openai-compatible",model};
   }});
 }
-/** No provider is activated unless it is explicitly configured or an existing AI binding is present. */
+/** A provider is activated only after explicit provider and model selection. */
 export function createConfiguredTextProvider(env) {
   // A binding alone must never activate a model. Provider and model selection
   // are explicit deployment decisions, kept separate from the provider contract.

@@ -1,4 +1,5 @@
 import { composeCorrespondenceDraft } from "../skills/secretariat/correspondence.mjs";
+import { composeMeetingMinutesDraft } from "../skills/secretariat/meeting-minutes.mjs";
 
 const MAX_OPERAND = 1_000_000;
 const MAX_ANALYSIS_CHARS = 20_000;
@@ -68,6 +69,14 @@ const toolRegistry = Object.freeze({
       return { value: calculate(input.operation, input.left, input.right) };
     }
   }),
+  "secretariat.meeting-minutes.draft": Object.freeze({
+    version: 1, risk: "compute",
+    execute(input) {
+      const result = composeMeetingMinutesDraft(input);
+      if (!result.ok) throw new Error(result.code);
+      return result.draft;
+    }
+  }),
   "secretariat.correspondence.draft": Object.freeze({
     version: 1, risk: "compute",
     execute(input) {
@@ -97,6 +106,14 @@ export function listRegisteredTools() {
       operations: [...OPERATIONS]
     },
     {
+      id: "secretariat.meeting-minutes.draft",
+      version: toolRegistry["secretariat.meeting-minutes.draft"].version,
+      category: "secretariat",
+      risk: toolRegistry["secretariat.meeting-minutes.draft"].risk,
+      description: "Prépare un brouillon de compte rendu à partir des informations fournies. Aucune diffusion externe.",
+      requiresHumanReview: true
+    },
+    {
       id: "secretariat.correspondence.draft",
       version: toolRegistry["secretariat.correspondence.draft"].version,
       category: "secretariat",
@@ -123,6 +140,11 @@ function isStepReference(value) {
 
 /** Resolve only references to earlier, completed and verified steps. */
 export function resolveMissionStepInput(step, completedOutputs) {
+  if (step.toolId === "secretariat.meeting-minutes.draft") {
+    const result = composeMeetingMinutesDraft(step.input);
+    if (!result.ok) throw new Error(result.code);
+    return { ...step.input };
+  }
   if (step.toolId === "secretariat.correspondence.draft") {
     const result = composeCorrespondenceDraft(step.input);
     if (!result.ok) throw new Error(result.code);
@@ -176,7 +198,14 @@ export function validateMissionPlan(plan) {
     if (step.order !== index + 1) return fail("INVALID_STEP_ORDER");
     if (typeof step.toolId !== "string" || !Object.hasOwn(toolRegistry, step.toolId)) return fail("TOOL_NOT_ALLOWED");
     if (!step.input || typeof step.input !== "object" || Array.isArray(step.input)) return fail("INVALID_STEP_INPUT");
-    if (step.toolId === "secretariat.correspondence.draft") {
+    if (step.toolId === "secretariat.meeting-minutes.draft") {
+      if (index !== 0 || plan.steps.length !== 1) return fail("INVALID_MEETING_MINUTES_PLAN");
+      const result = composeMeetingMinutesDraft(step.input);
+      if (!result.ok) return fail(result.code);
+      const expectedKeys = ["documentType","status","title","body","meeting","missingFields","warnings","requiresHumanReview","externalActionPerformed"];
+      const types = { documentType:"string", status:"string", title:"string", body:"string", meeting:"object", missingFields:"array", warnings:"array", requiresHumanReview:"boolean", externalActionPerformed:"boolean" };
+      if (!step.expectedOutput || typeof step.expectedOutput !== "object" || Object.keys(step.expectedOutput).length !== expectedKeys.length || expectedKeys.some(key => step.expectedOutput[key] !== types[key])) return fail("INVALID_EXPECTED_OUTPUT");
+    } else if (step.toolId === "secretariat.correspondence.draft") {
       if (index !== 0 || plan.steps.length !== 1) return fail("INVALID_CORRESPONDENCE_PLAN");
       const result = composeCorrespondenceDraft(step.input);
       if (!result.ok) return fail(result.code);
@@ -213,6 +242,18 @@ export function executeRegisteredTool(toolId, input) {
 }
 
 export function verifyToolResult(toolId, input, output) {
+  if (toolId === "secretariat.meeting-minutes.draft") {
+    const expected = composeMeetingMinutesDraft(input);
+    if (!expected.ok) return { passed: false, code: "INPUT_MEETING_MINUTES_INVALID", checks: ["input_validation"] };
+    const keys = ["documentType","status","title","body","meeting","missingFields","warnings","requiresHumanReview","externalActionPerformed"];
+    const schemaValid = output && typeof output === "object" && !Array.isArray(output) &&
+      Object.keys(output).length === keys.length && keys.every(key => Object.hasOwn(output,key));
+    if (!schemaValid) return { passed: false, code: "OUTPUT_SCHEMA_INVALID", checks: ["output_schema"] };
+    const passed = JSON.stringify(output) === JSON.stringify(expected.draft);
+    return { passed, code: passed ? "VERIFIED" : "RESULT_MISMATCH",
+      checks: ["output_schema","minutes_recomputed_from_supplied_facts","exact_match"],
+      expected: expected.draft, actual: output };
+  }
   if (toolId === "secretariat.correspondence.draft") {
     const expected = composeCorrespondenceDraft(input);
     if (!expected.ok) return { passed: false, code: "INPUT_CORRESPONDENCE_INVALID", checks: ["input_validation"] };

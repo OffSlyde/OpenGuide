@@ -614,6 +614,8 @@ test("natural-language missions fail explicitly when the AI provider is not conf
   await addUser(db, "user-no-ai", token);
   const env = environment(db, () => { throw new Error("AI must not be called"); });
   delete env.AI;
+  delete env.MODEL_PROVIDER;
+  delete env.MODEL_NAME;
   try {
     const response = await worker.fetch(apiRequest("/api/missions", {
       method: "POST", token, key: "mission-no-ai", body: { task: "Calcule 12 multiplié par 8" }
@@ -629,6 +631,8 @@ test("legacy chat fails explicitly when the AI provider is not configured", asyn
   await addUser(db, "user-no-ai-chat", token);
   const env = environment(db, () => { throw new Error("AI must not be called"); });
   delete env.AI;
+  delete env.MODEL_PROVIDER;
+  delete env.MODEL_NAME;
   try {
     const response = await worker.fetch(apiRequest("/api/chat", {
       method: "POST", token, body: { messages: [{ role: "user", content: "Bonjour" }] }

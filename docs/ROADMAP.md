@@ -148,3 +148,13 @@ Initial candidates include automotive mechanics, secretarial and administrative 
 - GitHub Actions push run #620 passed the mission-engine test suite and desktop/mobile browser smoke tests: **187/187 tests passed, zero failures**.
 - The skill is not yet registered in the mission engine or planner; end-to-end natural-language invocation is still a release gate. Isolated Preview deployment was still running at the last status check.
 - Commits: `d287993743e1736893df502dbdc29b51ce7a71e4` (skill), `8435c9362f162230e017b261fd31a1839eb23308` (tests).
+
+
+## Meeting-minutes mission integration — 30 December 2026
+- Registered `secretariat.meeting-minutes.draft` in the mission engine and exposed it in the public tool registry.
+- Added strict single-step plan validation, bounded skill input validation, deterministic execution and independent exact-output verification.
+- Updated the mission planner contract so it can propose meeting-minutes plans using only supplied facts.
+- Updated the unsupported-action response to describe the newly supported meeting-minutes capability.
+- Added mission-engine tests for tool registration, validation, execution, input resolution and tamper detection, plus a mission-service end-to-end test for persistence and verification.
+- Validation is pending for the integration commits; the previous 187/187 result applies to the standalone skill before mission-engine integration.
+- Commits: engine `203f875b28e73b63b306635285baa0eed9849fd4`, planner `285161a83bf505c1083e7869bd81b6a9cf475d0a`, engine tests `3291940cf917f50455afe1d4669d9276a416aa7e`, mission E2E `4d7912aef7953a140478e50af8bea6797b82cf9a`, user-facing capability text/test `da2dbef458d05a38984b7bc38b970999d6639d5b` and `4f85503270f181c5b121d1458a09f92fe30fc691`.

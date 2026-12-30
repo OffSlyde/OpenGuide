@@ -137,3 +137,14 @@ Initial candidates include automotive mechanics, secretarial and administrative 
 - **À faire avant la V1 testable :** choisir et valider un fournisseur réellement utilisable à 0 €/mois ; terminer les parcours métier prioritaires et documentaires ; vérifier sécurité, synchronisation, ergonomie iPhone et gestion des erreurs ; réaliser une revue de sortie complète.
 - **Limites de livraison :** PR #62 encore en brouillon, non fusionnée. Pas de déploiement de production, pas de dépense et pas d'activation de fournisseur sans accord explicite.
 
+
+
+## Secretarial meeting-minutes draft — 30 December 2026
+- Added `backend/skills/secretariat/meeting-minutes.mjs`: deterministic meeting-minutes draft generation from explicitly supplied facts.
+- Covers participants, topics, decisions, action items, owners, due dates and next meeting; missing information remains visibly marked.
+- Enforces field allowlists, bounded text/list sizes and structured action-item validation.
+- Output is a draft, requires human review and performs no external action.
+- Added five focused tests in `tests/core/secretariat-meeting-minutes.test.mjs`.
+- GitHub Actions push run #620 passed the mission-engine test suite and desktop/mobile browser smoke tests: **187/187 tests passed, zero failures**.
+- The skill is not yet registered in the mission engine or planner; end-to-end natural-language invocation is still a release gate. Isolated Preview deployment was still running at the last status check.
+- Commits: `d287993743e1736893df502dbdc29b51ce7a71e4` (skill), `8435c9362f162230e017b261fd31a1839eb23308` (tests).

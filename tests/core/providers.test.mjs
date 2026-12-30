@@ -160,7 +160,7 @@ test("OpenAI-compatible adapter rejects empty model output", async () => {
   const provider=createOpenAiCompatibleProvider({
     baseUrl:"https://models.example.test/v1",
     model:"open-model",
-    fetchImpl:async()=>({ok:true,json:async()=>({choices:[{message:{content:"  "}}]})})
+    fetchImpl:async()=>({ok:true,text:async()=>JSON.stringify({choices:[{message:{content:"  "}}]})})
   });
   await assert.rejects(provider.generateText(request),/PROVIDER_EMPTY_RESPONSE/);
 });
@@ -214,7 +214,7 @@ test("OpenAI-compatible adapter applies a bounded request timeout", async () => 
     model:"open-model",
     fetchImpl:async (_url,options)=>{
       signal=options.signal;
-      return {ok:true,json:async()=>({choices:[{message:{content:"answer"}}]})};
+      return {ok:true,text:async()=>JSON.stringify({choices:[{message:{content:"answer"}}]})};
     }
   });
   await provider.generateText(request);

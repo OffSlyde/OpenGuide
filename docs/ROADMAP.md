@@ -168,3 +168,12 @@ Initial candidates include automotive mechanics, secretarial and administrative 
 - Exposed the tool in the mission planner and added mission-engine plus end-to-end mission-service tests.
 - Commits: skill `25dc6bf8f702bb9c1ce79bcee9a5a813f7c7d198`; standalone tests `b90f3441bf016d76890b794c511f153d5d31a9f7`; engine `a145e4913f08472e72c49ea06a92d4319f043956`; planner `56ff02da4efe9bcbd3a6ebab5821cd616aa5c18f`; engine tests `70df8cf8924fa9cce47816574b1d9f3a4916f4cc`; mission-service E2E `cf550d6ad54e8e9537862c4e0ec2d499a5430144`.
 - CI run #633 exposed a syntax error in the meeting-minutes planner prompt. The invalid escaping was corrected in commit `22082c69df3d9a9675772e68f35503e6c1941f8c`. The failure is not counted as a pass; automated validation of the corrected and subsequent administrative-document commits is still pending.
+
+
+## Correction du contrôle CI des missions Worker — 30 décembre 2026
+- Le run PR #648 a exécuté 199 tests : 186 réussis, 13 en échec.
+- Deux causes ont été identifiées dans les tests : les attentes de la liste de capacités n'avaient pas été mises à jour après l'ajout des deux outils du secrétariat ; le prompt système du planner dépassait la limite de 4 000 caractères imposée par le contrat fournisseur, provoquant un refus avant l'appel du modèle simulé.
+- Le plafond du prompt système est maintenant de 8 000 caractères, toujours borné, avec un test de limite à 8 000/8 001 caractères.
+- Les attentes du test Worker couvrent maintenant les cinq outils enregistrés et utilisent les identifiants de capacité plutôt que des positions fragiles.
+- Commits de correction : `b408a9093da7a6fd49419ed3fd8defb5731ae069`, `bcc0f723802d8f23b88181750ec12cc58381725e`, `ef775b32197c948f4fe235eae80b5fda805003a7`.
+- Le nouveau run CI n'est pas encore visible ; aucun résultat positif n'est revendiqué à ce stade.

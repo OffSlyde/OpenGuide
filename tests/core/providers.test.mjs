@@ -258,3 +258,11 @@ test("OpenAI-compatible adapter rejects malformed JSON responses", async () => {
   });
   await assert.rejects(provider.generateText(request),/MODEL_PROVIDER_INVALID_JSON/);
 });
+
+
+test("provider accepts expanded bounded planner instructions and rejects oversized system prompts", async () => {
+  const provider=createMockProvider();
+  const expanded={...request,system:"r".repeat(8000)};
+  assert.equal((await provider.generateText(expanded)).text,"mock response");
+  await assert.rejects(provider.generateText({...request,system:"r".repeat(8001)}),/INVALID_SYSTEM_PROMPT/);
+});

@@ -177,3 +177,13 @@ Initial candidates include automotive mechanics, secretarial and administrative 
 - Les attentes du test Worker couvrent maintenant les cinq outils enregistrés et utilisent les identifiants de capacité plutôt que des positions fragiles.
 - Commits de correction : `b408a9093da7a6fd49419ed3fd8defb5731ae069`, `bcc0f723802d8f23b88181750ec12cc58381725e`, `ef775b32197c948f4fe235eae80b5fda805003a7`.
 - Le nouveau run CI n'est pas encore visible ; aucun résultat positif n'est revendiqué à ce stade.
+
+
+## Validation update — 30 December 2026
+
+- The latest branch head `b08e1881d3edfc43207b8dca2e60e06d796ac811` passed both GitHub Actions runs #659 (push) and #660 (pull request).
+- Each run completed **202/202 automated tests** and **46/46 desktop/mobile browser tests**, with zero failures.
+- Run #659 also completed the isolated Cloudflare Preview deployment successfully. The deployed Preview version was `676e2601-9a74-4c33-bd65-79c75db41b9c`; run #660 skipped deployment because the push run already deployed the same commit.
+- The mission engine now includes deterministic administrative-document and meeting-minutes drafting alongside the previously integrated capabilities. Both remain draft-only, use supplied facts, require human review and perform no external action.
+- This validation confirms the tested code and browser smoke suite only. It does not validate live model inference, live web research, production data migration, complete document restore/synchronization, or final iPhone acceptance.
+- PR #62 remains open, draft and unmerged. No production deployment, paid provider, billing change or model activation was performed.

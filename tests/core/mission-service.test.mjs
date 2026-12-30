@@ -136,7 +136,7 @@ test("explains when a requested professional action is not supported yet", async
   assert.equal(result.ok,false);
   assert.equal(result.status,422);
   assert.equal(result.error.code,"TOOL_NOT_ALLOWED");
-  assert.match(result.error.message,/calculs, l’analyse de texte et les brouillons de correspondance/);
+  assert.match(result.error.message,/calculs, l’analyse de texte, les brouillons de correspondance et les comptes rendus de réunion/);
   assert.equal(db.missions.length,0);
 });
 

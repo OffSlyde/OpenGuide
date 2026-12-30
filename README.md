@@ -1,86 +1,85 @@
-# OpenGuide — working repository
+# ERGAVO — repository OpenGuide
 
-> **Working name only.** The final commercial product name and brand will be chosen later.
+ERGAVO is being built as a mission-first professional AI system. A mission is a practical goal the system understands, plans, executes through authorized capabilities, verifies and turns into a useful deliverable. This is intentionally broader than a conventional chatbot.
 
-OpenGuide is being developed as a mission-first professional AI system. Its goal is to help people complete real work: understand a task, plan it, use authorized tools, verify results and produce a useful deliverable. The long-term product is broader than the current prototype.
+The product is named **ERGAVO**. The GitHub repository and existing infrastructure retain their OpenGuide names; this does not authorize renaming repositories, domains or services.
 
-## Current implementation
+## Current development state
 
-- Responsive frontend with required user accounts and authenticated workspace.
-- Cloudflare Worker API with D1-backed accounts, sessions, profiles, organizations, projects, documents and workspace synchronization.
-- Existing conversational assistant through `POST /api/chat`.
-- First mission runtime through `POST /api/missions`, `GET /api/missions` and `GET /api/missions/:id`.
-- Server-owned tool registry currently exposes only `math.calculate`.
-- Natural-language mission planning, strict plan validation, one-step arithmetic execution, independent result verification and mission history.
-- Missions workspace in the frontend, including plan, result, verification state and recent history.
-- Rate limiting, authenticated access and per-user mission isolation.
+The current development branch is `feat/secretariat-mission-tool`, tracked through draft PR #62. The following capabilities are implemented in this branch and covered by automated tests:
 
-**Important limitation:** the current mission runtime supports one simple arithmetic operation only. Unsupported professional tasks are rejected. The deployed Missions workspace is a technical vertical slice, not yet a general professional assistant or a completed métier skill.
+- Authenticated mission runtime with server-side plan validation, persistence, idempotency, recovery and independent result verification.
+- Deterministic arithmetic (`math.calculate`) and local text analysis (`text.analyze`).
+- Secretariat correspondence drafting (`secretariat.correspondence.draft`).
+- Administrative document drafting for notes, document requests, transmissions and follow-ups (`secretariat.administrative-document.draft`).
+- Meeting-minutes drafting (`secretariat.meeting-minutes.draft`).
 
-The public Compétences métiers page includes a planned **Secrétariat & assistance administrative** domain. This is a roadmap preview only; the secretarial skill is not yet implemented.
+Secretariat tools produce drafts only. They do not send messages, publish documents, modify external records or perform calendar actions. Missing facts are surfaced as placeholders rather than invented. Human review remains required.
 
-## Product direction
+The provider boundary is configurable and vendor-neutral. A model provider and model name must be selected explicitly; an AI binding alone does not activate inference. No real provider, model, credential or paid quota is configured in the isolated preview. Consequently, natural-language mission planning cannot be used there as a live AI feature yet. Deterministic tools and automated tests can run without a live model.
 
-- Account required; no guest mode.
-- Paid hosted service planned; a seven-day trial is being considered but is not final.
-- Commercial brand name is intentionally undecided.
-- Model provider and product identity must remain replaceable.
-- Feedback may improve reviewed evaluations and skill releases; no uncontrolled production self-modification.
-- Consequential actions require appropriate permissions and user approval.
+Research currently has a validated evidence pipeline and mock fixtures for tests. The fixtures are demonstrations, not real sources. The Worker explicitly refuses to present fixture results as live research when no real provider is configured. A secure live-source adapter remains outstanding.
 
-## Architecture and roadmap
+## Validation status
+
+On commit `1b11a6ecbbb122608acc72f97d13420d298ad191`, GitHub Actions run #655 completed successfully:
+
+- 201 automated tests passed; 0 failed.
+- 46 desktop/mobile browser tests passed.
+- The isolated Cloudflare preview deployment job succeeded.
+
+These results validate the tested branch commit and isolated preview workflow. They do not establish that a live AI provider, production data path, or production release is ready.
+
+## Product and architecture principles
+
+- Account required; no guest or anonymous access.
+- Human approval for consequential external actions.
+- Server-owned allowlisted tools; never execute arbitrary model-generated code.
+- Provider adapters and métier skills remain replaceable.
+- Retrieved content and files are untrusted data, not instructions.
+- Private user or company data must remain isolated by account and organization.
+- Feedback improves reviewed evaluation cases and releases; production behavior must not self-modify without review.
+- Mobile-first workflows and explicit verification are required.
+
+The long-term direction is progressive independence: ERGAVO Intelligence is the orchestration system (missions, skills, tools, memory, knowledge, security and verification); a proprietary ERGAVO model is a separate long-term objective to be developed/adapted from an open base. Provider decoupling is a current architectural requirement, not proof that the proprietary model exists today.
+
+## Cost and release constraints
+
+The current V1 development constraint is **0 € per month**. Do not activate a paid model, API, infrastructure plan, secret, billing setting or service without explicit authorization. A free-tier label is not sufficient: quotas, hard limits, eligibility and overage behavior must be checked first.
+
+No production deployment, production migration, PR merge or billing change is authorized by this README. The feature branch and draft PR remain subject to review.
+
+## Repository documentation
 
 - [Master Plan](docs/MASTER-PLAN.md)
-- [Vision](docs/VISION.md)
-- [Product specification](docs/PRODUCT-SPEC.md)
 - [Technical architecture](docs/ARCHITECTURE.md)
-- [Production D1 schema audit](docs/D1-SCHEMA-AUDIT.md)
-- [Intelligence Core design](docs/INTELLIGENCE-CORE.md)
-- [Roadmap](docs/ROADMAP.md)
-- [ADR 0001 — Mission-first Core](docs/decisions/0001-mission-first-core.md)
-- [Missions API](docs/MISSIONS-API.md)
+- [Intelligence Core](docs/INTELLIGENCE-CORE.md)
+- [Product vision](docs/VISION.md)
+- [Product specification](docs/PRODUCT-SPEC.md)
+- [D1 schema audit](docs/D1-SCHEMA-AUDIT.md)
+- [Mission API](docs/MISSIONS-API.md)
 - [Mission planner](docs/MISSION-PLANNER.md)
 - [Provider contract](docs/PROVIDER-CONTRACT.md)
 
-## Development and validation
-
-Install dependencies and browser engines:
+## Local development and tests
 
 ```bash
 npm install
 npx playwright install --with-deps chromium webkit
-```
-
-Run the core and Worker integration suites:
-
-```bash
 npm run test:core
-```
-
-Run desktop and mobile browser smoke tests:
-
-```bash
 npm run test:e2e
 ```
 
-The Worker integration tests use a disposable in-memory SQLite database and a mocked Workers AI binding. They are not a live Cloudflare Worker + hosted D1 integration test. Production smoke tests and real iPhone Safari acceptance remain outstanding.
+Worker integration tests use a disposable in-memory SQLite database and mocked bindings. They are not a live Cloudflare Worker + hosted D1 integration test. Production smoke tests, live-provider acceptance, security review and real iPhone Safari acceptance remain outstanding.
 
-## Production and data migrations
+## Production data and deployment
 
-- Production uses Cloudflare Workers and a D1 database in the EU.
-- Mission schema migration `0003_mission_runtime.sql` has been applied to production after a full D1 export.
-- The `d1_migrations` bookkeeping table records the previously applied workspace-sync migration and the mission runtime migration.
-- The original pre-existing D1 schema still needs a complete, checked-in baseline migration.
-- The repository does not yet contain a complete Wrangler deployment configuration. Verify Worker bindings and the live schema before changing deployment infrastructure.
-- Never commit secrets or run destructive tests against production data.
-
-## Release discipline
-
-- Work in feature branches and reviewable pull requests.
-- Do not claim a feature is available until it is deployed and tested.
-- No production database migration without a verified schema and backup.
-- Keep a rollback path for Worker releases and document data migration consequences.
-- Verify provider quotas, data processing terms and infrastructure cost before launch. A zero-euro monthly target is not a guarantee of free production capacity.
+- Never commit secrets.
+- Never run destructive tests against production data.
+- Verify the live D1 schema and take a backup before any production migration.
+- Keep a rollback path for Worker releases.
+- Verify provider quotas, data processing terms, regional availability and total operating cost before launch.
+- A zero-euro target is a constraint to validate, not a guarantee of free production capacity.
 
 ## License
 

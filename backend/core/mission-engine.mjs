@@ -1,5 +1,6 @@
 import { composeCorrespondenceDraft } from "../skills/secretariat/correspondence.mjs";
 import { composeMeetingMinutesDraft } from "../skills/secretariat/meeting-minutes.mjs";
+import { composeAdministrativeDocumentDraft } from "../skills/secretariat/administrative-document.mjs";
 
 const MAX_OPERAND = 1_000_000;
 const MAX_ANALYSIS_CHARS = 20_000;
@@ -69,6 +70,14 @@ const toolRegistry = Object.freeze({
       return { value: calculate(input.operation, input.left, input.right) };
     }
   }),
+  "secretariat.administrative-document.draft": Object.freeze({
+    version: 1, risk: "compute",
+    execute(input) {
+      const result = composeAdministrativeDocumentDraft(input);
+      if (!result.ok) throw new Error(result.code);
+      return result.draft;
+    }
+  }),
   "secretariat.meeting-minutes.draft": Object.freeze({
     version: 1, risk: "compute",
     execute(input) {
@@ -106,6 +115,14 @@ export function listRegisteredTools() {
       operations: [...OPERATIONS]
     },
     {
+      id: "secretariat.administrative-document.draft",
+      version: toolRegistry["secretariat.administrative-document.draft"].version,
+      category: "secretariat",
+      risk: toolRegistry["secretariat.administrative-document.draft"].risk,
+      description: "Prépare un brouillon de document administratif à partir des informations fournies. Aucune diffusion externe.",
+      requiresHumanReview: true
+    },
+    {
       id: "secretariat.meeting-minutes.draft",
       version: toolRegistry["secretariat.meeting-minutes.draft"].version,
       category: "secretariat",
@@ -140,6 +157,11 @@ function isStepReference(value) {
 
 /** Resolve only references to earlier, completed and verified steps. */
 export function resolveMissionStepInput(step, completedOutputs) {
+  if (step.toolId === "secretariat.administrative-document.draft") {
+    const result = composeAdministrativeDocumentDraft(step.input);
+    if (!result.ok) throw new Error(result.code);
+    return { ...step.input };
+  }
   if (step.toolId === "secretariat.meeting-minutes.draft") {
     const result = composeMeetingMinutesDraft(step.input);
     if (!result.ok) throw new Error(result.code);
@@ -198,7 +220,14 @@ export function validateMissionPlan(plan) {
     if (step.order !== index + 1) return fail("INVALID_STEP_ORDER");
     if (typeof step.toolId !== "string" || !Object.hasOwn(toolRegistry, step.toolId)) return fail("TOOL_NOT_ALLOWED");
     if (!step.input || typeof step.input !== "object" || Array.isArray(step.input)) return fail("INVALID_STEP_INPUT");
-    if (step.toolId === "secretariat.meeting-minutes.draft") {
+    if (step.toolId === "secretariat.administrative-document.draft") {
+      if (index !== 0 || plan.steps.length !== 1) return fail("INVALID_ADMIN_DOCUMENT_PLAN");
+      const result = composeAdministrativeDocumentDraft(step.input);
+      if (!result.ok) return fail(result.code);
+      const expectedKeys = ["documentType","status","title","body","missingFields","warnings","requiresHumanReview","externalActionPerformed"];
+      const types = { documentType:"string", status:"string", title:"string", body:"string", missingFields:"array", warnings:"array", requiresHumanReview:"boolean", externalActionPerformed:"boolean" };
+      if (!step.expectedOutput || typeof step.expectedOutput !== "object" || Object.keys(step.expectedOutput).length !== expectedKeys.length || expectedKeys.some(key => step.expectedOutput[key] !== types[key])) return fail("INVALID_EXPECTED_OUTPUT");
+    } else if (step.toolId === "secretariat.meeting-minutes.draft") {
       if (index !== 0 || plan.steps.length !== 1) return fail("INVALID_MEETING_MINUTES_PLAN");
       const result = composeMeetingMinutesDraft(step.input);
       if (!result.ok) return fail(result.code);
@@ -242,6 +271,15 @@ export function executeRegisteredTool(toolId, input) {
 }
 
 export function verifyToolResult(toolId, input, output) {
+  if (toolId === "secretariat.administrative-document.draft") {
+    const expected = composeAdministrativeDocumentDraft(input);
+    if (!expected.ok) return { passed: false, code: "INPUT_ADMIN_DOCUMENT_INVALID", checks: ["input_validation"] };
+    const keys = ["documentType","status","title","body","missingFields","warnings","requiresHumanReview","externalActionPerformed"];
+    const schemaValid = output && typeof output === "object" && !Array.isArray(output) && Object.keys(output).length === keys.length && keys.every(key => Object.hasOwn(output,key));
+    if (!schemaValid) return { passed: false, code: "OUTPUT_SCHEMA_INVALID", checks: ["output_schema"] };
+    const passed = JSON.stringify(output) === JSON.stringify(expected.draft);
+    return { passed, code: passed ? "VERIFIED" : "RESULT_MISMATCH", checks: ["output_schema","admin_document_recomputed_from_supplied_facts","exact_match"], expected: expected.draft, actual: output };
+  }
   if (toolId === "secretariat.meeting-minutes.draft") {
     const expected = composeMeetingMinutesDraft(input);
     if (!expected.ok) return { passed: false, code: "INPUT_MEETING_MINUTES_INVALID", checks: ["input_validation"] };

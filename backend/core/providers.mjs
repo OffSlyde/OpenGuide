@@ -7,7 +7,7 @@ const MAX_MODEL_RESPONSE_BYTES = 65536;
 
 function validateRequest(request) {
   if (!request || typeof request !== "object") throw new TypeError("INVALID_PROVIDER_REQUEST");
-  if (typeof request.system !== "string" || !request.system.trim() || request.system.length > 4000) throw new TypeError("INVALID_SYSTEM_PROMPT");
+  if (typeof request.system !== "string" || !request.system.trim() || request.system.length > 8000) throw new TypeError("INVALID_SYSTEM_PROMPT");
   if (typeof request.prompt !== "string" || !request.prompt.trim() || request.prompt.length > MAX_PROMPT_CHARS) throw new TypeError("INVALID_PROVIDER_PROMPT");
   const maxTokens = request.maxTokens ?? 700;
   if (!Number.isInteger(maxTokens) || maxTokens < 1 || maxTokens > MAX_OUTPUT_TOKENS) throw new RangeError("INVALID_MAX_TOKENS");

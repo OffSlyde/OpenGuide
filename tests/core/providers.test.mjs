@@ -31,15 +31,19 @@ test("Cloudflare adapter maps the provider contract to the AI binding", async ()
 test("Cloudflare adapter accepts the alternate Workers AI response shape", async () => {
   const provider = createCloudflareAiProvider({
     AI: { async run() { return { choices: [{ message: { content: "alternative shape" } }] }; } }
-  });
+  }, { model: "test-model" });
   assert.equal((await provider.generateText(request)).text, "alternative shape");
+});
+
+test("Cloudflare adapter requires an explicit model when constructed directly", () => {
+  assert.throws(() => createCloudflareAiProvider({ AI: { async run() { return { response: "must not run" }; } } }), /INVALID_MODEL/);
 });
 
 test("provider boundary rejects invalid requests before calling the model", async () => {
   let called = false;
   const provider = createCloudflareAiProvider({
     AI: { async run() { called = true; return { response: "unexpected" }; } }
-  });
+  }, { model: "test-model" });
   await assert.rejects(provider.generateText({ ...request, maxTokens: 99999 }), /INVALID_MAX_TOKENS/);
   await assert.rejects(provider.generateText({ ...request, prompt: "" }), /INVALID_PROVIDER_PROMPT/);
   assert.equal(called, false);
@@ -48,7 +52,7 @@ test("provider boundary rejects invalid requests before calling the model", asyn
 test("provider adapter rejects empty model output", async () => {
   const provider = createCloudflareAiProvider({
     AI: { async run() { return { response: "   " }; } }
-  });
+  }, { model: "test-model" });
   await assert.rejects(provider.generateText(request), /PROVIDER_EMPTY_RESPONSE/);
 });
 
@@ -67,7 +71,7 @@ test("OpenAI-compatible adapter sends the common text contract to a hosted model
     apiKey:"test-secret",
     fetchImpl:async (url,options)=>{
       call={url,options};
-      return {ok:true,json:async()=>({choices:[{message:{content:"  hosted answer  "}}]})};
+      return {ok:true,text:async()=>JSON.stringify({choices:[{message:{content:"  hosted answer  "}}]})};
     }
   });
   const result=await provider.generateText(request);
@@ -136,7 +140,7 @@ test("OpenAI-compatible adapter omits authorization when no API key is configure
     model:"open-model",
     fetchImpl:async (_url,options)=>{
       headers=options.headers;
-      return {ok:true,json:async()=>({choices:[{message:{content:"answer"}}]})};
+      return {ok:true,text:async()=>JSON.stringify({choices:[{message:{content:"answer"}}]})};
     }
   });
   await provider.generateText(request);
@@ -176,7 +180,7 @@ test("provider adapters preserve native system, user, and assistant message role
     model:"role-aware-model",
     fetchImpl:async (_url,options)=>{
       payload=JSON.parse(options.body);
-      return {ok:true,json:async()=>({choices:[{message:{content:"continued"}}]})};
+      return {ok:true,text:async()=>JSON.stringify({choices:[{message:{content:"continued"}}]})};
     }
   });
   const messages=[
@@ -239,6 +243,11 @@ test("OpenAI-compatible adapter rejects oversized declared and actual response b
     })
   });
   await assert.rejects(actual.generateText(request),/MODEL_PROVIDER_RESPONSE_TOO_LARGE/);
+});
+
+test("OpenAI-compatible adapter rejects JSON-only response adapters without a bounded text body", async () => {
+  const provider=createOpenAiCompatibleProvider({baseUrl:"https://models.example.test/v1",model:"open-model",fetchImpl:async()=>({ok:true,json:async()=>({choices:[{message:{content:"answer"}}]})})});
+  await assert.rejects(provider.generateText(request),/MODEL_PROVIDER_INVALID_RESPONSE/);
 });
 
 test("OpenAI-compatible adapter rejects malformed JSON responses", async () => {

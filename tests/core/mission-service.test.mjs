@@ -382,3 +382,47 @@ test("meeting minutes run end-to-end through the planner, persist a verified dra
   assert.equal(db.steps.length, 1);
   assert.ok(db.events.some(event => event.event_type === "mission_verified"));
 });
+
+
+test("administrative document runs end-to-end, persists a verified draft and never sends it", async () => {
+  const db = new FakeD1();
+  const task = "Prépare une demande administrative de copie de dossier pour le service administratif.";
+  const input = {
+    documentType: "document_request",
+    title: "Demande de copie de dossier",
+    senderName: "Camille Martin",
+    recipientName: "Service administratif",
+    purpose: "Obtenir une copie du dossier",
+    context: "Le dossier est nécessaire pour compléter une démarche.",
+    facts: ["Le dossier concerne la période de novembre."],
+    requestedAction: "Transmettre une copie numérique."
+  };
+  const plan = {
+    version: 1,
+    objective: "Préparer une demande administrative",
+    strategy: "Structurer les informations fournies puis vérifier le brouillon indépendamment.",
+    steps: [{
+      id: "step-1", order: 1, toolId: "secretariat.administrative-document.draft", input,
+      expectedOutput: {
+        documentType: "string", status: "string", title: "string", body: "string",
+        missingFields: "array", warnings: "array", requiresHumanReview: "boolean",
+        externalActionPerformed: "boolean"
+      },
+      verification: "Recomposer le document depuis les faits fournis et comparer exactement."
+    }]
+  };
+  const result = await createMissionFromTask(
+    { DB: db }, "user-1", task, "administrative-document-e2e", providerFor(plan)
+  );
+  assert.equal(result.ok, true);
+  assert.equal(result.mission.status, "completed");
+  assert.equal(result.mission.verification.passed, true);
+  assert.equal(result.mission.steps[0].verification.passed, true);
+  assert.equal(result.mission.result.status, "draft");
+  assert.equal(result.mission.result.requiresHumanReview, true);
+  assert.equal(result.mission.result.externalActionPerformed, false);
+  assert.match(result.mission.result.body, /période de novembre/);
+  assert.equal(db.missions.length, 1);
+  assert.equal(db.steps.length, 1);
+  assert.ok(db.events.some(event => event.event_type === "mission_verified"));
+});

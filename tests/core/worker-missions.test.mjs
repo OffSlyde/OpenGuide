@@ -188,15 +188,21 @@ test("mission capabilities disclose only registered tools and current provider a
     const response = await worker.fetch(apiRequest("/api/missions/capabilities", { token }), env);
     assert.equal(response.status, 200);
     const payload = await json(response);
-    assert.deepEqual(payload.capabilities.map(tool => tool.id), ["math.calculate","secretariat.correspondence.draft","text.analyze"]);
-    assert.equal(payload.capabilities[2].maxCharacters, 20000);
-    assert.equal(payload.capabilities[1].requiresHumanReview, true);
-    assert.deepEqual(payload.capabilities.map(tool => tool.approval), [
-      { allowed: true, requiresApproval: false, reason: "LOW_RISK_AUTOMATED" },
-      { allowed: true, requiresApproval: false, reason: "LOW_RISK_AUTOMATED" },
-      { allowed: true, requiresApproval: false, reason: "LOW_RISK_AUTOMATED" }
+    assert.deepEqual(payload.capabilities.map(tool => tool.id), [
+      "math.calculate",
+      "secretariat.administrative-document.draft",
+      "secretariat.meeting-minutes.draft",
+      "secretariat.correspondence.draft",
+      "text.analyze"
     ]);
-    assert.deepEqual(payload.capabilities[0].operations.sort(), ["add","divide","multiply","subtract"]);
+    const textCapability = payload.capabilities.find(tool => tool.id === "text.analyze");
+    const correspondenceCapability = payload.capabilities.find(tool => tool.id === "secretariat.correspondence.draft");
+    assert.equal(textCapability.maxCharacters, 20000);
+    assert.equal(correspondenceCapability.requiresHumanReview, true);
+    assert.deepEqual(payload.capabilities.map(tool => tool.approval), Array(5).fill({
+      allowed: true, requiresApproval: false, reason: "LOW_RISK_AUTOMATED"
+    }));
+    assert.deepEqual(payload.capabilities.find(tool => tool.id === "math.calculate").operations.sort(), ["add","divide","multiply","subtract"]);
     assert.equal(payload.limitations.find(item => item.id === "live-ai-provider").available, false);
     assert.equal(payload.limitations.find(item => item.id === "live-web-research").available, false);
     const unauthenticated = await worker.fetch(apiRequest("/api/missions/capabilities"), env);

@@ -17,7 +17,7 @@ function plannerErrorMessage(code) {
   const messages = {
     PLAN_NOT_JSON: "Le moteur n’a pas produit un plan exploitable. Reformule ta demande simplement puis réessaie.",
     INVALID_PROVIDER_OUTPUT: "La réponse du moteur est incomplète ou trop volumineuse. Réessaie avec une consigne plus courte.",
-    TOOL_NOT_ALLOWED: "Cette action n’est pas encore disponible dans ERGAVO. Les missions prennent en charge les calculs, l’analyse de texte et les brouillons de correspondance.",
+    TOOL_NOT_ALLOWED: "Cette action n’est pas encore disponible dans ERGAVO. Les missions prennent en charge les calculs, l’analyse de texte, les brouillons de correspondance et les comptes rendus de réunion.",
     INVALID_CORRESPONDENCE_PLAN: "La préparation d’un courrier doit rester une mission unique et isolée.",
     UNSUPPORTED_FIELD: "Le brouillon contient un champ non pris en charge.",
     INVALID_STEP_REFERENCE: "Le plan contient une dépendance entre étapes qui ne peut pas être vérifiée.",

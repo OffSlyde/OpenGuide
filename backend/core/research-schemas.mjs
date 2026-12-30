@@ -10,7 +10,7 @@ const validHttpsUrl = value => {
   if (typeof value !== "string" || value.length > 2000) return false;
   try {
     const url = new URL(value);
-    const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+    const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.+$/, "");
     // Source records must identify public DNS names, never local or literal IP targets.
     // This is a schema-level guard, not a substitute for DNS/IP checks in a future fetch adapter.
     const ipLiteral = hostname.includes(":") || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(hostname);

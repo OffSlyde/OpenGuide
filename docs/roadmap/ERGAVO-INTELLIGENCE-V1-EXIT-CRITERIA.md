@@ -156,3 +156,12 @@ Estimation provisoire : environ 3 à 5 semaines de travail effectif avant une V1
 - Fix commits: `570031c7974f4778810e3361f8762c9996966828`, `68cef9ae6deedd82009238d137202de1cd1e2aa0`; documentation commit `fc2a3e4d1b8e5a1fdb635abc9c089139e81c65b7`.
 - A new workflow run is required for these corrections. No passing CI result is claimed yet.
 - No model, secret, billing setting, provider activation, merge or production deployment was performed.
+
+
+## Validation complète et Preview isolée — 30 décembre 2026
+- Le workflow GitHub Actions #614 a terminé avec succès sur le commit `68cef9ae6deedd82009238d137202de1cd1e2aa0` : tests du moteur de missions réussis et tests navigateur ordinateur/mobile réussis. Le workflow est vert ; les corrections des quatre échecs du run #609 sont validées.
+- La tâche de prévisualisation isolée a également réussi. Version Cloudflare Preview : `d6573428-acdd-4996-a65e-28900c5d91f4`, URL `https://ergavo-preview.7dwmf9z454.workers.dev`.
+- Cette Preview est un environnement isolé lié à la base de test `openguide-migrations-test-20261224`. Aucun fournisseur IA n'est configuré dans cet environnement ; les tests navigateur vérifient explicitement que l'interface ne prétend pas disposer de l'IA ou de la recherche réelle quand elles sont indisponibles.
+- Le run #614 a testé le commit `68cef9a`. Le commit `90ab503` ajouté ensuite ne contient que de la documentation (contrat fournisseur et feuille de route) ; aucun code applicatif n'a changé après le commit testé.
+- La V1 n'est pas prête à être remise à l'utilisateur : le fournisseur IA réel compatible avec le budget 0 €/mois, la recherche documentaire réelle, l'élargissement des parcours métiers, la validation documentaire complète et la revue finale restent à traiter.
+- Aucun déploiement de production, activation de modèle/fournisseur, secret ou changement de facturation n'a été effectué.

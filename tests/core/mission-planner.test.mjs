@@ -93,3 +93,24 @@ test("accepts a single secretariat correspondence draft plan", async () => {
   assert.match(mock.getRequest().system,/never sends an email/i);
   assert.match(mock.getRequest().system,/exactly one secretariat\.correspondence\.draft step/i);
 });
+
+
+test("planner exposes the meeting-minutes and administrative-document tools with strict draft-only rules", async () => {
+  const plan = {
+    version:1, objective:"Préparer une demande administrative", strategy:"Structurer les informations fournies.",
+    steps:[{
+      id:"step-1",order:1,toolId:"secretariat.administrative-document.draft",
+      input:{documentType:"document_request",title:"Demande de copie"},
+      expectedOutput:{documentType:"string",status:"string",title:"string",body:"string",missingFields:"array",warnings:"array",requiresHumanReview:"boolean",externalActionPerformed:"boolean"},
+      verification:"Recomposer le document et comparer exactement."
+    }]
+  };
+  const mock=providerReturning(JSON.stringify(plan));
+  const result=await generateMissionPlan(mock.provider,"Prépare une demande de copie de document.");
+  assert.equal(result.ok,true);
+  assert.equal(result.plan.steps[0].toolId,"secretariat.administrative-document.draft");
+  assert.match(mock.getRequest().system,/secretariat\.administrative-document\.draft/);
+  assert.match(mock.getRequest().system,/never invent/i);
+  assert.match(mock.getRequest().system,/do not send or publish/i);
+  assert.match(mock.getRequest().system,/secretariat\.meeting-minutes\.draft/);
+});

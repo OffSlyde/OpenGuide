@@ -1,4 +1,3 @@
-const DEFAULT_CLOUDFLARE_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const MAX_PROMPT_CHARS = 12000;
 const MAX_OUTPUT_TOKENS = 1200;
 const MAX_MESSAGES = 12;
@@ -40,7 +39,7 @@ export function createMockProvider({ response = "mock response", model = "mock-v
     return { text:normalizeText(response), provider:"mock", model };
   }});
 }
-export function createCloudflareAiProvider(env, { model = DEFAULT_CLOUDFLARE_MODEL } = {}) {
+export function createCloudflareAiProvider(env, { model } = {}) {
   if (!env?.AI || typeof env.AI.run !== "function") throw new TypeError("CLOUDFLARE_AI_BINDING_REQUIRED");
   if (typeof model !== "string" || !model.trim() || model.length > 160) throw new TypeError("INVALID_MODEL");
   return Object.freeze({ id:"cloudflare-ai", model, async generateText(request) {
@@ -72,9 +71,8 @@ export function createOpenAiCompatibleProvider({baseUrl,model,apiKey,fetchImpl=f
       const body=await response.text();
       if(typeof body!=="string"||new TextEncoder().encode(body).byteLength>MAX_MODEL_RESPONSE_BYTES)throw new Error("MODEL_PROVIDER_RESPONSE_TOO_LARGE");
       try{result=JSON.parse(body);}catch{throw new Error("MODEL_PROVIDER_INVALID_JSON");}
-    }else if(typeof response.json==="function"){
-      result=await response.json();
     }else{
+      // Require a byte-bounded text body; response.json() bypasses the size cap.
       throw new Error("MODEL_PROVIDER_INVALID_RESPONSE");
     }
     return {text:normalizeText(result?.choices?.[0]?.message?.content),provider:"openai-compatible",model};

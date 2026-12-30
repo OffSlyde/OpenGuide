@@ -147,3 +147,12 @@ Estimation provisoire : environ 3 à 5 semaines de travail effectif avant une V1
 - Commits: `f8cdd7e04837d9199b967da4197c253fae235f1f`, `0acf923754d27c35d8d21d9919ec747cf0a334b8`.
 - GitHub Actions push run #609 was queued for the new head at the time of this update. No test pass is claimed until the run completes.
 - No model, binding, secret, billing change, merge or production deployment was activated.
+
+
+## Provider CI follow-up and contract documentation — 30 December 2026
+- Workflow #609 completed with 178/182 tests passing. Four failures were isolated: two provider mocks still used JSON-only responses after the adapter tightened its response contract; two Worker tests still supplied provider/model selection after deleting the AI binding and therefore asserted the obsolete unavailable-provider error.
+- Updated those provider mocks to use bounded text bodies. Updated the two Worker no-provider test environments to remove MODEL_PROVIDER and MODEL_NAME as well as the AI binding.
+- Updated `docs/PROVIDER-CONTRACT.md` to reflect the actual explicit model-selection, bounded transport, mission-tool and research-provider boundaries.
+- Fix commits: `570031c7974f4778810e3361f8762c9996966828`, `68cef9ae6deedd82009238d137202de1cd1e2aa0`; documentation commit `fc2a3e4d1b8e5a1fdb635abc9c089139e81c65b7`.
+- A new workflow run is required for these corrections. No passing CI result is claimed yet.
+- No model, secret, billing setting, provider activation, merge or production deployment was performed.

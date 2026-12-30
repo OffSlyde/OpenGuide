@@ -136,8 +136,54 @@ test("explains when a requested professional action is not supported yet", async
   assert.equal(result.ok,false);
   assert.equal(result.status,422);
   assert.equal(result.error.code,"TOOL_NOT_ALLOWED");
-  assert.match(result.error.message,/calculs, l’analyse de texte, les brouillons de correspondance et les comptes rendus de réunion/);
+  assert.match(result.error.message,/calculs, l’analyse de texte, les brouillons de correspondance, les documents administratifs et les comptes rendus de réunion/);
   assert.equal(db.missions.length,0);
+});
+
+
+test("explains the single-step restriction for administrative documents and meeting minutes", async () => {
+  const cases = [
+    {
+      code: "INVALID_ADMIN_DOCUMENT_PLAN",
+      toolId: "secretariat.administrative-document.draft",
+      input: { documentType: "administrative_note", title: "Note", purpose: "Informer" },
+      message: /document administratif.*mission unique et isolée/
+    },
+    {
+      code: "INVALID_MEETING_MINUTES_PLAN",
+      toolId: "secretariat.meeting-minutes.draft",
+      input: { meetingTitle: "Réunion", topics: ["Planning"] },
+      message: /compte rendu.*mission unique et isolée/
+    }
+  ];
+  for (const item of cases) {
+    const db = new FakeD1();
+    const plan = {
+      version: 1,
+      objective: "Préparer un document",
+      strategy: "Le planner a proposé plusieurs étapes.",
+      steps: [
+        {
+          id: "step-1", order: 1, toolId: item.toolId, input: item.input,
+          expectedOutput: { status: "string" },
+          verification: "Vérifier le brouillon."
+        },
+        {
+          id: "step-2", order: 2, toolId: "math.calculate",
+          input: { operation: "add", left: 1, right: 1 },
+          expectedOutput: { value: "number" },
+          verification: "Recalculer le résultat."
+        }
+      ]
+    };
+    const result = await createMissionFromTask(
+      { DB: db }, "user-1", "Prépare le document", item.code, providerFor(plan)
+    );
+    assert.equal(result.ok, false);
+    assert.equal(result.error.code, item.code);
+    assert.match(result.error.message, item.message);
+    assert.equal(db.missions.length, 0);
+  }
 });
 
 test("explains malformed planner output without persisting a mission", async () => {

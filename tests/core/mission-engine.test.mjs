@@ -164,3 +164,42 @@ test("validates only a single-step secretariat plan and rejects unknown fields",
   assert.equal(validateMissionPlan({...plan,steps:[...plan.steps,{...plan.steps[0],id:"step-2",order:2}]}).code,"INVALID_CORRESPONDENCE_PLAN");
   assert.equal(validateMissionPlan({...plan,steps:[{...plan.steps[0],input:{purpose:"ok",unknown:"value"}}]}).code,"UNSUPPORTED_FIELD");
 });
+
+
+test("runs and independently verifies a secretariat meeting-minutes draft", async () => {
+  const { listRegisteredTools, resolveMissionStepInput } = await import("../../backend/core/mission-engine.mjs");
+  const input = {
+    meetingTitle: "Réunion hebdomadaire",
+    meetingDate: "2026-12-30",
+    attendees: ["Camille", "Alex"],
+    topics: ["Planning du chantier"],
+    decisions: ["Conserver le planning actuel"],
+    actionItems: [{ task: "Envoyer le planning actualisé", owner: "Camille", dueDate: "2027-01-05" }],
+    nextMeeting: "2027-01-06"
+  };
+  const output = executeRegisteredTool("secretariat.meeting-minutes.draft", input);
+  assert.equal(output.status, "draft");
+  assert.equal(output.requiresHumanReview, true);
+  assert.equal(output.externalActionPerformed, false);
+  assert.match(output.body, /Planning du chantier/);
+  assert.equal(verifyToolResult("secretariat.meeting-minutes.draft", input, output).passed, true);
+  assert.equal(verifyToolResult("secretariat.meeting-minutes.draft", input, {...output, body:"Altéré"}).code, "RESULT_MISMATCH");
+  assert.ok(listRegisteredTools().some(tool => tool.id === "secretariat.meeting-minutes.draft"));
+  assert.deepEqual(resolveMissionStepInput({toolId:"secretariat.meeting-minutes.draft",input}, new Map()), input);
+});
+
+test("validates a single-step meeting-minutes plan and rejects unsafe variants", () => {
+  const plan = {
+    version:1, objective:"Préparer le compte rendu", strategy:"Structurer les informations fournies.",
+    steps:[{
+      id:"step-1",order:1,toolId:"secretariat.meeting-minutes.draft",
+      input:{meetingTitle:"Réunion hebdomadaire",topics:["Planning"]},
+      expectedOutput:{documentType:"string",status:"string",title:"string",body:"string",meeting:"object",missingFields:"array",warnings:"array",requiresHumanReview:"boolean",externalActionPerformed:"boolean"},
+      verification:"Recomposer le compte rendu depuis les informations fournies et comparer exactement."
+    }]
+  };
+  assert.equal(validateMissionPlan(plan).ok,true);
+  assert.equal(validateMissionPlan({...plan,steps:[...plan.steps,{...plan.steps[0],id:"step-2",order:2}]}).code,"INVALID_MEETING_MINUTES_PLAN");
+  assert.equal(validateMissionPlan({...plan,steps:[{...plan.steps[0],input:{meetingTitle:"Réunion",unexpected:true}}]}).code,"UNSUPPORTED_FIELD");
+  assert.equal(validateMissionPlan({...plan,steps:[{...plan.steps[0],expectedOutput:{...plan.steps[0].expectedOutput,extra:"string"}}]}).code,"INVALID_EXPECTED_OUTPUT");
+});

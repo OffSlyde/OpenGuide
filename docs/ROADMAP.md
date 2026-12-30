@@ -158,3 +158,13 @@ Initial candidates include automotive mechanics, secretarial and administrative 
 - Added mission-engine tests for tool registration, validation, execution, input resolution and tamper detection, plus a mission-service end-to-end test for persistence and verification.
 - Validation is pending for the integration commits; the previous 187/187 result applies to the standalone skill before mission-engine integration.
 - Commits: engine `203f875b28e73b63b306635285baa0eed9849fd4`, planner `285161a83bf505c1083e7869bd81b6a9cf475d0a`, engine tests `3291940cf917f50455afe1d4669d9276a416aa7e`, mission E2E `4d7912aef7953a140478e50af8bea6797b82cf9a`, user-facing capability text/test `da2dbef458d05a38984b7bc38b970999d6639d5b` and `4f85503270f181c5b121d1458a09f92fe30fc691`.
+
+
+## Administrative document drafting — 30 December 2026
+- Added `backend/skills/secretariat/administrative-document.mjs` for administrative notes, document requests, document transmissions and follow-up drafts.
+- Inputs are strictly allowlisted and bounded; supplied facts are preserved without inventing dates, references or supporting details.
+- Missing information is listed explicitly. Every result remains a draft, requires human review, performs no external action and carries a warning that legal/regulatory requirements and supporting documents must be checked.
+- Added six focused standalone tests and registered `secretariat.administrative-document.draft` in the mission engine with single-step plan validation and independent exact-output verification.
+- Exposed the tool in the mission planner and added mission-engine plus end-to-end mission-service tests.
+- Commits: skill `25dc6bf8f702bb9c1ce79bcee9a5a813f7c7d198`; standalone tests `b90f3441bf016d76890b794c511f153d5d31a9f7`; engine `a145e4913f08472e72c49ea06a92d4319f043956`; planner `56ff02da4efe9bcbd3a6ebab5821cd616aa5c18f`; engine tests `70df8cf8924fa9cce47816574b1d9f3a4916f4cc`; mission-service E2E `cf550d6ad54e8e9537862c4e0ec2d499a5430144`.
+- CI run #633 exposed a syntax error in the meeting-minutes planner prompt. The invalid escaping was corrected in commit `22082c69df3d9a9675772e68f35503e6c1941f8c`. The failure is not counted as a pass; automated validation of the corrected and subsequent administrative-document commits is still pending.

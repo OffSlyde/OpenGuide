@@ -138,3 +138,12 @@ Estimation provisoire : environ 3 à 5 semaines de travail effectif avant une V1
 - Commits correctifs : `ffebc5e57cc1f3f13eec08d13939cfbcc914cf62`, `56c5f6f1cfdff0375ca68946583b4d68271a4e5e`, `44d630dec6bef25d7841f56aeb40e57ee5f69e79`, `21ae77945010cdbabad2762e11494637c77ea259`, `91b86e6aae280717fcf8fbf094f059b4b42362f7`.
 - Au contrôle du 30 décembre, aucun workflow ni statut de contrôle n'était attaché au dernier SHA. La validation automatique reste donc en attente ; aucun succès n'est revendiqué.
 - Aucun fournisseur réel, modèle, secret, quota payant, déploiement ou changement de facturation n'a été activé.
+
+
+## Provider adapter hardening — 30 December 2026
+- Removed the implicit default model from direct Cloudflare adapter construction; callers must supply a model explicitly.
+- Removed the unbounded `response.json()` fallback from the OpenAI-compatible adapter. It now requires a text body and enforces the 64 KiB cap before JSON parsing.
+- Updated provider tests to pass explicit models and bounded text responses; added regressions for missing direct model selection and JSON-only response adapters.
+- Commits: `f8cdd7e04837d9199b967da4197c253fae235f1f`, `0acf923754d27c35d8d21d9919ec747cf0a334b8`.
+- GitHub Actions push run #609 was queued for the new head at the time of this update. No test pass is claimed until the run completes.
+- No model, binding, secret, billing change, merge or production deployment was activated.

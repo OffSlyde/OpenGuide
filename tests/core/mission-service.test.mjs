@@ -327,3 +327,58 @@ test("text analysis runs end-to-end, persists exact statistics and independently
   assert.equal(db.steps.length, 1);
   assert.ok(db.events.some(event => event.event_type === "mission_verified"));
 });
+
+
+test("meeting minutes run end-to-end through the planner, persist a verified draft and never publish it", async () => {
+  const db = new FakeD1();
+  const task = "Prépare le compte rendu de la réunion hebdomadaire : Camille et Alex étaient présents. Le sujet était le planning du chantier. Décision : conserver le planning. Camille envoie le planning actualisé pour le 5 janvier.";
+  const input = {
+    meetingTitle: "Réunion hebdomadaire",
+    meetingDate: "2026-12-30",
+    attendees: ["Camille", "Alex"],
+    topics: ["Planning du chantier"],
+    decisions: ["Conserver le planning actuel"],
+    actionItems: [{ task: "Envoyer le planning actualisé", owner: "Camille", dueDate: "2027-01-05" }]
+  };
+  const plan = {
+    version: 1,
+    objective: "Préparer le compte rendu de réunion",
+    strategy: "Structurer les seuls faits fournis puis recalculer le brouillon pour le vérifier.",
+    steps: [{
+      id: "step-1",
+      order: 1,
+      toolId: "secretariat.meeting-minutes.draft",
+      input,
+      expectedOutput: {
+        documentType: "string",
+        status: "string",
+        title: "string",
+        body: "string",
+        meeting: "object",
+        missingFields: "array",
+        warnings: "array",
+        requiresHumanReview: "boolean",
+        externalActionPerformed: "boolean"
+      },
+      verification: "Recomposer le compte rendu depuis les informations fournies et comparer exactement."
+    }]
+  };
+
+  const result = await createMissionFromTask(
+    { DB: db }, "user-1", task, "meeting-minutes-e2e", providerFor(plan)
+  );
+
+  assert.equal(result.ok, true);
+  assert.equal(result.mission.status, "completed");
+  assert.equal(result.mission.verification.passed, true);
+  assert.equal(result.mission.steps.length, 1);
+  assert.equal(result.mission.steps[0].verification.passed, true);
+  assert.equal(result.mission.result.status, "draft");
+  assert.equal(result.mission.result.requiresHumanReview, true);
+  assert.equal(result.mission.result.externalActionPerformed, false);
+  assert.match(result.mission.result.body, /Planning du chantier/);
+  assert.match(result.mission.result.body, /Responsable : Camille/);
+  assert.equal(db.missions.length, 1);
+  assert.equal(db.steps.length, 1);
+  assert.ok(db.events.some(event => event.event_type === "mission_verified"));
+});

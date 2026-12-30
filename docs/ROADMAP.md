@@ -125,3 +125,15 @@ Initial candidates include automotive mechanics, secretarial and administrative 
 - Never promise unlimited usage or permanent zero-cost infrastructure.
 - Preserve account security, tenant isolation and user control.
 - No uncontrolled self-modification or automatic training from private conversations.
+
+
+## ERGAVO V1 — état vérifié au 30 décembre 2026
+
+- **Intelligence Core :** moteur de missions, registre d'outils, validation, vérification, idempotence et reprise sont implémentés sur la branche de travail. Les parcours couverts comprennent calculs, analyse de texte et brouillons de correspondance.
+- **Fournisseur IA :** adaptateurs découplés et durcis ; sélection explicite du fournisseur et du modèle. Aucun fournisseur réel n'est activé sur la Preview.
+- **Recherche :** pipeline d'évidence et cycle de mission testés avec fournisseur de fixtures. La route publique refuse les fixtures et reste indisponible tant qu'un adaptateur de recherche réel, sûr et compatible avec le budget n'est pas conçu.
+- **Documents et espace :** projets, documents, historique, import/export et sauvegarde/restauration sont présents ; la validation complète des parcours et de la synchronisation multi-appareils reste à terminer.
+- **Qualité :** GitHub Actions #614 : 182 tests sur 182 réussis, y compris les tests navigateur ordinateur/mobile. La Preview isolée a été déployée avec succès sur une base de test, sans fournisseur IA.
+- **À faire avant la V1 testable :** choisir et valider un fournisseur réellement utilisable à 0 €/mois ; terminer les parcours métier prioritaires et documentaires ; vérifier sécurité, synchronisation, ergonomie iPhone et gestion des erreurs ; réaliser une revue de sortie complète.
+- **Limites de livraison :** PR #62 encore en brouillon, non fusionnée. Pas de déploiement de production, pas de dépense et pas d'activation de fournisseur sans accord explicite.
+

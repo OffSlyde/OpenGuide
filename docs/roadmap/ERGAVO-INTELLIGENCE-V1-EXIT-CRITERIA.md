@@ -128,3 +128,13 @@ Estimation provisoire : environ 3 à 5 semaines de travail effectif avant une V1
 - Commits correctifs : `ffebc5e57cc1f3f13eec08d13939cfbcc914cf62`, `56c5f6f1cfdff0375ca68946583b4d68271a4e5e`, `44d630dec6bef25d7841f56aeb40e57ee5f69e79`.
 - La relance CI sur le dernier commit n'est pas encore visible dans GitHub Actions au moment de cette actualisation ; aucune réussite n'est revendiquée.
 - Aucun fournisseur réel, modèle, secret, quota payant ou déploiement de production n'a été activé.
+
+
+### Vérification post-correction — 30 décembre 2026
+- Les journaux du workflow #597 ont été analysés : l'échec principal venait du harnais Worker, qui fournissait un binding IA simulé sans déclarer explicitement `MODEL_PROVIDER` et `MODEL_NAME`. Plusieurs tests de mission recevaient donc correctement une réponse 503 indiquant l'absence de fournisseur configuré.
+- Le harnais de tests a été corrigé pour sélectionner explicitement le fournisseur et le modèle de test ; les scénarios testant l'absence de fournisseur retirent ces variables.
+- La validation de configuration vérifie aussi l'identifiant du fournisseur avant le nom du modèle ; un identifiant inconnu conserve ainsi son erreur spécifique.
+- Le commentaire de contrat dans l'adaptateur a été corrigé pour refléter l'activation exclusivement explicite.
+- Commits correctifs : `ffebc5e57cc1f3f13eec08d13939cfbcc914cf62`, `56c5f6f1cfdff0375ca68946583b4d68271a4e5e`, `44d630dec6bef25d7841f56aeb40e57ee5f69e79`, `21ae77945010cdbabad2762e11494637c77ea259`, `91b86e6aae280717fcf8fbf094f059b4b42362f7`.
+- Au contrôle du 30 décembre, aucun workflow ni statut de contrôle n'était attaché au dernier SHA. La validation automatique reste donc en attente ; aucun succès n'est revendiqué.
+- Aucun fournisseur réel, modèle, secret, quota payant, déploiement ou changement de facturation n'a été activé.

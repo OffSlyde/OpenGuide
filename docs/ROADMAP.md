@@ -187,3 +187,13 @@ Initial candidates include automotive mechanics, secretarial and administrative 
 - The mission engine now includes deterministic administrative-document and meeting-minutes drafting alongside the previously integrated capabilities. Both remain draft-only, use supplied facts, require human review and perform no external action.
 - This validation confirms the tested code and browser smoke suite only. It does not validate live model inference, live web research, production data migration, complete document restore/synchronization, or final iPhone acceptance.
 - PR #62 remains open, draft and unmerged. No production deployment, paid provider, billing change or model activation was performed.
+
+
+## Validation update — 30 December 2026 (latest security-test commit)
+
+- Commit `1589d6269d8853a6ab37afcfae46f4d8d9266e33` adds regression coverage for abbreviated and mixed-radix IPv4 loopback spellings, IPv6 loopback, and local hostnames with trailing DNS root dots.
+- GitHub Actions push run #668 passed **206/206 automated tests** and **46/46 desktop/mobile browser tests**, with zero failures.
+- Run #668 also deployed the isolated Cloudflare Preview successfully. This confirms deployment of the test commit to the isolated Preview only; it is not a production deployment.
+- The URL schema checks remain a first-line input validation only. A real research fetch adapter still requires DNS resolution and rejection of private/reserved IP answers, redirect revalidation, bounded response handling and source-content validation before live research can be enabled.
+- Live model inference and live web research remain unavailable on this Preview. No provider, paid service, secret, billing change or production deployment was activated.
+- PR #62 remains open, draft and unmerged.

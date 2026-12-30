@@ -15,3 +15,14 @@ test("rejects local and loopback hostnames with trailing DNS root dots", () => {
     assert.deepEqual(validateSourceRecord(source), { ok: false, code: "INVALID_SOURCE_RECORD" }, url);
   }
 });
+
+test("rejects alternate numeric spellings of the IPv4 loopback address", () => {
+  for (const url of [
+    "https://2130706433/maintenance",
+    "https://0x7f000001/maintenance",
+    "https://0177.0.0.1/maintenance"
+  ]) {
+    const source = { ...structuredClone(MOCK_RESEARCH_FIXTURES[0]), url };
+    assert.deepEqual(validateSourceRecord(source), { ok: false, code: "INVALID_SOURCE_RECORD" }, url);
+  }
+});

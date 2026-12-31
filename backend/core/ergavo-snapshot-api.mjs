@@ -127,6 +127,9 @@ export async function handleSnapshotApi(request, { userId, repository } = {}) {
     });
     return result({ snapshot: ingested }, ingested.status === "created" ? 201 : 200);
   } catch (error) {
+    if (error?.code === "SNAPSHOT_CONFLICT") {
+      return result({ error: "Ce snapshot a été modifié simultanément. Recharge la dernière version avant de réessayer." }, 409);
+    }
     if (error instanceof TypeError || error instanceof RangeError) {
       return result({ error: error.message }, 400);
     }

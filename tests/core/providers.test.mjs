@@ -17,7 +17,7 @@ test("Cloudflare adapter maps the provider contract to the AI binding", async ()
   const provider = createCloudflareAiProvider({
     AI: { async run(model, payload) { call = { model, payload }; return { response: "draft plan" }; } }
   }, { model: "test-model", jsonMode: true });
-  const result = await provider.generateText(request);
+  const result = await provider.generateText({ ...request, responseFormat: { type: "json_object" } });
   assert.equal(result.text, "draft plan");
   assert.equal(result.provider, "cloudflare-ai");
   assert.equal(call.model, "test-model");

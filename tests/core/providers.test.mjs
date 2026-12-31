@@ -111,6 +111,14 @@ test("configured provider remains inactive when no provider is configured", () =
   assert.equal(createConfiguredTextProvider({}),null);
 });
 
+test("provider and model settings cannot activate inference without separate approval", () => {
+  assert.equal(createConfiguredTextProvider({
+    MODEL_PROVIDER:"cloudflare-ai",
+    MODEL_NAME:"@cf/example/open-model",
+    AI:{async run(){throw new Error("must remain inactive");}}
+  }),null);
+});
+
 test("an AI binding alone never activates a provider implicitly", () => {
   assert.equal(createConfiguredTextProvider({
     AI:{async run(){return {response:"must remain inactive"};}}
@@ -127,19 +135,21 @@ test("Cloudflare provider configuration requires an explicit model name", () => 
 test("explicit Cloudflare configuration uses only the explicitly selected model", () => {
   const provider=createConfiguredTextProvider({
     MODEL_PROVIDER:"cloudflare-ai",
+    MODEL_ACTIVATION_APPROVED:"true",
     MODEL_NAME:"@cf/example/open-model",
     AI:{async run(){return {response:"ok"};}}
   });
   assert.equal(provider.id,"cloudflare-ai");
   assert.equal(provider.model,"@cf/example/open-model");
   assert.equal(provider.supportsJsonMode,false);
-  const jsonProvider=createConfiguredTextProvider({MODEL_PROVIDER:"cloudflare-ai",MODEL_NAME:"@cf/example/open-model",MODEL_JSON_MODE:"true",AI:{async run(){return {response:"ok"};}}});
+  const jsonProvider=createConfiguredTextProvider({MODEL_PROVIDER:"cloudflare-ai",MODEL_ACTIVATION_APPROVED:"true",MODEL_NAME:"@cf/example/open-model",MODEL_JSON_MODE:"true",AI:{async run(){return {response:"ok"};}}});
   assert.equal(jsonProvider.supportsJsonMode,true);
 });
 
 test("configured provider selects an explicitly configured compatible endpoint", () => {
   const provider=createConfiguredTextProvider({
     MODEL_PROVIDER:"openai-compatible",
+    MODEL_ACTIVATION_APPROVED:"true",
     MODEL_BASE_URL:"https://models.example.test/v1",
     MODEL_NAME:"ergavo-local"
   });

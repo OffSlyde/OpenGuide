@@ -148,3 +148,12 @@ Initial candidates include automotive mechanics, secretarial and administrative 
 - Validation du commit `de9847d74c2eb6f4e8cc8229d7909bc798282f02` : **212/212 tests automatisés** et **46/46 tests navigateur** réussis, zéro échec.
 - Le contrôle est couvert par des tests de non-activation. Il ne valide pas encore le quota réel, la formule du compte Cloudflare ni la qualité d’un modèle en production : ces portes restent fermées.
 - La PR #62 reste en brouillon. Aucun binding Workers AI, secret, modèle réel, service payant ou déploiement de production n’a été activé.
+
+
+## Validation — erreurs du fournisseur IA (31 décembre 2026)
+
+- Le traitement des erreurs du fournisseur dans le parcours de mission conserve désormais les statuts adaptés : quota `429`, réponse invalide `502`, indisponibilité `503` et délai dépassé `504`.
+- Les messages retournés sont assainis et ne divulguent pas le détail interne du fournisseur.
+- Commit `74ff44d6b381c06e3e19877ccb76b1e695d480fa` : GitHub Actions run #734 terminé avec succès — **213/213 tests automatisés**, **46/46 tests navigateur** (Chromium desktop et WebKit mobile), zéro échec.
+- La Preview isolée a été déployée par le workflow. Cela ne constitue pas une validation sur appareil iPhone réel et n’active aucun fournisseur IA réel.
+- Aucun modèle, secret, service payant ou déploiement de production n’a été activé ; la PR #62 reste en brouillon et non fusionnée.

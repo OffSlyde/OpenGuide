@@ -32,6 +32,7 @@ If any item is unverified, the provider remains disabled.
 ## Required technical safeguards
 
 - Explicit provider and model selection; no implicit model default.
+- A separate `MODEL_ACTIVATION_APPROVED=true` deployment flag is also required. Provider/model variables or an AI binding alone cannot activate inference; leave this flag unset until the zero-cost, account-plan and explicit user-authorization gates have all been satisfied.
 - Provider-neutral adapter so a future ERGAVO-hosted or ERGAVO-adapted model can replace the temporary V1 model.
 - Bounded prompt, message count, output tokens, request duration and response size.
 - Per-user and global request limits before exposing the service beyond the single-user preview.

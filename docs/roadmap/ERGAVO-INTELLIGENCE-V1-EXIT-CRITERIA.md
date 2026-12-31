@@ -210,3 +210,13 @@ Une lecture du chemin Worker → API Snapshot → ingestor → dépôt D1 et de 
 - Cette observation ne démontre pas une fuite entre utilisateurs : le scope serveur et les tests SQLite existants couvrent déjà l'isolation utilisateur. Elle concerne la cohérence des versions d'un même snapshot lors d'écritures simultanées.
 
 **Conséquence V1 :** conserver l'import manuel et les usages séquentiels sous les limites actuelles ; ne pas présenter l'historique des snapshots comme une chaîne de versions concurrentes garantie tant que le contrôle atomique et son test ne sont pas ajoutés.
+
+
+## Correction de concurrence Snapshot — 31 décembre 2026
+
+- Le dépôt D1 applique désormais un compare-and-swap atomique lors d'une mise à jour : l'écriture n'est acceptée que si l'empreinte actuellement stockée correspond à `previousContentHash`.
+- Si une autre écriture a déjà fait évoluer le snapshot, le dépôt renvoie `SNAPSHOT_CONFLICT` et l'API retourne HTTP 409 avec une consigne de rechargement de la version courante.
+- Un test SQLite reproduit deux écritures concurrentes depuis la même empreinte précédente et vérifie qu'une seule réussit, que l'autre reçoit `SNAPSHOT_CONFLICT`, et que la révision persistée reste cohérente.
+- Un test API vérifie la traduction du conflit en HTTP 409.
+- Code et tests sont présents sur la tête PR `4ff26cf39b09264d3fc04e07635629199166cabc`. Le contrôle navigateur PR #709 a réussi. Le workflow push #708 est encore signalé en attente et ses jobs ne sont pas encore exposés ; la validation CI complète du dernier commit reste donc ouverte.
+- Aucun déploiement, activation de fournisseur, changement de facturation ou fusion n'a été effectué dans le cadre de cette correction.

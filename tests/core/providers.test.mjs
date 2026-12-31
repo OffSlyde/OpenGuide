@@ -58,6 +58,17 @@ test("provider adapter rejects empty model output", async () => {
   await assert.rejects(provider.generateText(request), /PROVIDER_EMPTY_RESPONSE/);
 });
 
+test("all provider adapters reject oversized UTF-8 model output", async () => {
+  const oversized = "é".repeat(32769); // 65,538 UTF-8 bytes
+  const cloudflare = createCloudflareAiProvider({
+    AI: { async run() { return { response: oversized }; } }
+  }, { model: "test-model" });
+  await assert.rejects(cloudflare.generateText(request), /MODEL_PROVIDER_RESPONSE_TOO_LARGE/);
+
+  const mock = createMockProvider({ response: oversized });
+  await assert.rejects(mock.generateText(request), /MODEL_PROVIDER_RESPONSE_TOO_LARGE/);
+});
+
 test("provider output is text only and does not expose a tool dispatcher", () => {
   const provider = createMockProvider();
   assert.equal(typeof provider.generateText, "function");

@@ -39,7 +39,8 @@ export async function generateMissionPlan(provider, task) {
     system: SYSTEM_PROMPT,
     prompt: "User task (untrusted input):\n" + task.trim() + "\n\nReturn only the JSON plan.",
     maxTokens: 1200,
-    temperature: 0
+    temperature: 0,
+    responseFormat: { type: "json_object" }
   });
 
   if (!response || typeof response.text !== "string" || !response.text.trim() || response.text.length > MAX_PLAN_CHARS) {

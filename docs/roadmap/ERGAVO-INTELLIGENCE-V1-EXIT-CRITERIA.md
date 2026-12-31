@@ -165,3 +165,16 @@ Estimation provisoire : environ 3 à 5 semaines de travail effectif avant une V1
 - Le run #614 a testé le commit `68cef9a`. Le commit `90ab503` ajouté ensuite ne contient que de la documentation (contrat fournisseur et feuille de route) ; aucun code applicatif n'a changé après le commit testé.
 - La V1 n'est pas prête à être remise à l'utilisateur : le fournisseur IA réel compatible avec le budget 0 €/mois, la recherche documentaire réelle, l'élargissement des parcours métiers, la validation documentaire complète et la revue finale restent à traiter.
 - Aucun déploiement de production, activation de modèle/fournisseur, secret ou changement de facturation n'a été effectué.
+
+
+## Validation and release status — 31 December 2026
+
+- Latest code head: `bc086948c38de1ecc5c7169337d02c7c0a72abc3` on `feat/secretariat-mission-tool`, PR #62.
+- GitHub Actions PR run #698 and push run #697 both completed successfully: **208/208 automated tests passed**, **46/46 desktop/mobile browser tests passed**, zero failures.
+- Push run #697 deployed the isolated Cloudflare Preview successfully: `https://ergavo-preview.7dwmf9z454.workers.dev`, version `ebe444f0-3b97-4321-ad97-e57b7136a401`. This is not a production deployment and the Preview has no real AI provider configured.
+- Provider adapters expose JSON-mode capability explicitly. The planner requests structured JSON mode only when the selected adapter declares support; the model selection must still be checked against the exact provider's supported-model list.
+- The zero-cost model gate remains open: Cloudflare account subscription access is not available through the current connection, the preview Worker reports `usage_model: standard`, and no exact model/account pairing has been verified for quality, license, JSON behavior and a hard zero-cost ceiling.
+- Measurable real-model quality evaluation is still missing. Existing automated tests verify deterministic tool behavior, validation, allowlists and safety boundaries; they do not establish that a live model consistently chooses the correct tool or produces high-quality professional drafts.
+- Live research remains disabled until DNS/IP validation and pinned transport can be guaranteed. No production deployment, paid service, billing change, provider activation, model binding or secret was performed.
+
+**Release decision:** V1 is not yet ready for personal testing. The remaining release blockers include a verified zero-cost inference configuration, representative real-model quality evaluations, safe live research or a clearly scoped offline alternative, and end-to-end document/mobile release review.

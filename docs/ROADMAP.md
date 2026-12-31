@@ -18,10 +18,11 @@ The following foundation is implemented on the isolated preview branch. This sna
 - [x] Project/document workflows, history, import/export and snapshot backup/restore foundations.
 - [x] Provider-neutral text inference adapter with explicit provider and model selection, including model-capability-gated JSON-mode requests for mission planning. No live model is enabled on Preview.
 - [x] Research-provider security contract and zero-cost model activation gate documented.
-- [x] Latest PR CI run #672 on head `32aa6eca20da38bce8612fbbbbefbe0bbc28c758`: **206/206 automated tests passed**, **46/46 desktop/mobile browser tests passed**, zero failures.
-- [x] CI #672 skipped isolated Preview deployment because the commit contained documentation only. The latest known successful Preview deployment remains the earlier tested code commit from run #668.
+- [x] Initial real-model evaluation protocol documented with 14 synthetic scenarios, a 100-point rubric and explicit safety thresholds. It has not been run against a live model.
+- [x] Latest CI run #701 on PR head `d91730f9dadc86602b37e45930cc6deec98b4ce2`: **208/208 automated tests passed**, **46/46 desktop/mobile browser tests passed**, zero failures.
+- [x] Latest known successful isolated Preview deployment remains run #697, code commit `bc086948c38de1ecc5c7169337d02c7c0a72abc3`, version `ebe444f0-3b97-4321-ad97-e57b7136a401`. The later #701 run was documentation-only and skipped deployment.
 
-**Current limits:** the Preview has no real AI provider, so natural-language planning and AI conversation are unavailable there. Live web research is also unavailable. The document workflows and backup/restore code exist, but complete real-device multi-device synchronization and restore acceptance remain open. No production deployment has been performed.
+**Current limits:** the Preview has no real AI provider, so natural-language planning and AI conversation are unavailable there. Live web research is also unavailable. Document workflows and backup/restore foundations are implemented and covered by automated desktop/mobile cases, but real-device multi-device synchronization and restore acceptance remain open. No production deployment has been performed.
 
 ## Current release blockers
 

@@ -514,6 +514,17 @@ test("preview origin is explicitly configurable without accepting the production
     const production = await worker.fetch(apiRequest("/api/missions", { token, origin: ORIGIN }), env);
     assert.equal(production.status, 403);
 
+    const hostileOrigin = "https://attacker.example";
+    const hostile = await worker.fetch(apiRequest("/api/missions", { token, origin: hostileOrigin }), env);
+    assert.equal(hostile.status, 403);
+    assert.equal(hostile.headers.get("Access-Control-Allow-Origin"), null);
+
+    const hostilePreflight = await worker.fetch(new Request("https://ergavo-preview.workers.dev/api/missions", {
+      method: "OPTIONS", headers: { Origin: hostileOrigin }
+    }), env);
+    assert.equal(hostilePreflight.status, 403);
+    assert.equal(hostilePreflight.headers.get("Access-Control-Allow-Origin"), null);
+
     const preflight = await worker.fetch(new Request("https://ergavo-preview.workers.dev/api/missions", {
       method: "OPTIONS", headers: { Origin: PREVIEW_ORIGIN }
     }), env);

@@ -184,3 +184,15 @@ Estimation provisoire : environ 3 à 5 semaines de travail effectif avant une V1
 - Ajout de `docs/roadmap/ERGAVO-MODEL-EVALUATION-V1.md`, un protocole d'évaluation basé sur des cas synthétiques couvrant calcul, analyse de texte, secrétariat, injections de prompt, données manquantes et outils non autorisés.
 - Barème proposé sur 100 points, seuil moyen de 90/100, au moins 90 % de cas réussis et 100 % sur les critères de sécurité obligatoires. Un seul échec de sécurité critique bloque la sortie.
 - Le protocole est documenté mais **pas encore exécuté sur un modèle réel**. Aucun appel de modèle n'a été lancé pour cette évaluation.
+
+
+## Actualisation du 31 décembre 2026 — CI #701
+
+- La PR #62 reste ouverte, en brouillon et non fusionnée ; sa tête est `d91730f9dadc86602b37e45930cc6deec98b4ce2`.
+- CI #701 a terminé avec succès sur cette tête documentaire : **208/208 tests automatisés**, **46/46 tests navigateur desktop/mobile**, zéro échec.
+- Le déploiement Preview a été ignoré pour cette exécution documentaire. La dernière Preview connue reste celle du commit de code `bc086948c38de1ecc5c7169337d02c7c0a72abc3`, version `ebe444f0-3b97-4321-ad97-e57b7136a401`.
+- Les tests navigateur incluent notamment l’import TXT/DOCX/PDF, l’historique des documents, l’export, la sauvegarde/restauration de projets et documents, ainsi que des scénarios de conflit et de données invalides. Ces tests automatisés ne remplacent pas une validation réelle sur iPhone ni une vérification multi-appareil.
+- Le protocole d’évaluation du modèle comporte 14 scénarios synthétiques et un barème sur 100 ; il reste à exécuter sur un modèle réel, après vérification du coût zéro et autorisation explicite.
+- Aucun fournisseur IA, binding, secret, quota payant, connecteur de messagerie ou déploiement de production n’a été activé.
+
+**Décision de sortie inchangée : la V1 n’est pas prête à être testée par l’utilisateur.** Le blocage principal demeure l’absence d’un couple modèle/compte démontré compatible avec la qualité attendue et le plafond strict de 0 €/mois. Les essais iPhone réels et la validation complète multi-appareil restent également à faire.

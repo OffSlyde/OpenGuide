@@ -8,7 +8,7 @@ A provider implements:
 
 - `id`: stable adapter identifier.
 - `model`: explicitly selected model identifier.
-- `generateText({ system, prompt, messages?, maxTokens?, temperature? })`: returns `{ text, provider, model }`.
+- `generateText({ system, prompt, messages?, maxTokens?, temperature?, responseFormat? })`: returns `{ text, provider, model }`. The optional `responseFormat` is currently restricted to `{ type: "json_object" }`.
 
 The current adapters are:
 
@@ -20,7 +20,7 @@ The Worker activates a configured text provider only when both `MODEL_PROVIDER` 
 
 ## Transport and input limits
 
-- Requests accept a bounded system prompt, prompt, message history, token count and temperature.
+- Requests accept a bounded system prompt, prompt, message history, token count and temperature. JSON mode is an explicit opt-in and accepts only `{ type: "json_object" }`; arbitrary provider-specific response schemas are rejected.
 - The OpenAI-compatible adapter rejects non-HTTPS endpoint URLs, URL credentials, redirects and non-success HTTP responses.
 - Requests use a 15-second timeout and `no-store` caching.
 - Response bodies must expose a text reader; the adapter rejects bodies over 64 KiB before JSON parsing. JSON-only mock or non-standard response objects are rejected rather than parsed without a size check.
@@ -30,7 +30,7 @@ These are transport safeguards, not a complete network security policy for a fut
 
 ## Planner and mission integration boundary
 
-`backend/core/mission-planner.mjs` requests a JSON mission proposal from a provider implementing this contract. The proposal is parsed and passed to `validateMissionPlan`; the mission service persists and executes only validated, allowlisted plans.
+`backend/core/mission-planner.mjs` requests a JSON mission proposal using the provider-neutral JSON-mode option. The Cloudflare and OpenAI-compatible adapters translate this to `response_format: { type: "json_object" }`. The proposal is still parsed and passed to `validateMissionPlan`; JSON mode improves formatting reliability but is not a security boundary or correctness guarantee. The mission service persists and executes only validated, allowlisted plans.
 
 The current registered professional tools are:
 

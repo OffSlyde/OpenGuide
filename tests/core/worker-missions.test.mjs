@@ -99,6 +99,8 @@ function environment(db, aiRun, allowedOrigin) {
     CHAT_LIMITER: { async limit() { return { success: true }; } },
     MODEL_PROVIDER: "cloudflare-ai",
     MODEL_NAME: "ergavo-test-model",
+    // Test-only provider activation; no live deployment configuration is changed.
+    MODEL_ACTIVATION_APPROVED: "true",
     AI: { async run(model, payload) { return aiRun(model, payload); } }
   };
 }

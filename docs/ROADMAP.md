@@ -73,7 +73,7 @@ The product target is to serve organizations of different sizes through one miss
 
 - [ ] Design tenant and authorization boundaries into the Intelligence Core.
 - [x] Keep provider and storage interfaces deployment-neutral.
-- [x] Request JSON mode for model-generated mission plans; server-side validation remains authoritative.
+- [x] Request JSON mode for model-generated mission plans only when the exact adapter/model declares support; otherwise rely on prompt-constrained JSON plus server-side validation.
 - [ ] Deliver Cloud UE as the first operational target, once provider, hosting and compliance choices are approved.
 - [ ] Design Private deployment after the core and organization workspace are stable.
 - [ ] Validate Sovereign/offline feasibility separately, including hardware sizing, model licensing, patching and security operations.
@@ -87,7 +87,7 @@ Initial candidates include automotive mechanics, secretarial and administrative 
 ## Phase 2 — First métier skill and reliability
 
 - [x] Implement first secretariat drafts: correspondence, meeting minutes and administrative documents.
-- [ ] Define measurable quality criteria and evaluation fixtures with representative examples.
+- [ ] Define measurable quality criteria and evaluation fixtures with representative examples. Existing deterministic regression tests validate schemas, allowlists, recomputation and draft-only behavior, but they do not yet measure real-model task quality.
 - [ ] Add explicit missing-information and approval states to all future consequential workflows.
 - [ ] Add failure handling, retry policy, cancellation and recovery.
 - [ ] Record minimized mission events and verification evidence.
@@ -133,9 +133,9 @@ Initial candidates include automotive mechanics, secretarial and administrative 
 - Preserve account security, tenant isolation and user control.
 - No uncontrolled self-modification or automatic training from private conversations.
 
-## Security and cost decisions — 31 December 2026
+## Security, inference and CI update — 31 December 2026
 
 - `docs/RESEARCH-PROVIDER-SECURITY-CONTRACT.md` defines the required protections for any future live research fetcher, including DNS resolution, public-IP validation, pinned transport, TLS, redirect revalidation and bounded responses.
 - `docs/ZERO-COST-MODEL-ACTIVATION-GATE.md` defines the conditions for any V1 model activation. Cloudflare's Workers AI free allowance is 10,000 Neurons/day with requests failing after the limit on Workers Free; Workers Paid bills overage. GLM-4.7-Flash is listed among free-plan models but is not on the JSON Mode supported list; the model documented for JSON Mode has not been verified as free-plan eligible. Local development calls execute remotely and count toward usage. The preview's `standard` Worker usage model and unavailable subscription read mean the account's plan must be reconciled before any inference.
-- PR CI #674 confirmed **206/206 automated tests** and **46/46 desktop/mobile browser tests** before the provider capability-gated JSON-mode changes. New provider/planner changes and regression tests have since been committed and require a fresh CI run. The isolated Preview deployment was skipped for the documentation-only commit.
-- PR #62 remains open, draft and unmerged. No real model, live research provider, secret, billing change, paid service or production deployment has been activated.
+- PR CI #698 and push CI #697 both completed successfully on `bc086948c38de1ecc5c7169337d02c7c0a72abc3`: **208/208 automated tests** and **46/46 desktop/mobile browser tests**, zero failures. The push workflow also deployed the isolated Preview successfully at `https://ergavo-preview.7dwmf9z454.workers.dev`, version `ebe444f0-3b97-4321-ad97-e57b7136a401`. This is a Preview deployment only; it has no configured real AI provider.
+- PR #62 remains open, draft and unmerged. The model adapters now negotiate JSON Mode explicitly and tests cover both capable and non-capable providers. No real model, live research provider, secret, billing change, paid service or production deployment has been activated.

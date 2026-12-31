@@ -15,8 +15,11 @@ const parseJson = value => {
 
 function plannerErrorMessage(code) {
   const messages = {
-    PLAN_NOT_JSON: "Le moteur n’a pas produit un plan exploitable. Reformule ta demande simplement puis réessaie.",
-    INVALID_PROVIDER_OUTPUT: "La réponse du moteur est incomplète ou trop volumineuse. Réessaie avec une consigne plus courte.",
+    PLAN_NOT_JSON: "Le moteur n’a pas produit un plan au format JSON attendu.",
+    PLAN_EMPTY: "Le moteur n’a renvoyé aucun contenu. Réessaie dans quelques instants.",
+    PLAN_INCOMPLETE: "La réponse du moteur semble tronquée. Réessaie avec une consigne plus courte.",
+    PLAN_TOO_LARGE: "La réponse du moteur dépasse la taille autorisée. Simplifie la demande.",
+    INVALID_PROVIDER_OUTPUT: "La réponse du moteur est invalide. Réessaie dans quelques instants.",
     TOOL_NOT_ALLOWED: "Cette action n’est pas encore disponible dans ERGAVO. Les missions prennent en charge les calculs, l’analyse de texte, les brouillons de correspondance, les documents administratifs et les comptes rendus de réunion.",
     INVALID_ADMIN_DOCUMENT_PLAN: "La préparation d’un document administratif doit rester une mission unique et isolée.",
     INVALID_MEETING_MINUTES_PLAN: "La préparation d’un compte rendu doit rester une mission unique et isolée.",

@@ -645,6 +645,32 @@ test("natural-language missions fail explicitly when the AI provider is not conf
   } finally { db.close(); }
 });
 
+test("mission route maps provider quota, outage and timeout failures to safe statuses", async () => {
+  const cases = [
+    { error: "MODEL_PROVIDER_HTTP_429", status: 429, code: "AI_PROVIDER_RATE_LIMITED" },
+    { error: "MODEL_PROVIDER_HTTP_503", status: 503, code: "AI_PROVIDER_UNAVAILABLE" },
+    { error: "provider timeout", name: "TimeoutError", status: 504, code: "AI_PROVIDER_TIMEOUT" }
+  ];
+  for (const [index, scenario] of cases.entries()) {
+    const db = new SQLiteD1(), token = "provider-failure-token-" + index;
+    await addUser(db, "provider-failure-user-" + index, token);
+    const env = environment(db, async () => {
+      const error = new Error(scenario.error);
+      if (scenario.name) error.name = scenario.name;
+      throw error;
+    });
+    try {
+      const response = await worker.fetch(apiRequest("/api/missions", {
+        method: "POST", token, key: "provider-failure-" + index,
+        body: { task: "Prépare un plan professionnel." }
+      }), env);
+      assert.equal(response.status, scenario.status);
+      assert.equal((await json(response)).code, scenario.code);
+      assert.equal(db.raw.prepare("SELECT COUNT(*) AS count FROM missions").get().count, 0);
+    } finally { db.close(); }
+  }
+});
+
 test("legacy chat fails explicitly when the AI provider is not configured", async () => {
   const db = new SQLiteD1(), token = "session-token-no-ai-chat";
   await addUser(db, "user-no-ai-chat", token);

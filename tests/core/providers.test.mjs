@@ -77,7 +77,7 @@ test("OpenAI-compatible adapter sends the common text contract to a hosted model
       return {ok:true,text:async()=>JSON.stringify({choices:[{message:{content:"  hosted answer  "}}]})};
     }
   });
-  const result=await provider.generateText(request);
+  const result=await provider.generateText({ ...request, responseFormat: { type: "json_object" } });
   assert.equal(result.text,"hosted answer");
   assert.equal(result.provider,"openai-compatible");
   assert.equal(call.url,"https://models.example.test/v1/chat/completions");

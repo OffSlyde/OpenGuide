@@ -513,7 +513,7 @@ export default {
       if(/^MODEL_PROVIDER_HTTP_429$/.test(providerError)) {
         return response(request,{error:"Le fournisseur IA a temporairement limité les demandes. Réessaie plus tard.",code:"AI_PROVIDER_RATE_LIMITED"},429);
       }
-      if(/^MODEL_PROVIDER_HTTP_5\\d\\d$/.test(providerError)) {
+      if(/^MODEL_PROVIDER_HTTP_5\d\d$/.test(providerError)) {
         return response(request,{error:"Le fournisseur IA est temporairement indisponible. Réessaie plus tard.",code:"AI_PROVIDER_UNAVAILABLE"},503);
       }
       if(error?.name==="TimeoutError"||error?.name==="AbortError") {

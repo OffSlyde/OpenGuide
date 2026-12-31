@@ -9,6 +9,7 @@ function providerReturning(text) {
   let request;
   return {
     provider: {
+      supportsJsonMode: true,
       async generateText(value) { request = value; return {text,provider:"test",model:"test-model"}; }
     },
     getRequest: () => request

@@ -196,3 +196,17 @@ Estimation provisoire : environ 3 à 5 semaines de travail effectif avant une V1
 - Aucun fournisseur IA, binding, secret, quota payant, connecteur de messagerie ou déploiement de production n’a été activé.
 
 **Décision de sortie inchangée : la V1 n’est pas prête à être testée par l’utilisateur.** Le blocage principal demeure l’absence d’un couple modèle/compte démontré compatible avec la qualité attendue et le plafond strict de 0 €/mois. Les essais iPhone réels et la validation complète multi-appareil restent également à faire.
+
+
+## Revue ciblée du stockage Snapshot — 31 décembre 2026
+
+Une lecture du chemin Worker → API Snapshot → ingestor → dépôt D1 et de ses tests confirme plusieurs protections déjà présentes : l'identité est récupérée côté serveur, le dépôt est construit avec le scope utilisateur, les opérations SQL filtrent ce scope, les corps POST sont lus avec une limite incrémentale, les imports demandent une attestation de droits, et l'import manuel ne déclenche aucun fetch réseau.
+
+### Point de fiabilité identifié à traiter
+
+- L'ingestion calcule actuellement `revision` et `previousContentHash` à partir d'une lecture `getSnapshot`, puis effectue l'écriture `upsertSnapshot` dans une requête distincte.
+- Deux imports simultanés du même triplet source/URL/métier peuvent donc lire la même révision précédente et écrire des métadonnées de révision concurrentes. Le comportement est de type « dernier écrivain gagnant » ; la chaîne de révisions ne constitue pas encore une garantie atomique en cas de concurrence.
+- Avant d'ouvrir l'import/synchronisation à plusieurs onglets ou appareils, ajouter une écriture conditionnelle atomique (compare-and-swap ou transaction D1 équivalente), définir le comportement de conflit/reprise et ajouter un test de concurrence reproductible.
+- Cette observation ne démontre pas une fuite entre utilisateurs : le scope serveur et les tests SQLite existants couvrent déjà l'isolation utilisateur. Elle concerne la cohérence des versions d'un même snapshot lors d'écritures simultanées.
+
+**Conséquence V1 :** conserver l'import manuel et les usages séquentiels sous les limites actuelles ; ne pas présenter l'historique des snapshots comme une chaîne de versions concurrentes garantie tant que le contrôle atomique et son test ne sont pas ajoutés.

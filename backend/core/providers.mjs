@@ -34,6 +34,9 @@ function validateRequest(request) {
 }
 function normalizeText(value) {
   if (typeof value !== "string" || !value.trim()) throw new Error("PROVIDER_EMPTY_RESPONSE");
+  if (new TextEncoder().encode(value).byteLength > MAX_MODEL_RESPONSE_BYTES) {
+    throw new Error("MODEL_PROVIDER_RESPONSE_TOO_LARGE");
+  }
   return value.trim();
 }
 export function createMockProvider({ response = "mock response", model = "mock-v1" } = {}) {

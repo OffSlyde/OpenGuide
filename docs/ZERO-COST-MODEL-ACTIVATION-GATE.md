@@ -10,6 +10,9 @@ This document defines how ERGAVO may use a real model during the V1 phase withou
 - A Cloudflare AI binding does not activate inference by itself. Both `MODEL_PROVIDER=cloudflare-ai` and an explicit `MODEL_NAME` are required.
 - The OpenAI-compatible adapter is a separate path and may require a paid or externally billed service; it is not an acceptable default for this V1.
 - No real model is currently authorized or configured by this contract.
+- The isolated preview configuration `wrangler.preview.toml` deliberately has no Workers AI binding, to avoid remote inference usage.
+- Read-only Cloudflare inspection returned `usage_model: standard` for the preview Worker. Cloudflare's Workers pricing documentation associates the Standard usage model with Workers Paid; this is a warning requiring account-plan reconciliation, not proof of the account's current subscription.
+- Reading the account subscription list was denied because the connected Cloudflare permission scope does not include that endpoint. The actual account plan and billing state therefore remain unverified; do not activate inference.
 - The mock provider is for deterministic tests only and must never be presented as real AI output.
 
 ## V1 selection rule
@@ -18,7 +21,7 @@ A model can be considered for V1 only if all of the following are verified again
 
 1. The exact model identifier is currently available to the target Worker account and supports the required text/chat interface.
 2. The account's applicable free allocation is sufficient for the expected private test workload.
-3. Exceeding the free allocation is blocked or otherwise provably cannot incur charges. A free allowance alone is not proof of a zero-cost ceiling.
+3. Exceeding the free allocation is blocked or otherwise provably cannot incur charges. Cloudflare's current Workers AI pricing page says the Workers Free allocation is 10,000 Neurons per day and that further operations fail after the limit; the Workers Paid plan bills overage. A free allowance alone is not proof of a zero-cost ceiling.
 4. The Worker remains on a free plan and no paid subscription, add-on, top-up, billing method, or paid fallback is enabled.
 5. The model license and usage terms permit the intended professional V1 use.
 6. Structured mission output can be validated reliably; model output remains untrusted and cannot bypass server-side allowlists, schema validation, or independent verification.
@@ -33,16 +36,19 @@ If any item is unverified, the provider remains disabled.
 - Bounded prompt, message count, output tokens, request duration and response size.
 - Per-user and global request limits before exposing the service beyond the single-user preview.
 - No automatic paid fallback and no retry loop that can multiply consumption.
+- Do not invoke Workers AI from local development as a supposedly local test: Cloudflare documents that AI binding calls execute remotely and count toward usage. Do not test a live model until the exact account plan and cost ceiling are verified and the user explicitly authorizes that exact test.
 - Clear separation between model planning and deterministic execution.
 - Record provider/model identifiers and sanitized operational status, but never store credentials or sensitive prompt contents in ordinary logs.
 - Graceful failure on quota exhaustion, timeout, malformed JSON or provider errors.
 
 ## Verification checklist before activation
 
-- [ ] Read current official pricing, free allocation, limits and billing behavior.
+- [x] Read current official Workers AI pricing and free-allocation behavior: 10,000 Neurons/day on Workers Free; operations fail after the daily limit, while Workers Paid bills overage.
+- [ ] Reconcile the preview Worker's reported `standard` usage model with the actual account subscription; subscription-list access is currently blocked by connector permissions.
 - [ ] Confirm the actual account plan and billing configuration.
 - [ ] Confirm no action can upgrade the account or enable paid usage automatically.
-- [ ] Verify the exact model identifier, availability, license and response schema.
+- [x] Identify a current candidate model: `@cf/zai-org/glm-4.7-flash`, listed as Workers-Free-accessible, multilingual, with function calling and a 131,072-token context window. Its published per-token unit rates apply to billable usage; free allocation eligibility and account-level safeguards still need confirmation.
+- [ ] Verify the exact model identifier, availability, license and response schema for the target account.
 - [ ] Add tests for quota exhaustion, timeout, malformed output and provider unavailability.
 - [ ] Review privacy, retention and data-processing terms for professional documents.
 - [ ] Obtain explicit user authorization for the exact provider, model and activation scope.
@@ -53,4 +59,4 @@ The temporary V1 inference provider is not the ERGAVO model. ERGAVO Intelligence
 
 ## Non-goals
 
-This document does not configure bindings, secrets, models, billing, paid plans, production deployments or live inference. It does not claim that any provider's free tier is guaranteed to remain free or available.
+This document does not configure bindings, secrets, models, billing, paid plans, production deployments or live inference. It does not claim that any provider's free tier is guaranteed to remain free or available. Cloudflare also documents that Workers AI calls made during local development execute remotely and count toward usage; local development is not an offline or cost-free simulation.

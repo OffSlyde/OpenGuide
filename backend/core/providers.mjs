@@ -37,23 +37,25 @@ function normalizeText(value) {
   return value.trim();
 }
 export function createMockProvider({ response = "mock response", model = "mock-v1" } = {}) {
-  return Object.freeze({ id:"mock", model, async generateText(request) {
+  return Object.freeze({ id:"mock", model, supportsJsonMode:true, async generateText(request) {
     validateRequest(request);
     return { text:normalizeText(response), provider:"mock", model };
   }});
 }
-export function createCloudflareAiProvider(env, { model } = {}) {
+export function createCloudflareAiProvider(env, { model, jsonMode = false } = {}) {
   if (!env?.AI || typeof env.AI.run !== "function") throw new TypeError("CLOUDFLARE_AI_BINDING_REQUIRED");
   if (typeof model !== "string" || !model.trim() || model.length > 160) throw new TypeError("INVALID_MODEL");
-  return Object.freeze({ id:"cloudflare-ai", model, async generateText(request) {
+  if (typeof jsonMode !== "boolean") throw new TypeError("INVALID_JSON_MODE_SETTING");
+  return Object.freeze({ id:"cloudflare-ai", model, supportsJsonMode:jsonMode, async generateText(request) {
     const input=validateRequest(request);
+    if(input.responseFormat&&!jsonMode)throw new TypeError("JSON_MODE_NOT_ENABLED");
     const result=await env.AI.run(model,{messages:input.messages,max_tokens:input.maxTokens,temperature:input.temperature,...(input.responseFormat?{response_format:input.responseFormat}:{})});
     const text=result?.response??result?.choices?.[0]?.message?.content;
     return {text:normalizeText(text),provider:"cloudflare-ai",model};
   }});
 }
 /** OpenAI-compatible transport for an independently hosted model; this does not imply model ownership. */
-export function createOpenAiCompatibleProvider({baseUrl,model,apiKey,fetchImpl=fetch}={}) {
+export function createOpenAiCompatibleProvider({baseUrl,model,apiKey,fetchImpl=fetch,jsonMode=false}={}) {
   if(typeof baseUrl!=="string"||!baseUrl.trim())throw new TypeError("MODEL_BASE_URL_REQUIRED");
   let endpoint;
   try{endpoint=new URL(baseUrl);}catch{throw new TypeError("INVALID_MODEL_BASE_URL");}
@@ -61,9 +63,11 @@ export function createOpenAiCompatibleProvider({baseUrl,model,apiKey,fetchImpl=f
   if(typeof model!=="string"||!model.trim()||model.length>160)throw new TypeError("INVALID_MODEL");
   if(apiKey!==undefined&&(typeof apiKey!=="string"||apiKey.length>4096))throw new TypeError("INVALID_MODEL_API_KEY");
   if(typeof fetchImpl!=="function")throw new TypeError("INVALID_MODEL_FETCH");
+  if(typeof jsonMode!=="boolean")throw new TypeError("INVALID_JSON_MODE_SETTING");
   const url=new URL("chat/completions",endpoint.href.endsWith("/")?endpoint.href:endpoint.href+"/").href;
-  return Object.freeze({id:"openai-compatible",model,async generateText(request){
+  return Object.freeze({id:"openai-compatible",model,supportsJsonMode:jsonMode,async generateText(request){
     const input=validateRequest(request),headers={"Content-Type":"application/json"};
+    if(input.responseFormat&&!jsonMode)throw new TypeError("JSON_MODE_NOT_ENABLED");
     if(apiKey)headers.Authorization="Bearer "+apiKey;
     const response=await fetchImpl(url,{method:"POST",headers,body:JSON.stringify({model,messages:input.messages,max_tokens:input.maxTokens,temperature:input.temperature,...(input.responseFormat?{response_format:input.responseFormat}:{})}),redirect:"error",cache:"no-store",signal:AbortSignal.timeout(MODEL_REQUEST_TIMEOUT_MS)});
     if(!response?.ok)throw new Error("MODEL_PROVIDER_HTTP_"+(response?.status||"ERROR"));
@@ -93,6 +97,8 @@ export function createConfiguredTextProvider(env) {
   if(typeof env.MODEL_NAME!=="string"||!env.MODEL_NAME.trim()||env.MODEL_NAME.length>160) {
     throw new TypeError("MODEL_NAME_REQUIRED");
   }
-  if(configured==="cloudflare-ai")return createCloudflareAiProvider(env,{model:env.MODEL_NAME});
-  return createOpenAiCompatibleProvider({baseUrl:env.MODEL_BASE_URL,model:env.MODEL_NAME,apiKey:env.MODEL_API_KEY});
+  if(env.MODEL_JSON_MODE!==undefined&&env.MODEL_JSON_MODE!=="true"&&env.MODEL_JSON_MODE!=="false")throw new TypeError("INVALID_JSON_MODE_SETTING");
+  const jsonMode=env.MODEL_JSON_MODE==="true";
+  if(configured==="cloudflare-ai")return createCloudflareAiProvider(env,{model:env.MODEL_NAME,jsonMode});
+  return createOpenAiCompatibleProvider({baseUrl:env.MODEL_BASE_URL,model:env.MODEL_NAME,apiKey:env.MODEL_API_KEY,jsonMode});
 }

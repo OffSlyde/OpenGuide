@@ -32,7 +32,7 @@ If any item is unverified, the provider remains disabled.
 ## Required technical safeguards
 
 - Explicit provider and model selection; no implicit model default.
-- A separate `MODEL_ACTIVATION_APPROVED=true` deployment flag is also required. Provider/model variables or an AI binding alone cannot activate inference; leave this flag unset until the zero-cost, account-plan and explicit user-authorization gates have all been satisfied.
+- A separate `MODEL_ACTIVATION_APPROVED=true` deployment flag is also required. Provider/model variables or an AI binding alone cannot activate inference; leave this flag unset until the zero-cost, account-plan and explicit user-authorization gates have all been satisfied. Automated regression coverage verifies that missing this flag keeps inference disabled.
 - Provider-neutral adapter so a future ERGAVO-hosted or ERGAVO-adapted model can replace the temporary V1 model.
 - Bounded prompt, message count, output tokens, request duration and response size.
 - Per-user and global request limits before exposing the service beyond the single-user preview.
@@ -52,7 +52,8 @@ If any item is unverified, the provider remains disabled.
 - [x] Confirm that Cloudflare JSON Mode is currently documented for a separate list that includes `@cf/meta/llama-3.3-70b-instruct-fp8-fast`; that model is not confirmed here as eligible for Workers Free. Do not combine the free-tier claim for GLM-4.7-Flash with JSON Mode support from a different model.
 - [ ] Find and verify one exact model/account combination that satisfies both the required quality and the actual zero-cost conditions. At present, no model has been verified to satisfy all gates.
 - [ ] Verify the exact model identifier, availability, license and response schema for the target account. For JSON Mode, verify the exact model is in Cloudflare's supported-model list; never infer support from the generic `response_format` parameter schema.
-- [ ] Add tests for quota exhaustion, timeout, malformed output and provider unavailability.
+- [x] Add regression tests proving that provider/model settings and an AI binding cannot activate inference without the separate approval flag; the test suite passed 212/212 and browser suite 46/46 on commit `de9847d74c2eb6f4e8cc8229d7909bc798282f02`.
+- [ ] Add explicit quota-exhaustion tests for the selected provider/account, plus timeout, malformed-output and provider-unavailability coverage where not already covered.
 - [ ] Review privacy, retention and data-processing terms for professional documents.
 - [ ] Obtain explicit user authorization for the exact provider, model and activation scope.
 

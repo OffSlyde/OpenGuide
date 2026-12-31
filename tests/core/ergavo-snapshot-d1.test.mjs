@@ -220,3 +220,34 @@ test("D1 adapter integration rejects a repository for a nonexistent user", async
     db.close();
   }
 });
+
+
+test("D1 compare-and-swap allows only one writer from the same previous revision", async () => {
+  const db = createSnapshotSqlite();
+  try {
+    const repo = createD1SnapshotRepository(sqliteD1(db), { userId: "alice" });
+    await repo.upsertSnapshot(record);
+    const previousHash = record.contentHash;
+    const first = {
+      ...record, id: "revision-two-a", title: "Version A", text: "Contenu A",
+      contentHash: "b".repeat(64), previousContentHash: previousHash, revision: 2
+    };
+    const second = {
+      ...record, id: "revision-two-b", title: "Version B", text: "Contenu B",
+      contentHash: "c".repeat(64), previousContentHash: previousHash, revision: 2
+    };
+    const outcomes = await Promise.allSettled([
+      repo.upsertSnapshot(first),
+      repo.upsertSnapshot(second)
+    ]);
+    assert.equal(outcomes.filter(item => item.status === "fulfilled").length, 1);
+    const rejected = outcomes.find(item => item.status === "rejected");
+    assert.equal(rejected.reason.code, "SNAPSHOT_CONFLICT");
+    const current = await repo.getSnapshot(record.sourceId, record.url, record.metier);
+    assert.equal(current.revision, 2);
+    assert.ok([first.contentHash, second.contentHash].includes(current.contentHash));
+    assert.equal(current.previousContentHash, previousHash);
+  } finally {
+    db.close();
+  }
+});

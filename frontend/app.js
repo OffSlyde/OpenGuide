@@ -2,7 +2,8 @@
 const PRODUCTION_API_BASE = "https://openguide-api.7dwmf9z454.workers.dev/api";
 const PREVIEW_HOST = "ergavo-preview.7dwmf9z454.workers.dev";
 function resolveApiBase(hostname, origin) {
-  return hostname === PREVIEW_HOST && origin.startsWith("https://")
+  const isPreviewHost = hostname === PREVIEW_HOST || hostname.endsWith("-" + PREVIEW_HOST);
+  return isPreviewHost && origin.startsWith("https://")
     ? origin + "/api"
     : PRODUCTION_API_BASE;
 }
@@ -84,8 +85,26 @@ document.addEventListener("DOMContentLoaded", () => {
       sendButton.disabled = busy;
       input.disabled = busy;
       sendButton.querySelector("span").textContent = busy ? "Réflexion…" : "Envoyer";
-      status.classList.remove("error");
-      if (!busy) status.textContent = "Les réponses sont générées par un modèle IA hébergé sur Cloudflare.";
+      if (busy) status.classList.remove("error");
+    }
+    async function refreshAssistantCapability() {
+      status.textContent = "Vérification de la disponibilité du moteur IA…";
+      try {
+        const response = await fetch(API_BASE + "/missions/capabilities", { credentials: "include", cache: "no-store" });
+        if (!response.ok) throw new Error("CAPABILITIES_UNAVAILABLE");
+        const data = await response.json();
+        const provider = Array.isArray(data.limitations) ? data.limitations.find(item => item.id === "live-ai-provider") : null;
+        const research = Array.isArray(data.limitations) ? data.limitations.find(item => item.id === "live-web-research") : null;
+        if (provider?.available) {
+          status.textContent = research?.available
+            ? "Moteur IA et recherche documentaire disponibles dans cet environnement."
+            : "Moteur IA disponible. Recherche documentaire en ligne non configurée.";
+        } else {
+          status.textContent = "Moteur IA non activé dans cet environnement. L’assistant ne peut pas encore répondre.";
+        }
+      } catch {
+        status.textContent = "Disponibilité du moteur IA impossible à vérifier. Connecte-toi puis actualise la page.";
+      }
     }
     async function sendMessage(message) {
       history.push({role:"user",content:message});
@@ -280,35 +299,73 @@ document.addEventListener("DOMContentLoaded", () => {
   const secretariatForm=document.querySelector("#secretariat-correspondence-form");
   const secretariatStatus=document.querySelector("#secretariat-status");
   const secretariatButton=document.querySelector("#secretariat-generate");
+  const secretariatPreview=document.querySelector("#secretariat-preview");
+  let pendingSecretariatDocument=null;
+  let pendingSecretariatRequest=null;
   secretariatForm?.addEventListener("submit",async event=>{
     event.preventDefault();
     if(!secretariatButton||secretariatButton.disabled)return;
-    const values=Object.fromEntries(new FormData(secretariatForm).entries());
+    const prompt=document.querySelector("#secretariat-prompt")?.value.trim()||"";
+    const recipientEmail=document.querySelector("#secretariat-recipient-email")?.value.trim()||"";
+    const cc=document.querySelector("#secretariat-cc")?.value.trim()||"";
+    const bcc=document.querySelector("#secretariat-bcc")?.value.trim()||"";
+    if(prompt.length<8){secretariatStatus.textContent="Ajoute quelques précisions sur le message souhaité.";return;}
+    if(!pendingSecretariatRequest||pendingSecretariatRequest.prompt!==prompt){
+      pendingSecretariatRequest={prompt,key:window.crypto?.randomUUID?window.crypto.randomUUID():"secretariat-"+Date.now()+"-"+Math.random().toString(36).slice(2)};
+    }
     secretariatButton.disabled=true;
-    secretariatStatus.textContent="ERGAVO prépare le brouillon…";
+    secretariatStatus.textContent="ERGAVO analyse ta demande et prépare le brouillon…";
     try{
-      const response=await fetch(API_BASE+"/skills/secretariat/correspondence/draft",{
-        method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({correspondence:values})
-      });
-      const data=await response.json().catch(()=>({}));
-      if(!response.ok)throw new Error(data.error||"La préparation du brouillon a échoué.");
-      if(!data.draft||typeof data.draft.body!=="string")throw new Error("Le brouillon reçu est incomplet.");
-      const missing=Array.isArray(data.draft.missingFields)?data.draft.missingFields:[];
-      const labels={senderName:"expéditeur",recipientName:"destinataire",purpose:"objet",context:"contexte",requestedAction:"action attendue"};
-      const review=missing.length?"\n\nINFORMATIONS À COMPLÉTER : "+missing.map(key=>labels[key]||key).join(", "):"";
-      const body=(data.draft.subject||"Objet : Correspondance")+"\n\n"+data.draft.body+review+"\n\n---\nBrouillon préparé par ERGAVO · Relecture humaine requise · Aucun envoi effectué.";
-      const title=(data.draft.subject||"Correspondance").replace(/^Objet\s*:\s*/i,"").slice(0,120)||"Correspondance professionnelle";
-      const doc={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),title,body,updatedAt:Date.now()};
-      documents.push(doc);activeId=doc.id;persistDocuments();renderDocuments();openDocument(doc.id);navigate("documents");
-      secretariatStatus.textContent=missing.length
-        ?"Brouillon créé dans Documents. Informations à compléter : "+missing.map(key=>labels[key]||key).join(", ")+"."
-        :"Brouillon créé dans Documents. Relis-le avant toute utilisation.";
-      secretariatForm.reset();
+      const capabilities=await apiRequest("/missions/capabilities",{method:"GET",headers:{}});
+      const aiProvider=Array.isArray(capabilities.limitations)?capabilities.limitations.find(item=>item.id==="live-ai-provider"):null;
+      if(!aiProvider||aiProvider.available!==true)throw new Error(aiProvider?.message||"Le moteur IA n’est pas activé sur cette prévisualisation. Le formulaire est prêt, mais la rédaction automatique sera disponible après activation contrôlée du fournisseur IA.");
+      const task="Prépare un e-mail professionnel à partir de cette demande, sans inventer de faits : "+prompt;
+      const data=await apiRequest("/missions",{method:"POST",headers:{"Idempotency-Key":pendingSecretariatRequest.key},body:JSON.stringify({task})});
+      pendingSecretariatRequest=null;
+      const mission=data.mission;
+      if(!mission||mission.status!=="completed"||mission.result?.documentType!=="correspondence")throw new Error("Le moteur n’a pas produit de brouillon d’e-mail exploitable. Reformule ta demande et réessaie.");
+      if(mission.verification?.passed!==true)throw new Error("Le brouillon n’a pas passé la vérification. Il n’est pas proposé à l’envoi.");
+      const result=mission.result;
+      pendingSecretariatDocument={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),title:(result.subject||"E-mail professionnel").replace(/^Objet\s*:\s*/i,"").slice(0,120),body:"",updatedAt:Date.now()};
+      document.querySelector("#secretariat-preview-to").value=recipientEmail;
+      document.querySelector("#secretariat-preview-cc").value=cc;
+      document.querySelector("#secretariat-preview-bcc").value=bcc;
+      document.querySelector("#secretariat-preview-subject").value=(result.subject||"Objet : [à compléter]").replace(/^Objet\s*:\s*/i,"");
+      document.querySelector("#secretariat-preview-body").value=result.body||"";
+      secretariatPreview.hidden=false;
+      secretariatPreview.scrollIntoView({behavior:"smooth",block:"start"});
+      secretariatStatus.textContent="Brouillon préparé et vérifié. Relis-le avant de l’enregistrer. Aucun e-mail n’a été envoyé.";
+      await loadMissionHistory();
     }catch(error){
       secretariatStatus.textContent=error.message||"Impossible de préparer le brouillon. Réessaie.";
     }finally{secretariatButton.disabled=false;}
   });
+  document.querySelector("#secretariat-preview-back")?.addEventListener("click",()=>{
+    if(secretariatPreview)secretariatPreview.hidden=true;
+    document.querySelector("#secretariat-prompt")?.focus();
+    secretariatForm?.scrollIntoView({behavior:"smooth",block:"start"});
+  });
+  document.querySelector("#secretariat-preview-save")?.addEventListener("click",()=>{
+    if(!pendingSecretariatDocument)return;
+    const to=document.querySelector("#secretariat-preview-to").value.trim();
+    const ccValue=document.querySelector("#secretariat-preview-cc").value.trim();
+    const bccValue=document.querySelector("#secretariat-preview-bcc").value.trim();
+    const subject=document.querySelector("#secretariat-preview-subject").value.trim();
+    const body=document.querySelector("#secretariat-preview-body").value;
+    const validAddress=value=>/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(value);
+    const validAddressList=value=>!value||value.split(/[;,]/).map(address=>address.trim()).every(address=>address&&validAddress(address));
+    if(to&&!validAddress(to)){secretariatStatus.textContent="Vérifie l’adresse e-mail du destinataire.";return;}
+    if(!validAddressList(ccValue)||!validAddressList(bccValue)){secretariatStatus.textContent="Vérifie les adresses en copie : sépare-les par une virgule ou un point-virgule.";return;}
+    pendingSecretariatDocument.title=(subject.slice(0,120)||"E-mail professionnel");
+    pendingSecretariatDocument.body="À : "+(to||"[adresse du destinataire à compléter]")+"\n"+(ccValue?"Cc : "+ccValue+"\n":"")+(bccValue?"Cci : "+bccValue+"\n":"")+"\nObjet : "+(subject||"[à compléter]")+"\n\n"+body+"\n\n---\nBrouillon ERGAVO · Non envoyé · Relecture humaine requise.";
+    pendingSecretariatDocument.updatedAt=Date.now();
+    documents.push(pendingSecretariatDocument);activeId=pendingSecretariatDocument.id;persistDocuments();renderDocuments();openDocument(pendingSecretariatDocument.id);navigate("documents");
+    secretariatStatus.textContent="Brouillon enregistré dans Documents. Aucun e-mail n’a été envoyé.";
+    pendingSecretariatDocument=null;
+    secretariatPreview.hidden=true;
+    secretariatForm.reset();
+  });
+
 
   const templatePanel=document.querySelector("#template-panel");
   const templateToggle=document.querySelector("#toggle-templates");
@@ -511,8 +568,16 @@ document.addEventListener("DOMContentLoaded", () => {
         if(!confirm("Restaurer cette version ? Le contenu actuel sera conservé dans l’historique avant restauration."))return;
         saveCurrentDocument(false);
         const current=documents.find(item=>item.id===activeId);
+        const history=Array.isArray(current.history)?current.history:[];
+        const outgoing={title:current.title||"Document sans titre",body:current.body||""};
+        if(outgoing.title!==version.title||outgoing.body!==version.body){
+          const latest=history[0];
+          if(!latest||latest.title!==outgoing.title||latest.body!==outgoing.body){
+            history.unshift({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),...outgoing,savedAt:current.updatedAt||Date.now()});
+          }
+        }
         current.title=version.title;current.body=version.body;current.updatedAt=Date.now();
-        current.history=(current.history||[]).filter(v=>v.id!==version.id);
+        current.history=history.filter(v=>v.id!==version.id).slice(0,20);
         persistDocuments();renderDocuments();openDocument(current.id);historyPanel.hidden=false;renderVersionHistory();notify("Ancienne version restaurée.");
       });
       item.append(info,restore);historyList.appendChild(item);
@@ -582,6 +647,7 @@ document.addEventListener("DOMContentLoaded", () => {
     localStorage.removeItem(DOC_KEY);
     localStorage.removeItem(PROJECT_KEY);
     localStorage.removeItem(DELETION_KEY);
+    localStorage.removeItem(WORKSPACE_CONFLICT_BACKUP_KEY);
     documents=[];
     projects=[];
     workspaceDeletions=[];
@@ -702,12 +768,20 @@ document.addEventListener("DOMContentLoaded", () => {
       const backup=JSON.parse(await file.text());
       if(!backup||backup.format!=="openguide-workspace-backup"||![1,2].includes(backup.version)||!Array.isArray(backup.projects)||!Array.isArray(backup.documents)||(backup.version===2&&!Array.isArray(backup.deletions)))throw new Error("Ce fichier n’est pas une sauvegarde ERGAVO valide.");
       if(backup.projects.length>500||backup.documents.length>5000)throw new Error("La sauvegarde contient trop d’éléments.");
-      const validProjects=backup.projects.filter(p=>p&&typeof p.id==="string"&&typeof p.name==="string"&&p.name.trim()&&p.name.length<=120&&typeof (p.description||"")==="string");
-      const validDocuments=backup.documents.filter(d=>d&&typeof d.id==="string"&&typeof (d.title||"")==="string"&&typeof (d.body||"")==="string"&&(d.title||"").length<=120&&(d.body||"").length<=2000000);
+      const validBackupTimestamp=value=>value===undefined||value===null||(typeof value==="number"&&Number.isFinite(value)&&value>=0)||(typeof value==="string"&&value.length<=40&&Number.isFinite(Date.parse(value)));
+      const validProjects=backup.projects.filter(p=>p&&typeof p.id==="string"&&typeof p.name==="string"&&p.name.trim()&&p.name.length<=120&&typeof (p.description||"")==="string"&&(p.description||"").length<=500&&validBackupTimestamp(p.createdAt)&&validBackupTimestamp(p.updatedAt));
+      const validDocuments=backup.documents.filter(d=>d&&typeof d.id==="string"&&typeof (d.title||"")==="string"&&typeof (d.body||"")==="string"&&(d.title||"").length<=120&&(d.body||"").length<=2000000&&(d.projectId===undefined||d.projectId===null||d.projectId===""||typeof d.projectId==="string")&&validBackupTimestamp(d.createdAt)&&validBackupTimestamp(d.updatedAt));
       if(validProjects.length!==backup.projects.length||validDocuments.length!==backup.documents.length)throw new Error("Certains éléments de la sauvegarde sont incomplets ou invalides. Rien n’a été importé.");
+      const incomingProjectIds=validProjects.map(p=>p.id);
+      const incomingDocumentIds=validDocuments.map(d=>d.id);
+      if(incomingProjectIds.some((id,index)=>!id.trim()||incomingProjectIds.indexOf(id)!==index)||incomingDocumentIds.some((id,index)=>!id.trim()||incomingDocumentIds.indexOf(id)!==index))throw new Error("La sauvegarde contient des identifiants vides ou en double. Rien n’a été importé.");
+      const knownProjectIds=new Set([...projects.map(p=>p.id),...incomingProjectIds]);
+      if(validDocuments.some(d=>d.projectId&& !knownProjectIds.has(d.projectId)))throw new Error("Un document fait référence à un projet absent de la sauvegarde et de cet espace. Rien n’a été importé.");
+      if(validDocuments.some(d=>d.history!==undefined&&(!Array.isArray(d.history)||d.history.length>20||d.history.some((v,index,all)=>!v||typeof v.id!=="string"||!v.id.trim()||all.findIndex(other=>other?.id===v.id)!==index||typeof v.title!=="string"||!v.title.trim()||v.title.length>120||typeof v.body!=="string"||v.body.length>2000000||!validBackupTimestamp(v.savedAt)||v.savedAt===undefined||v.savedAt===null))))throw new Error("L’historique d’un document est invalide. Rien n’a été importé.");
       const existingProjectIds=new Set(projects.map(p=>p.id));
       const existingDocumentIds=new Set(documents.map(d=>d.id));
-      const incomingDeletions=backup.version===2?backup.deletions.filter(x=>x&&["project","document"].includes(x.itemType)&&typeof x.itemId==="string").map(x=>({itemType:x.itemType,itemId:x.itemId,deletedAt:asTime(x.deletedAt)})):[];
+      const incomingDeletions=backup.version===2?backup.deletions.filter(x=>x&&["project","document"].includes(x.itemType)&&typeof x.itemId==="string"&&x.itemId.trim()&&x.deletedAt!==undefined&&x.deletedAt!==null&&validBackupTimestamp(x.deletedAt)).map(x=>({itemType:x.itemType,itemId:x.itemId,deletedAt:asTime(x.deletedAt)})):[];
+      if(backup.version===2&&(incomingDeletions.length!==backup.deletions.length||incomingDeletions.some((x,index,all)=>!x.itemId.trim()||all.findIndex(y=>y.itemType===x.itemType&&y.itemId===x.itemId)!==index)))throw new Error("Les marqueurs de suppression de la sauvegarde sont invalides. Rien n’a été importé.");
       const addedProjects=validProjects.filter(p=>!existingProjectIds.has(p.id));
       const addedDocuments=validDocuments.filter(d=>!existingDocumentIds.has(d.id));
       const addedDeletions=incomingDeletions.filter(x=>!workspaceDeletions.some(y=>y.itemType===x.itemType&&y.itemId===x.itemId));
@@ -1074,11 +1148,23 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelector("#share-current-document")?.addEventListener("click",()=>{if(!activeId){document.querySelector("#common-post-status").textContent="Ouvre un document personnel avant de l’insérer.";return;}saveCurrentDocument(false);const d=documents.find(x=>x.id===activeId);document.querySelector("#common-post-title").value=d.title;document.querySelector("#common-post-body").value=d.body;document.querySelector("#common-post-status").textContent="Vérifie le contenu : il sera visible par toute l’entreprise.";});
   document.querySelector("#common-post-form")?.addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget;const b=e.currentTarget.querySelector("button.primary-button");b.disabled=true;try{await apiRequest("/organization/posts",{method:"POST",body:JSON.stringify({title:document.querySelector("#common-post-title").value,body:document.querySelector("#common-post-body").value})});form.reset();document.querySelector("#common-post-status").textContent="Publication partagée.";await loadOrganization();}catch(x){document.querySelector("#common-post-status").textContent=x.message;}finally{b.disabled=false;}});
 
+  const WORKSPACE_CONFLICT_BACKUP_KEY="ergavo.workspace.conflict-backup.v1";
+  function preserveWorkspaceAfterConflict(){
+    try{
+      const snapshot={ownerId:accountUser?.id||"",revision:workspaceRevision,createdAt:new Date().toISOString(),projects,documents,deletions:workspaceDeletions};
+      localStorage.setItem(WORKSPACE_CONFLICT_BACKUP_KEY,JSON.stringify(snapshot));
+      return true;
+    }catch{return false;}
+  }
   async function syncWorkspace(){
     if(!cloudReady||!accountUser)return;
     const payload={baseRevision:workspaceRevision,projects,documents:documents.map(d=>({id:d.id,projectId:d.projectId||"",title:d.title||"Document sans titre",body:d.body||"",history:Array.isArray(d.history)?d.history.slice(0,20):[],createdAt:d.createdAt||d.updatedAt,updatedAt:d.updatedAt||Date.now()})),deletions:workspaceDeletions};
     const result=await apiRequest("/workspace/sync",{method:"PUT",body:JSON.stringify(payload)});
     if(Number.isInteger(result.revision))workspaceRevision=result.revision;
+    try{
+      const snapshot=JSON.parse(localStorage.getItem(WORKSPACE_CONFLICT_BACKUP_KEY)||"null");
+      if(snapshot?.ownerId===accountUser.id)localStorage.removeItem(WORKSPACE_CONFLICT_BACKUP_KEY);
+    }catch{}
     return result;
   }
   function scheduleCloudSync(){
@@ -1087,7 +1173,19 @@ document.addEventListener("DOMContentLoaded", () => {
     cloudSyncTimer=setTimeout(async()=>{
       cloudSyncTimer=null;
       try{await syncWorkspace();if(editorStatus&&activeId){editorStatus.textContent="Synchronisé avec votre compte · "+new Intl.DateTimeFormat("fr-FR",{hour:"2-digit",minute:"2-digit"}).format(new Date());editorStatus.classList.remove("saving","save-error");editorStatus.classList.add("saved");}}
-      catch(error){if(editorStatus&&activeId){editorStatus.textContent=error.status===409?"Conflit de synchronisation · rechargez la page":"Synchronisation en échec · vos données restent sur cet appareil";editorStatus.classList.remove("saving","saved");editorStatus.classList.add("save-error");}notify(error.status===409?"Un autre appareil a modifié cet espace. Rechargez la page avant de continuer pour récupérer la dernière version.":"Synchronisation non effectuée : "+error.message);}
+      catch(error){
+        const isConflict=error.status===409;
+        const backupSaved=isConflict?preserveWorkspaceAfterConflict():false;
+        if(editorStatus&&activeId){
+          editorStatus.textContent=isConflict
+            ?(backupSaved?"Conflit détecté · copie locale de sécurité conservée":"Conflit détecté · données conservées sur cet appareil")
+            :"Synchronisation en échec · vos données restent sur cet appareil";
+          editorStatus.classList.remove("saving","saved");editorStatus.classList.add("save-error");
+        }
+        notify(isConflict
+          ?"Un autre appareil a modifié cet espace. Ne rechargez pas la page : vos données locales restent sur cet appareil. Téléchargez une sauvegarde depuis Paramètres avant toute reconnexion."
+          :"Synchronisation non effectuée : "+error.message);
+      }
     },1200);
   }
   async function activateAccount(user){
@@ -1128,13 +1226,23 @@ document.addEventListener("DOMContentLoaded", () => {
     localStorage.setItem(WORKSPACE_OWNER_KEY,user.id);
     renderProjects();renderDocuments();
     cloudReady=true;
-    await syncWorkspace();
+    let syncConflict=false;
+    try{await syncWorkspace();}
+    catch(error){
+      if(error.status!==409)throw error;
+      syncConflict=true;
+      const backupSaved=preserveWorkspaceAfterConflict();
+      notify(backupSaved
+        ?"Conflit de synchronisation : une copie locale de sécurité a été conservée. Ne rechargez pas la page. Téléchargez une sauvegarde depuis Paramètres avant toute reconnexion."
+        :"Conflit de synchronisation : vos données restent sur cet appareil, mais la copie de sécurité automatique n’a pas pu être créée. Ne rechargez pas la page.");
+    }
     navigate("overview");
     setMobileMenuOpen(false);
     authGate.hidden=true;
     await loadOrganization();
     await loadSnapshots();
-    notify("Espace synchronisé. Vous êtes connecté.");
+    await refreshAssistantCapability();
+    if(!syncConflict)notify("Espace synchronisé. Vous êtes connecté.");
   }
   authForm?.addEventListener("submit",async event=>{
     event.preventDefault();
@@ -1202,7 +1310,10 @@ document.addEventListener("DOMContentLoaded", () => {
         const row=missionElement("div","mission-step");
         row.append(missionElement("span","mission-step-number",String(index+1)),missionElement("div","mission-step-copy"));
         const copy=row.querySelector(".mission-step-copy");
-        copy.append(missionElement("strong","",step.toolId==="math.calculate"?"Calculer le résultat":"Étape "+(index+1)));
+        copy.append(missionElement("strong","",step.toolId==="math.calculate"?"Calculer le résultat":step.toolId==="text.analyze"?"Analyser le texte":step.toolId==="secretariat.correspondence.draft"?"Préparer un courrier / e-mail":"Étape "+(index+1)));
+        if(step.toolId==="secretariat.correspondence.draft"){
+          copy.append(missionElement("small","","Brouillon uniquement · relecture humaine obligatoire"));
+        }
         if(step.input&&typeof step.input.left==="number"&&typeof step.input.right==="number"){
           const symbols={add:"+",subtract:"−",multiply:"×",divide:"÷"};
           copy.append(missionElement("small","",new Intl.NumberFormat("fr-FR").format(step.input.left)+" "+(symbols[step.input.operation]||"·")+" "+new Intl.NumberFormat("fr-FR").format(step.input.right)));
@@ -1212,7 +1323,18 @@ document.addEventListener("DOMContentLoaded", () => {
       });
       missionDetail.append(plan);
     }
-    if(mission.result&&typeof mission.result.value==="number"){
+    if(mission.result&&mission.result.documentType==="correspondence"){
+      const result=missionElement("section","mission-result-value");
+      result.append(missionElement("span","mission-overline","BROUILLON DE CORRESPONDANCE"));
+      result.append(missionElement("strong","",mission.result.subject||"Objet à compléter"));
+      result.append(missionElement("pre","mission-correspondence-body",mission.result.body||""));
+      if(Array.isArray(mission.result.missingFields)&&mission.result.missingFields.length){
+        const missing=missionElement("p","mission-missing-fields","Informations à compléter : "+mission.result.missingFields.join(", "));
+        result.append(missing);
+      }
+      result.append(missionElement("p","mission-human-review-note","Brouillon non envoyé. Relis et valide le contenu avant toute utilisation."));
+      missionDetail.append(result);
+    }else if(mission.result&&typeof mission.result.value==="number"){
       const result=missionElement("section","mission-result-value");
       result.append(missionElement("span","mission-overline","RÉSULTAT"),missionElement("strong","",new Intl.NumberFormat("fr-FR",{maximumFractionDigits:10}).format(mission.result.value)));
       missionDetail.append(result);

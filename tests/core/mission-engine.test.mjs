@@ -132,3 +132,111 @@ test("analyse un texte Unicode localement et vérifie indépendamment toutes les
   assert.throws(()=>analyzeText("x".repeat(20001)),/INVALID_TEXT_INPUT/);
   assert.throws(()=>analyzeText("   "),/INVALID_TEXT_INPUT/);
 });
+
+
+test("runs and independently verifies a secretariat correspondence draft", () => {
+  const input = {
+    senderName: "Camille Martin",
+    recipientName: "Service facturation",
+    purpose: "Demande de duplicata de facture",
+    context: "La facture originale a été égarée.",
+    requestedAction: "Merci de transmettre une copie.",
+    tone: "formal"
+  };
+  const output = executeRegisteredTool("secretariat.correspondence.draft", input);
+  assert.equal(output.status, "draft");
+  assert.equal(output.requiresHumanReview, true);
+  assert.equal(output.externalActionPerformed, false);
+  assert.match(output.body, /La facture originale a été égarée/);
+  assert.equal(verifyToolResult("secretariat.correspondence.draft", input, output).passed, true);
+  assert.equal(verifyToolResult("secretariat.correspondence.draft", input, {...output, body:"Texte altéré"}).code, "RESULT_MISMATCH");
+});
+
+test("validates only a single-step secretariat plan and rejects unknown fields", () => {
+  const plan = {
+    version:1, objective:"Préparer un e-mail", strategy:"Créer un brouillon à partir des faits fournis.",
+    steps:[{id:"step-1",order:1,toolId:"secretariat.correspondence.draft",
+      input:{purpose:"Demander un duplicata",tone:"formal"},
+      expectedOutput:{documentType:"string",status:"string",subject:"string",body:"string",missingFields:"array",warnings:"array",requiresHumanReview:"boolean",externalActionPerformed:"boolean"},
+      verification:"Recomposer le brouillon depuis les faits fournis et comparer exactement."}]
+  };
+  assert.equal(validateMissionPlan(plan).ok,true);
+  assert.equal(validateMissionPlan({...plan,steps:[...plan.steps,{...plan.steps[0],id:"step-2",order:2}]}).code,"INVALID_CORRESPONDENCE_PLAN");
+  assert.equal(validateMissionPlan({...plan,steps:[{...plan.steps[0],input:{purpose:"ok",unknown:"value"}}]}).code,"UNSUPPORTED_FIELD");
+});
+
+
+test("runs and independently verifies a secretariat meeting-minutes draft", async () => {
+  const { listRegisteredTools, resolveMissionStepInput } = await import("../../backend/core/mission-engine.mjs");
+  const input = {
+    meetingTitle: "Réunion hebdomadaire",
+    meetingDate: "2026-12-30",
+    attendees: ["Camille", "Alex"],
+    topics: ["Planning du chantier"],
+    decisions: ["Conserver le planning actuel"],
+    actionItems: [{ task: "Envoyer le planning actualisé", owner: "Camille", dueDate: "2027-01-05" }],
+    nextMeeting: "2027-01-06"
+  };
+  const output = executeRegisteredTool("secretariat.meeting-minutes.draft", input);
+  assert.equal(output.status, "draft");
+  assert.equal(output.requiresHumanReview, true);
+  assert.equal(output.externalActionPerformed, false);
+  assert.match(output.body, /Planning du chantier/);
+  assert.equal(verifyToolResult("secretariat.meeting-minutes.draft", input, output).passed, true);
+  assert.equal(verifyToolResult("secretariat.meeting-minutes.draft", input, {...output, body:"Altéré"}).code, "RESULT_MISMATCH");
+  assert.ok(listRegisteredTools().some(tool => tool.id === "secretariat.meeting-minutes.draft"));
+  assert.deepEqual(resolveMissionStepInput({toolId:"secretariat.meeting-minutes.draft",input}, new Map()), input);
+});
+
+test("validates a single-step meeting-minutes plan and rejects unsafe variants", () => {
+  const plan = {
+    version:1, objective:"Préparer le compte rendu", strategy:"Structurer les informations fournies.",
+    steps:[{
+      id:"step-1",order:1,toolId:"secretariat.meeting-minutes.draft",
+      input:{meetingTitle:"Réunion hebdomadaire",topics:["Planning"]},
+      expectedOutput:{documentType:"string",status:"string",title:"string",body:"string",meeting:"object",missingFields:"array",warnings:"array",requiresHumanReview:"boolean",externalActionPerformed:"boolean"},
+      verification:"Recomposer le compte rendu depuis les informations fournies et comparer exactement."
+    }]
+  };
+  assert.equal(validateMissionPlan(plan).ok,true);
+  assert.equal(validateMissionPlan({...plan,steps:[...plan.steps,{...plan.steps[0],id:"step-2",order:2}]}).code,"INVALID_MEETING_MINUTES_PLAN");
+  assert.equal(validateMissionPlan({...plan,steps:[{...plan.steps[0],input:{meetingTitle:"Réunion",unexpected:true}}]}).code,"UNSUPPORTED_FIELD");
+  assert.equal(validateMissionPlan({...plan,steps:[{...plan.steps[0],expectedOutput:{...plan.steps[0].expectedOutput,extra:"string"}}]}).code,"INVALID_EXPECTED_OUTPUT");
+});
+
+
+test("runs and independently verifies an administrative document draft", async () => {
+  const { listRegisteredTools, resolveMissionStepInput } = await import("../../backend/core/mission-engine.mjs");
+  const input = {
+    documentType: "document_request", title: "Demande de copie",
+    senderName: "Camille", recipientName: "Service administratif",
+    purpose: "Obtenir une copie du dossier",
+    facts: ["Le dossier concerne le mois de novembre."],
+    requestedAction: "Transmettre une copie numérique."
+  };
+  const output = executeRegisteredTool("secretariat.administrative-document.draft", input);
+  assert.equal(output.status, "draft");
+  assert.equal(output.requiresHumanReview, true);
+  assert.equal(output.externalActionPerformed, false);
+  assert.match(output.body, /mois de novembre/);
+  assert.equal(verifyToolResult("secretariat.administrative-document.draft", input, output).passed, true);
+  assert.equal(verifyToolResult("secretariat.administrative-document.draft", input, {...output, body:"Altéré"}).code, "RESULT_MISMATCH");
+  assert.ok(listRegisteredTools().some(tool => tool.id === "secretariat.administrative-document.draft"));
+  assert.deepEqual(resolveMissionStepInput({toolId:"secretariat.administrative-document.draft",input}, new Map()), input);
+});
+
+test("validates a single-step administrative document plan and rejects unsafe variants", () => {
+  const plan = {
+    version:1, objective:"Préparer une demande administrative", strategy:"Structurer les faits fournis.",
+    steps:[{
+      id:"step-1",order:1,toolId:"secretariat.administrative-document.draft",
+      input:{documentType:"document_request",title:"Demande de copie",facts:["Dossier de novembre"]},
+      expectedOutput:{documentType:"string",status:"string",title:"string",body:"string",missingFields:"array",warnings:"array",requiresHumanReview:"boolean",externalActionPerformed:"boolean"},
+      verification:"Recomposer le document depuis les faits fournis et comparer exactement."
+    }]
+  };
+  assert.equal(validateMissionPlan(plan).ok,true);
+  assert.equal(validateMissionPlan({...plan,steps:[...plan.steps,{...plan.steps[0],id:"step-2",order:2}]}).code,"INVALID_ADMIN_DOCUMENT_PLAN");
+  assert.equal(validateMissionPlan({...plan,steps:[{...plan.steps[0],input:{documentType:"document_request",title:"Test",extra:true}}]}).code,"UNSUPPORTED_FIELD");
+  assert.equal(validateMissionPlan({...plan,steps:[{...plan.steps[0],expectedOutput:{...plan.steps[0].expectedOutput,extra:"string"}}]}).code,"INVALID_EXPECTED_OUTPUT");
+});

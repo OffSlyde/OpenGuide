@@ -15,9 +15,16 @@ const parseJson = value => {
 
 function plannerErrorMessage(code) {
   const messages = {
-    PLAN_NOT_JSON: "Le moteur n’a pas produit un plan exploitable. Reformule ta demande simplement puis réessaie.",
-    INVALID_PROVIDER_OUTPUT: "La réponse du moteur est incomplète ou trop volumineuse. Réessaie avec une consigne plus courte.",
-    TOOL_NOT_ALLOWED: "Cette action n’est pas encore disponible dans ERGAVO. Pour le moment, les missions automatisées prennent en charge les calculs et l’analyse de texte.",
+    PLAN_NOT_JSON: "Le moteur n’a pas produit un plan au format JSON attendu.",
+    PLAN_EMPTY: "Le moteur n’a renvoyé aucun contenu. Réessaie dans quelques instants.",
+    PLAN_INCOMPLETE: "La réponse du moteur semble tronquée. Réessaie avec une consigne plus courte.",
+    PLAN_TOO_LARGE: "La réponse du moteur dépasse la taille autorisée. Simplifie la demande.",
+    INVALID_PROVIDER_OUTPUT: "La réponse du moteur est invalide. Réessaie dans quelques instants.",
+    TOOL_NOT_ALLOWED: "Cette action n’est pas encore disponible dans ERGAVO. Les missions prennent en charge les calculs, l’analyse de texte, les brouillons de correspondance, les documents administratifs et les comptes rendus de réunion.",
+    INVALID_ADMIN_DOCUMENT_PLAN: "La préparation d’un document administratif doit rester une mission unique et isolée.",
+    INVALID_MEETING_MINUTES_PLAN: "La préparation d’un compte rendu doit rester une mission unique et isolée.",
+    INVALID_CORRESPONDENCE_PLAN: "La préparation d’un courrier doit rester une mission unique et isolée.",
+    UNSUPPORTED_FIELD: "Le brouillon contient un champ non pris en charge.",
     INVALID_STEP_REFERENCE: "Le plan contient une dépendance entre étapes qui ne peut pas être vérifiée.",
     DIVISION_BY_ZERO: "Le calcul demandé contient une division par zéro, qui est impossible.",
     OPERAND_OUT_OF_RANGE: "Une valeur du calcul dépasse la limite autorisée.",
@@ -78,7 +85,20 @@ export async function createMissionFromTask(env, userId, task, idempotencyKey, p
   let proposed;
   try {
     proposed = await generateMissionPlan(provider, task);
-  } catch {
+  } catch (error) {
+    const providerError = typeof error?.message === "string" ? error.message : "";
+    if (providerError === "MODEL_PROVIDER_HTTP_429") {
+      return { ok: false, status: 429, error: { code: "AI_PROVIDER_RATE_LIMITED", message: "Le fournisseur IA a temporairement limité les demandes. Réessaie plus tard." } };
+    }
+    if (/^MODEL_PROVIDER_HTTP_5\d\d$/.test(providerError)) {
+      return { ok: false, status: 503, error: { code: "AI_PROVIDER_UNAVAILABLE", message: "Le fournisseur IA est temporairement indisponible. Réessaie plus tard." } };
+    }
+    if (error?.name === "TimeoutError" || error?.name === "AbortError") {
+      return { ok: false, status: 504, error: { code: "AI_PROVIDER_TIMEOUT", message: "Le fournisseur IA n’a pas répondu dans le délai prévu. Réessaie plus tard." } };
+    }
+    if (/^MODEL_PROVIDER_(INVALID_JSON|INVALID_RESPONSE|RESPONSE_TOO_LARGE)$/.test(providerError)) {
+      return { ok: false, status: 502, error: { code: "AI_PROVIDER_INVALID_RESPONSE", message: "La réponse du fournisseur IA n’a pas pu être validée." } };
+    }
     return { ok: false, status: 503, error: { code: "PLANNER_UNAVAILABLE", message: "Le planificateur IA est momentanément indisponible." } };
   }
   if (!proposed.ok) {

@@ -9,6 +9,7 @@ function providerReturning(text) {
   let request;
   return {
     provider: {
+      supportsJsonMode: true,
       async generateText(value) { request = value; return {text,provider:"test",model:"test-model"}; }
     },
     getRequest: () => request
@@ -22,6 +23,7 @@ test("generates and validates a structured plan through the provider contract", 
   assert.deepEqual(result.plan, validPlan);
   assert.equal(result.provider.id, "test");
   assert.equal(mock.getRequest().temperature, 0);
+  assert.deepEqual(mock.getRequest().responseFormat, { type: "json_object" });
   assert.equal(mock.getRequest().maxTokens, 1200);
   assert.match(mock.getRequest().system, /Do not claim to have executed anything/);
 });
@@ -50,7 +52,8 @@ test("rejects empty, oversized and missing provider inputs", async () => {
   assert.equal((await generateMissionPlan(null, "task")).code, "PROVIDER_REQUIRED");
   assert.equal((await generateMissionPlan({generateText(){}}, " ")).code, "INVALID_TASK");
   assert.equal((await generateMissionPlan({generateText(){}}, "x".repeat(3001))).code, "INVALID_TASK");
-  assert.equal((await generateMissionPlan(providerReturning("x".repeat(12001)).provider, "task")).code, "INVALID_PROVIDER_OUTPUT");
+  assert.equal((await generateMissionPlan(providerReturning("x".repeat(12001)).provider, "task")).code, "PLAN_TOO_LARGE");
+  assert.equal((await generateMissionPlan({async generateText() { return {}; }}, "task")).code, "INVALID_PROVIDER_OUTPUT");
 });
 
 test("does not execute or persist a plan", async () => {
@@ -75,4 +78,51 @@ test("accepts a single locally verified text analysis step", async () => {
   const result = await generateMissionPlan(providerReturning(JSON.stringify(plan)).provider, "Analyse ce texte : "+text);
   assert.equal(result.ok,true);
   assert.equal(result.plan.steps[0].toolId,"text.analyze");
+});
+
+
+test("accepts a single secretariat correspondence draft plan", async () => {
+  const plan = {
+    version:1, objective:"Préparer un e-mail", strategy:"Créer un brouillon à partir des faits fournis.",
+    steps:[{id:"step-1",order:1,toolId:"secretariat.correspondence.draft",
+      input:{purpose:"Demander un duplicata",tone:"formal"},
+      expectedOutput:{documentType:"string",status:"string",subject:"string",body:"string",missingFields:"array",warnings:"array",requiresHumanReview:"boolean",externalActionPerformed:"boolean"},
+      verification:"Recomposer le brouillon depuis les faits fournis et comparer exactement."}]
+  };
+  const mock=providerReturning(JSON.stringify(plan));
+  const result=await generateMissionPlan(mock.provider,"Prépare un e-mail pour demander un duplicata.");
+  assert.equal(result.ok,true);
+  assert.equal(result.plan.steps[0].toolId,"secretariat.correspondence.draft");
+  assert.match(mock.getRequest().system,/never sends an email/i);
+  assert.match(mock.getRequest().system,/exactly one secretariat\.correspondence\.draft step/i);
+});
+
+
+test("planner exposes the meeting-minutes and administrative-document tools with strict draft-only rules", async () => {
+  const plan = {
+    version:1, objective:"Préparer une demande administrative", strategy:"Structurer les informations fournies.",
+    steps:[{
+      id:"step-1",order:1,toolId:"secretariat.administrative-document.draft",
+      input:{documentType:"document_request",title:"Demande de copie"},
+      expectedOutput:{documentType:"string",status:"string",title:"string",body:"string",missingFields:"array",warnings:"array",requiresHumanReview:"boolean",externalActionPerformed:"boolean"},
+      verification:"Recomposer le document et comparer exactement."
+    }]
+  };
+  const mock=providerReturning(JSON.stringify(plan));
+  const result=await generateMissionPlan(mock.provider,"Prépare une demande de copie de document.");
+  assert.equal(result.ok,true);
+  assert.equal(result.plan.steps[0].toolId,"secretariat.administrative-document.draft");
+  assert.match(mock.getRequest().system,/secretariat\.administrative-document\.draft/);
+  assert.match(mock.getRequest().system,/never invent/i);
+  assert.match(mock.getRequest().system,/do not send or publish/i);
+  assert.match(mock.getRequest().system,/secretariat\.meeting-minutes\.draft/);
+});
+
+
+test("planner does not request JSON mode from a provider that has not declared support", async () => {
+  let received;
+  const provider = { async generateText(request) { received=request; return {text:JSON.stringify(validPlan),provider:"test",model:"plain-json"}; } };
+  const result = await generateMissionPlan(provider,"Calcule 10 + 5");
+  assert.equal(result.ok,true);
+  assert.equal("responseFormat" in received,false);
 });

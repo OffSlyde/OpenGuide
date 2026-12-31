@@ -136,8 +136,54 @@ test("explains when a requested professional action is not supported yet", async
   assert.equal(result.ok,false);
   assert.equal(result.status,422);
   assert.equal(result.error.code,"TOOL_NOT_ALLOWED");
-  assert.match(result.error.message,/calculs et l’analyse de texte/);
+  assert.match(result.error.message,/calculs, l’analyse de texte, les brouillons de correspondance, les documents administratifs et les comptes rendus de réunion/);
   assert.equal(db.missions.length,0);
+});
+
+
+test("explains the single-step restriction for administrative documents and meeting minutes", async () => {
+  const cases = [
+    {
+      code: "INVALID_ADMIN_DOCUMENT_PLAN",
+      toolId: "secretariat.administrative-document.draft",
+      input: { documentType: "administrative_note", title: "Note", purpose: "Informer" },
+      message: /document administratif.*mission unique et isolée/
+    },
+    {
+      code: "INVALID_MEETING_MINUTES_PLAN",
+      toolId: "secretariat.meeting-minutes.draft",
+      input: { meetingTitle: "Réunion", topics: ["Planning"] },
+      message: /compte rendu.*mission unique et isolée/
+    }
+  ];
+  for (const item of cases) {
+    const db = new FakeD1();
+    const plan = {
+      version: 1,
+      objective: "Préparer un document",
+      strategy: "Le planner a proposé plusieurs étapes.",
+      steps: [
+        {
+          id: "step-1", order: 1, toolId: item.toolId, input: item.input,
+          expectedOutput: { status: "string" },
+          verification: "Vérifier le brouillon."
+        },
+        {
+          id: "step-2", order: 2, toolId: "math.calculate",
+          input: { operation: "add", left: 1, right: 1 },
+          expectedOutput: { value: "number" },
+          verification: "Recalculer le résultat."
+        }
+      ]
+    };
+    const result = await createMissionFromTask(
+      { DB: db }, "user-1", "Prépare le document", item.code, providerFor(plan)
+    );
+    assert.equal(result.ok, false);
+    assert.equal(result.error.code, item.code);
+    assert.match(result.error.message, item.message);
+    assert.equal(db.missions.length, 0);
+  }
 });
 
 test("explains malformed planner output without persisting a mission", async () => {
@@ -146,7 +192,7 @@ test("explains malformed planner output without persisting a mission", async () 
   assert.equal(result.ok,false);
   assert.equal(result.status,422);
   assert.equal(result.error.code,"PLAN_NOT_JSON");
-  assert.match(result.error.message,/plan exploitable/);
+  assert.match(result.error.message,/plan au format JSON attendu/);
   assert.equal(db.missions.length,0);
 });
 
@@ -225,4 +271,204 @@ test("recovery claim event is handled inside the recovery failure boundary", asy
   const recoveryCatch = source.indexOf("  } catch (error) {", recoveryTry);
   assert.ok(claimEvent > recoveryTry && claimEvent < recoveryCatch);
   assert.match(source, /if \(!claimedEvent\.meta\?\.changes\) throw new Error\("MISSION_LEASE_LOST"\)/);
+});
+
+test("secretariat correspondence runs end-to-end, persists a verified draft and never sends it", async () => {
+  const db = new FakeD1();
+  const task = "Prépare un e-mail au service facturation pour demander un duplicata de facture.";
+  const input = {
+    senderName: "Camille Martin",
+    recipientName: "Service facturation",
+    purpose: "Demande de duplicata de facture",
+    context: "La facture originale a été égarée.",
+    requestedAction: "Merci de transmettre une copie.",
+    tone: "formal"
+  };
+  const plan = {
+    version: 1,
+    objective: "Préparer un e-mail de demande de duplicata",
+    strategy: "Rédiger un brouillon à partir des seuls faits fournis, puis le recomposer pour vérification.",
+    steps: [{
+      id: "step-1",
+      order: 1,
+      toolId: "secretariat.correspondence.draft",
+      input,
+      expectedOutput: {
+        documentType: "string",
+        status: "string",
+        subject: "string",
+        body: "string",
+        missingFields: "array",
+        warnings: "array",
+        requiresHumanReview: "boolean",
+        externalActionPerformed: "boolean"
+      },
+      verification: "Recomposer le brouillon depuis les faits fournis et comparer exactement."
+    }]
+  };
+
+  const result = await createMissionFromTask(
+    { DB: db }, "user-1", task, "secretariat-e2e", providerFor(plan)
+  );
+
+  assert.equal(result.ok, true);
+  assert.equal(result.mission.status, "completed");
+  assert.equal(result.mission.verification.passed, true);
+  assert.equal(result.mission.steps.length, 1);
+  assert.equal(result.mission.steps[0].status, "completed");
+  assert.equal(result.mission.steps[0].verification.passed, true);
+  assert.equal(result.mission.result.status, "draft");
+  assert.equal(result.mission.result.requiresHumanReview, true);
+  assert.equal(result.mission.result.externalActionPerformed, false);
+  assert.match(result.mission.result.body, /La facture originale a été égarée/);
+  assert.equal(db.missions.length, 1);
+  assert.equal(db.steps.length, 1);
+  assert.ok(db.events.some(event => event.event_type === "mission_verified"));
+});
+
+test("text analysis runs end-to-end, persists exact statistics and independently verifies them", async () => {
+  const db = new FakeD1();
+  const task = "Analyse ce texte : ERGAVO aide les professionnels. Les résultats doivent être vérifiés.";
+  const input = { text: "ERGAVO aide les professionnels. Les résultats doivent être vérifiés." };
+  const plan = {
+    version: 1,
+    objective: "Analyser un texte professionnel",
+    strategy: "Calculer localement les statistiques puis les recalculer indépendamment.",
+    steps: [{
+      id: "step-1",
+      order: 1,
+      toolId: "text.analyze",
+      input,
+      expectedOutput: {
+        words: "number",
+        characters: "number",
+        charactersWithoutWhitespace: "number",
+        sentences: "number",
+        paragraphs: "number",
+        readingTimeMinutes: "number"
+      },
+      verification: "Recalculer chaque statistique à partir du texte original et comparer exactement."
+    }]
+  };
+
+  const result = await createMissionFromTask(
+    { DB: db }, "user-1", task, "text-analysis-e2e", providerFor(plan)
+  );
+
+  assert.equal(result.ok, true);
+  assert.equal(result.mission.status, "completed");
+  assert.equal(result.mission.verification.passed, true);
+  assert.equal(result.mission.steps.length, 1);
+  assert.equal(result.mission.steps[0].status, "completed");
+  assert.equal(result.mission.steps[0].verification.passed, true);
+  assert.deepEqual(result.mission.result, {
+    words: 9,
+    characters: 68,
+    charactersWithoutWhitespace: 60,
+    sentences: 2,
+    paragraphs: 1,
+    readingTimeMinutes: 1
+  });
+  assert.equal(db.missions.length, 1);
+  assert.equal(db.steps.length, 1);
+  assert.ok(db.events.some(event => event.event_type === "mission_verified"));
+});
+
+
+test("meeting minutes run end-to-end through the planner, persist a verified draft and never publish it", async () => {
+  const db = new FakeD1();
+  const task = "Prépare le compte rendu de la réunion hebdomadaire : Camille et Alex étaient présents. Le sujet était le planning du chantier. Décision : conserver le planning. Camille envoie le planning actualisé pour le 5 janvier.";
+  const input = {
+    meetingTitle: "Réunion hebdomadaire",
+    meetingDate: "2026-12-30",
+    attendees: ["Camille", "Alex"],
+    topics: ["Planning du chantier"],
+    decisions: ["Conserver le planning actuel"],
+    actionItems: [{ task: "Envoyer le planning actualisé", owner: "Camille", dueDate: "2027-01-05" }]
+  };
+  const plan = {
+    version: 1,
+    objective: "Préparer le compte rendu de réunion",
+    strategy: "Structurer les seuls faits fournis puis recalculer le brouillon pour le vérifier.",
+    steps: [{
+      id: "step-1",
+      order: 1,
+      toolId: "secretariat.meeting-minutes.draft",
+      input,
+      expectedOutput: {
+        documentType: "string",
+        status: "string",
+        title: "string",
+        body: "string",
+        meeting: "object",
+        missingFields: "array",
+        warnings: "array",
+        requiresHumanReview: "boolean",
+        externalActionPerformed: "boolean"
+      },
+      verification: "Recomposer le compte rendu depuis les informations fournies et comparer exactement."
+    }]
+  };
+
+  const result = await createMissionFromTask(
+    { DB: db }, "user-1", task, "meeting-minutes-e2e", providerFor(plan)
+  );
+
+  assert.equal(result.ok, true);
+  assert.equal(result.mission.status, "completed");
+  assert.equal(result.mission.verification.passed, true);
+  assert.equal(result.mission.steps.length, 1);
+  assert.equal(result.mission.steps[0].verification.passed, true);
+  assert.equal(result.mission.result.status, "draft");
+  assert.equal(result.mission.result.requiresHumanReview, true);
+  assert.equal(result.mission.result.externalActionPerformed, false);
+  assert.match(result.mission.result.body, /Planning du chantier/);
+  assert.match(result.mission.result.body, /Responsable : Camille/);
+  assert.equal(db.missions.length, 1);
+  assert.equal(db.steps.length, 1);
+  assert.ok(db.events.some(event => event.event_type === "mission_verified"));
+});
+
+
+test("administrative document runs end-to-end, persists a verified draft and never sends it", async () => {
+  const db = new FakeD1();
+  const task = "Prépare une demande administrative de copie de dossier pour le service administratif.";
+  const input = {
+    documentType: "document_request",
+    title: "Demande de copie de dossier",
+    senderName: "Camille Martin",
+    recipientName: "Service administratif",
+    purpose: "Obtenir une copie du dossier",
+    context: "Le dossier est nécessaire pour compléter une démarche.",
+    facts: ["Le dossier concerne la période de novembre."],
+    requestedAction: "Transmettre une copie numérique."
+  };
+  const plan = {
+    version: 1,
+    objective: "Préparer une demande administrative",
+    strategy: "Structurer les informations fournies puis vérifier le brouillon indépendamment.",
+    steps: [{
+      id: "step-1", order: 1, toolId: "secretariat.administrative-document.draft", input,
+      expectedOutput: {
+        documentType: "string", status: "string", title: "string", body: "string",
+        missingFields: "array", warnings: "array", requiresHumanReview: "boolean",
+        externalActionPerformed: "boolean"
+      },
+      verification: "Recomposer le document depuis les faits fournis et comparer exactement."
+    }]
+  };
+  const result = await createMissionFromTask(
+    { DB: db }, "user-1", task, "administrative-document-e2e", providerFor(plan)
+  );
+  assert.equal(result.ok, true);
+  assert.equal(result.mission.status, "completed");
+  assert.equal(result.mission.verification.passed, true);
+  assert.equal(result.mission.steps[0].verification.passed, true);
+  assert.equal(result.mission.result.status, "draft");
+  assert.equal(result.mission.result.requiresHumanReview, true);
+  assert.equal(result.mission.result.externalActionPerformed, false);
+  assert.match(result.mission.result.body, /période de novembre/);
+  assert.equal(db.missions.length, 1);
+  assert.equal(db.steps.length, 1);
+  assert.ok(db.events.some(event => event.event_type === "mission_verified"));
 });

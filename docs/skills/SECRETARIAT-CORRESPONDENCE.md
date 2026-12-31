@@ -28,4 +28,9 @@ Le formulaire est intégré à la page Documents. Il appelle la route authentifi
 
 ## Limites actuelles
 
-Cette première tranche est un composeur déterministe à champs structurés, pas encore un assistant qui comprend librement une consigne en langage naturel. Elle est accessible depuis Documents, mais n'est pas encore intégrée au registre des outils et au parcours Missions. Le branchement à un planificateur IA approuvé reste une étape séparée et ne sera envisagé qu'après décision explicite sur le fournisseur et les coûts.
+Cette première tranche comprend un composeur déterministe à champs structurés. L'intégration au registre des outils et au parcours Missions est proposée dans la PR dédiée `feat/secretariat-mission-tool`. La planification en langage naturel dépend toujours d'un fournisseur IA activé dans l'environnement concerné.
+
+
+## Intégration au moteur de missions
+
+Le composeur de correspondance est également enregistré sous `secretariat.correspondence.draft` dans le registre des outils de mission. Le planificateur en langage naturel peut proposer une étape isolée de préparation de courrier à partir des seuls champs fournis. Le moteur recalcule le brouillon et compare l'intégralité du résultat avant de déclarer la mission vérifiée. L'outil crée uniquement un brouillon : il n'envoie aucun e-mail, ne contacte aucun destinataire et n'effectue aucune action externe. Une personne doit relire le brouillon avant toute utilisation.

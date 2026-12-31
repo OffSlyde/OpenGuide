@@ -13,13 +13,32 @@ function scopeMatches(required, actual) {
 
 function classifyEvidence(items, requiredScope, now, freshnessDays) {
   const applicable = items.filter(item => scopeMatches(requiredScope, item.source.scope));
-  if (!applicable.length) return { status: "requires_expert_review", evidence: [] };
+  if (!applicable.length) return { status: "requires_expert_review", evidence: items.map(item => item.evidence) };
+
+  // A provider must not be able to reuse one claim ID for different claim text.
+  // Keep the evidence visible, but do not silently attach it to the first wording.
+  const claimTexts = new Set(items.map(item => item.claim));
+  if (claimTexts.size > 1) {
+    return { status: "requires_expert_review", evidence: applicable.map(item => item.evidence) };
+  }
+
+  // A publication date in the future cannot be treated as current evidence.
+  // Keep the source visible, but require human review instead of silently trusting it.
+  const futureDated = applicable.some(item =>
+    (item.source.publishedAt && Date.parse(item.source.publishedAt) > now.getTime()) ||
+    Date.parse(item.source.retrievedAt) > now.getTime()
+  );
   const stale = applicable.some(item => item.source.publishedAt &&
     now.getTime() - Date.parse(item.source.publishedAt) > freshnessDays * DAY_MS);
-  if (stale) return { status: "outdated", evidence: applicable.map(item => item.evidence) };
   const values = new Set(applicable.map(item => item.evidence.value));
-  if (values.size > 1) return { status: "conflicting", evidence: applicable.map(item => item.evidence) };
-  return { status: "supported", evidence: applicable.map(item => item.evidence) };
+  const status = futureDated
+    ? "requires_expert_review"
+    : values.size > 1
+      ? "conflicting"
+      : stale
+        ? "outdated"
+        : "supported";
+  return { status, evidence: applicable.map(item => item.evidence) };
 }
 
 /**

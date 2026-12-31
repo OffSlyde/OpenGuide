@@ -97,6 +97,10 @@ function environment(db, aiRun, allowedOrigin) {
     AUTH_LIMITER: { async limit() { return { success: true }; } },
     ALLOWED_ORIGIN: allowedOrigin,
     CHAT_LIMITER: { async limit() { return { success: true }; } },
+    MODEL_PROVIDER: "cloudflare-ai",
+    MODEL_NAME: "ergavo-test-model",
+    // Test-only provider activation; no live deployment configuration is changed.
+    MODEL_ACTIVATION_APPROVED: "true",
     AI: { async run(model, payload) { return aiRun(model, payload); } }
   };
 }
@@ -180,17 +184,27 @@ test("mission capabilities disclose only registered tools and current provider a
   await addUser(db, "user-capabilities", token);
   const env = environment(db, () => { throw new Error("Capabilities must not call AI"); });
   delete env.AI;
+  delete env.MODEL_PROVIDER;
+  delete env.MODEL_NAME;
   try {
     const response = await worker.fetch(apiRequest("/api/missions/capabilities", { token }), env);
     assert.equal(response.status, 200);
     const payload = await json(response);
-    assert.deepEqual(payload.capabilities.map(tool => tool.id), ["math.calculate","text.analyze"]);
-    assert.equal(payload.capabilities[1].maxCharacters, 20000);
-    assert.deepEqual(payload.capabilities.map(tool => tool.approval), [
-      { allowed: true, requiresApproval: false, reason: "LOW_RISK_AUTOMATED" },
-      { allowed: true, requiresApproval: false, reason: "LOW_RISK_AUTOMATED" }
+    assert.deepEqual(payload.capabilities.map(tool => tool.id), [
+      "math.calculate",
+      "secretariat.administrative-document.draft",
+      "secretariat.meeting-minutes.draft",
+      "secretariat.correspondence.draft",
+      "text.analyze"
     ]);
-    assert.deepEqual(payload.capabilities[0].operations.sort(), ["add","divide","multiply","subtract"]);
+    const textCapability = payload.capabilities.find(tool => tool.id === "text.analyze");
+    const correspondenceCapability = payload.capabilities.find(tool => tool.id === "secretariat.correspondence.draft");
+    assert.equal(textCapability.maxCharacters, 20000);
+    assert.equal(correspondenceCapability.requiresHumanReview, true);
+    assert.deepEqual(payload.capabilities.map(tool => tool.approval), Array(5).fill({
+      allowed: true, requiresApproval: false, reason: "LOW_RISK_AUTOMATED"
+    }));
+    assert.deepEqual(payload.capabilities.find(tool => tool.id === "math.calculate").operations.sort(), ["add","divide","multiply","subtract"]);
     assert.equal(payload.limitations.find(item => item.id === "live-ai-provider").available, false);
     assert.equal(payload.limitations.find(item => item.id === "live-web-research").available, false);
     const unauthenticated = await worker.fetch(apiRequest("/api/missions/capabilities"), env);
@@ -502,6 +516,17 @@ test("preview origin is explicitly configurable without accepting the production
     const production = await worker.fetch(apiRequest("/api/missions", { token, origin: ORIGIN }), env);
     assert.equal(production.status, 403);
 
+    const hostileOrigin = "https://attacker.example";
+    const hostile = await worker.fetch(apiRequest("/api/missions", { token, origin: hostileOrigin }), env);
+    assert.equal(hostile.status, 403);
+    assert.equal(hostile.headers.get("Access-Control-Allow-Origin"), null);
+
+    const hostilePreflight = await worker.fetch(new Request("https://ergavo-preview.workers.dev/api/missions", {
+      method: "OPTIONS", headers: { Origin: hostileOrigin }
+    }), env);
+    assert.equal(hostilePreflight.status, 403);
+    assert.equal(hostilePreflight.headers.get("Access-Control-Allow-Origin"), null);
+
     const preflight = await worker.fetch(new Request("https://ergavo-preview.workers.dev/api/missions", {
       method: "OPTIONS", headers: { Origin: PREVIEW_ORIGIN }
     }), env);
@@ -608,6 +633,8 @@ test("natural-language missions fail explicitly when the AI provider is not conf
   await addUser(db, "user-no-ai", token);
   const env = environment(db, () => { throw new Error("AI must not be called"); });
   delete env.AI;
+  delete env.MODEL_PROVIDER;
+  delete env.MODEL_NAME;
   try {
     const response = await worker.fetch(apiRequest("/api/missions", {
       method: "POST", token, key: "mission-no-ai", body: { task: "Calcule 12 multiplié par 8" }
@@ -618,11 +645,39 @@ test("natural-language missions fail explicitly when the AI provider is not conf
   } finally { db.close(); }
 });
 
+test("mission route maps provider quota, outage and timeout failures to safe statuses", async () => {
+  const cases = [
+    { error: "MODEL_PROVIDER_HTTP_429", status: 429, code: "AI_PROVIDER_RATE_LIMITED" },
+    { error: "MODEL_PROVIDER_HTTP_503", status: 503, code: "AI_PROVIDER_UNAVAILABLE" },
+    { error: "provider timeout", name: "TimeoutError", status: 504, code: "AI_PROVIDER_TIMEOUT" }
+  ];
+  for (const [index, scenario] of cases.entries()) {
+    const db = new SQLiteD1(), token = "provider-failure-token-" + index;
+    await addUser(db, "provider-failure-user-" + index, token);
+    const env = environment(db, async () => {
+      const error = new Error(scenario.error);
+      if (scenario.name) error.name = scenario.name;
+      throw error;
+    });
+    try {
+      const response = await worker.fetch(apiRequest("/api/missions", {
+        method: "POST", token, key: "provider-failure-" + index,
+        body: { task: "Prépare un plan professionnel." }
+      }), env);
+      assert.equal(response.status, scenario.status);
+      assert.equal((await json(response)).code, scenario.code);
+      assert.equal(db.raw.prepare("SELECT COUNT(*) AS count FROM missions").get().count, 0);
+    } finally { db.close(); }
+  }
+});
+
 test("legacy chat fails explicitly when the AI provider is not configured", async () => {
   const db = new SQLiteD1(), token = "session-token-no-ai-chat";
   await addUser(db, "user-no-ai-chat", token);
   const env = environment(db, () => { throw new Error("AI must not be called"); });
   delete env.AI;
+  delete env.MODEL_PROVIDER;
+  delete env.MODEL_NAME;
   try {
     const response = await worker.fetch(apiRequest("/api/chat", {
       method: "POST", token, body: { messages: [{ role: "user", content: "Bonjour" }] }
@@ -778,5 +833,79 @@ test("secretariat correspondence endpoint is authenticated, draft-only and rejec
       method: "POST", token, body: { correspondence: { purpose: 42 } }
     }), env);
     assert.equal(invalid.status, 400);
+  } finally { db.close(); }
+});
+
+
+test("natural-language secretariat mission creates and verifies a draft without external actions", async () => {
+  const db = new SQLiteD1(), token = "session-secretariat-mission";
+  await addUser(db, "user-secretariat", token);
+  const plan = {
+    version:1, objective:"Préparer un e-mail", strategy:"Créer un brouillon à partir des faits fournis.",
+    steps:[{id:"step-1",order:1,toolId:"secretariat.correspondence.draft",
+      input:{recipientName:"Service facturation",purpose:"Demande de duplicata",context:"La facture originale a été égarée.",requestedAction:"Merci de transmettre une copie.",tone:"formal"},
+      expectedOutput:{documentType:"string",status:"string",subject:"string",body:"string",missingFields:"array",warnings:"array",requiresHumanReview:"boolean",externalActionPerformed:"boolean"},
+      verification:"Recomposer le brouillon depuis les faits fournis et comparer exactement."}]
+  };
+  let aiCalls=0;
+  const env=environment(db,async()=>{aiCalls+=1;return {response:JSON.stringify(plan)};});
+  try {
+    const response=await worker.fetch(apiRequest("/api/missions",{method:"POST",token,key:"secretariat-draft-1",body:{task:"Prépare un e-mail au service facturation pour demander un duplicata de facture. La facture originale a été égarée. Demande une copie."}}),env);
+    assert.equal(response.status,201);
+    const payload=await json(response);
+    assert.equal(payload.mission.status,"completed");
+    assert.equal(payload.mission.result.status,"draft");
+    assert.equal(payload.mission.result.requiresHumanReview,true);
+    assert.equal(payload.mission.result.externalActionPerformed,false);
+    assert.match(payload.mission.result.body,/facture originale a été égarée/);
+    assert.equal(payload.mission.verification.passed,true);
+    assert.equal(payload.mission.steps[0].toolId,"secretariat.correspondence.draft");
+    assert.equal(aiCalls,1);
+  } finally { db.close(); }
+});
+
+test("chat Worker forwards multi-turn history with native roles to the configured provider", async () => {
+  const db=new SQLiteD1(),token="chat-native-roles-token";
+  await addUser(db,"chat-native-roles-user",token);
+  let captured;
+  const env=environment(db,async(_model,payload)=>{
+    captured=payload;
+    return {response:"Réponse de suivi"};
+  });
+  try {
+    const response=await worker.fetch(apiRequest("/api/chat",{
+      method:"POST",token,
+      body:{messages:[
+        {role:"user",content:"Bonjour"},
+        {role:"assistant",content:"Bonjour, comment aider ?"},
+        {role:"user",content:"Reprends notre échange"}
+      ]}
+    }),env);
+    assert.equal(response.status,200);
+    assert.equal((await json(response)).answer,"Réponse de suivi");
+    assert.deepEqual(captured.messages,[
+      {role:"system",content:"Tu es ERGAVO, un assistant numérique professionnel, utile, clair et honnête. Réponds dans la langue de l'utilisateur. N'invente pas de faits. Si tu ne sais pas, dis-le. Tu n'as pas accès au web ni aux comptes de l'utilisateur."},
+      {role:"user",content:"Bonjour"},
+      {role:"assistant",content:"Bonjour, comment aider ?"},
+      {role:"user",content:"Reprends notre échange"}
+    ]);
+  } finally { db.close(); }
+});
+
+
+test("research Worker route rejects malformed idempotency keys before provider access", async () => {
+  const db = new SQLiteD1(), token = "session-research-invalid-key";
+  await addUser(db, "user-research-key", token);
+  const env = environment(db, () => { throw new Error("Research provider must not be called"); });
+  try {
+    const invalid = await worker.fetch(apiRequest("/api/missions/research", {
+      method: "POST",
+      token,
+      key: "invalid key with spaces",
+      body: { research: researchQuestion }
+    }), env);
+    assert.equal(invalid.status, 400);
+    assert.equal((await json(invalid)).error, "Clé d’idempotence invalide.");
+    assert.equal(db.raw.prepare("SELECT COUNT(*) AS count FROM missions").get().count, 0);
   } finally { db.close(); }
 });

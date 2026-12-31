@@ -94,11 +94,18 @@ export function createD1SnapshotRepository(db, options = {}) {
             body_text=excluded.body_text,collected_at=excluded.collected_at,
             published_at=excluded.published_at,content_hash=excluded.content_hash,
             previous_content_hash=excluded.previous_content_hash,revision=excluded.revision,
-            source_status=excluded.source_status,permission_basis=excluded.permission_basis`
+            source_status=excluded.source_status,permission_basis=excluded.permission_basis
+          WHERE ergavo_snapshots.content_hash IS excluded.previous_content_hash`
       ).bind(scope, ownerUserId, record.id, record.sourceId, record.url, record.host, record.title,
         record.text, record.metier, record.collectedAt, record.publishedAt,
         record.contentHash, record.previousContentHash, record.revision, record.sourceStatus, record.permissionBasis).run();
-      return { id: record.id, scope, changes: result?.meta?.changes ?? null };
+      const changes = result?.meta?.changes ?? null;
+      if (changes === 0) {
+        const conflict = new Error("snapshot changed since it was read; retry from the latest revision");
+        conflict.code = "SNAPSHOT_CONFLICT";
+        throw conflict;
+      }
+      return { id: record.id, scope, changes };
     },
 
     async listSnapshots(options = {}) {

@@ -338,3 +338,59 @@ body{width:100%;min-width:0;min-height:100vh;min-height:100dvh;overflow-x:clip}
 .secretariat-form-grid input:focus,.secretariat-form-grid textarea:focus,.secretariat-form-grid select:focus{outline:2px solid rgba(115,91,230,.22);border-color:#8068df}
 .secretariat-wide{grid-column:1/-1}
 @media(max-width:640px){.secretariat-form-grid{grid-template-columns:1fr}.secretariat-wide{grid-column:auto}.secretariat-form-grid label{font-size:14px}}
+
+
+/* Verified secretariat mission output */
+.mission-correspondence-body{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.65;margin:12px 0;padding:14px;border:1px solid var(--border,#e5e7eb);border-radius:12px;background:var(--surface-muted,#f8fafc);color:inherit}
+.mission-missing-fields,.mission-human-review-note{font-size:.9rem;line-height:1.5;margin:10px 0;color:var(--text-secondary,#64748b)}
+.mission-human-review-note{font-weight:600}
+
+/* Secretariat form: improve contrast and explain each field on mobile and desktop */
+.secretariat-panel .secretariat-form-grid label{color:#f1f5ff;font-size:15px;font-weight:700;line-height:1.4;gap:6px}
+.secretariat-panel .secretariat-form-grid label>span{display:block;color:#f1f5ff}
+.secretariat-panel .secretariat-form-grid label>small{display:block;color:#c4cee0;font-size:13px;font-weight:400;line-height:1.45}
+.secretariat-panel .secretariat-form-grid input,
+.secretariat-panel .secretariat-form-grid textarea,
+.secretariat-panel .secretariat-form-grid select{color:#172033;background:#fff;border:1px solid #cbd5e1;font-size:16px;line-height:1.45}
+.secretariat-panel .secretariat-form-grid input::placeholder,
+.secretariat-panel .secretariat-form-grid textarea::placeholder{color:#64748b;opacity:1}
+.secretariat-instructions{margin:18px 0 8px;padding:14px 16px;border:1px solid rgba(147,179,255,.35);border-radius:12px;background:rgba(70,105,170,.13);color:#eaf0ff;line-height:1.55}
+.secretariat-instructions strong{display:block;color:#fff;font-size:15px;margin-bottom:6px}
+.secretariat-instructions p{margin:5px 0;color:#d4deef;font-size:14px}
+.secretariat-instructions b{color:#fff}
+@media(max-width:640px){
+ .secretariat-panel .secretariat-form-grid label{font-size:15px}
+ .secretariat-panel .secretariat-form-grid label>small{font-size:13px}
+ .secretariat-instructions{padding:12px}
+}
+
+/* E-mail preview: explicit review state, never an active send action */
+.secretariat-preview{margin-top:22px;padding:18px;border:1px solid rgba(147,179,255,.45);border-radius:16px;background:rgba(48,76,125,.16);color:#eef3ff}
+.secretariat-preview[hidden]{display:none}
+.secretariat-preview-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:16px}
+.secretariat-preview-heading strong{font-size:17px;color:#fff}
+.secretariat-preview-heading p,.secretariat-preview-note{margin:5px 0;color:#cbd6e8;font-size:13px;line-height:1.5}
+.secretariat-preview-state{flex:none;padding:6px 9px;border-radius:999px;background:rgba(245,190,75,.14);color:#ffdc91;font-size:10px;font-weight:800;letter-spacing:.04em}
+.secretariat-preview-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.secretariat-preview-fields label{display:flex;flex-direction:column;gap:6px;color:#f1f5ff;font-size:14px;font-weight:700}
+.secretariat-preview-fields input,.secretariat-preview-fields textarea{width:100%;min-width:0;border:1px solid #cbd5e1;border-radius:10px;padding:11px 12px;background:#fff;color:#172033;font:inherit;font-weight:400;font-size:15px}
+.secretariat-preview-fields textarea{resize:vertical;line-height:1.55}
+.secretariat-preview-fields input:read-only{background:#e8edf5;color:#475569}
+@media(max-width:640px){.secretariat-preview{padding:14px}.secretariat-preview-heading{flex-direction:column}.secretariat-preview-fields{grid-template-columns:1fr}}
+
+/* Preview controls remain easy to reach on narrow screens. */
+@media(max-width:640px){.secretariat-preview .ai-draft-footer{display:flex;flex-direction:column;align-items:stretch;gap:10px}.secretariat-preview .ai-draft-footer button{width:100%;min-height:48px}}
+
+
+/* Simplified email composer — mobile-first */
+.secretariat-simple-form{display:grid;gap:11px;margin-top:18px}
+.secretariat-prompt-label{display:block;color:#f1f5ff;font-size:14px;font-weight:700}
+.secretariat-simple-form>textarea,.secretariat-simple-form>input,.secretariat-extra-fields input{width:100%;min-width:0;border:1px solid #cbd5e1;border-radius:11px;padding:13px 14px;background:#fff;color:#172033;font:inherit;font-size:16px;line-height:1.5}
+.secretariat-simple-form>textarea{min-height:132px;resize:vertical}
+.secretariat-simple-form input::placeholder,.secretariat-simple-form textarea::placeholder,.secretariat-extra-fields input::placeholder{color:#718096}
+.secretariat-simple-form>textarea:focus,.secretariat-simple-form>input:focus,.secretariat-extra-fields input:focus{outline:2px solid rgba(147,179,255,.55);border-color:#9bb8f0}
+.secretariat-extra-fields{padding:10px 12px;border:1px solid rgba(147,179,255,.28);border-radius:10px;color:#eaf0ff}
+.secretariat-extra-fields summary{cursor:pointer;font-size:13px;font-weight:600}
+.secretariat-extra-fields label{display:block;margin:12px 0 6px;font-size:12px;color:#d4deef}
+.secretariat-simple-form .ai-draft-footer{align-items:center}
+@media(max-width:640px){.secretariat-simple-form .ai-draft-footer{display:flex;flex-direction:column;align-items:stretch;gap:10px}.secretariat-simple-form .ai-draft-footer button{width:100%;min-height:48px}}

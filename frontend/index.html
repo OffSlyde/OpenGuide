@@ -95,14 +95,14 @@
         <section class="view" id="view-missions">
           <div class="page-title"><div class="eyebrow">EXÉCUTION DE TÂCHES</div><h1>Missions</h1><p class="lead">Décrivez un objectif, consultez le plan proposé et vérifiez le résultat produit.</p></div>
           <section class="surface capability-panel" aria-labelledby="mission-capabilities-title"><div class="capability-heading"><div><span class="mission-overline">TRANSPARENCE DU SYSTÈME</span><h2 id="mission-capabilities-title">Capacités disponibles</h2><p>État réel des fonctions sur cet environnement.</p></div><span id="capability-load-state" class="capability-state">Vérification…</span></div><div id="mission-capabilities-list" class="capability-list" aria-live="polite"><p class="capability-loading">Chargement des capacités…</p></div></section>
-          <div class="mission-notice"><strong>Prototype en cours de construction</strong><p>Le moteur propose des calculs et une analyse locale de texte. Les autres compétences professionnelles seront ajoutées progressivement, avec vérification des résultats.</p></div>
+          <div class="mission-notice"><strong>Prototype en cours de construction</strong><p>Le moteur propose des calculs, une analyse locale de texte et un premier brouillon de correspondance. Les autres compétences professionnelles seront ajoutées progressivement, avec vérification des résultats.</p></div>
           <div class="mission-layout">
             <section class="surface mission-create-panel">
-              <div class="mission-panel-heading"><div><span class="mission-symbol">▶</span><div><h2>Nouvelle mission</h2><p>Expliquez ce que vous souhaitez obtenir.</p></div></div><span class="mission-scope">2 outils vérifiés</span></div>
+              <div class="mission-panel-heading"><div><span class="mission-symbol">▶</span><div><h2>Nouvelle mission</h2><p>Expliquez ce que vous souhaitez obtenir.</p></div></div><span class="mission-scope">3 outils vérifiés</span></div>
               <form id="mission-task-form" class="mission-task-form">
                 <label for="mission-task">Votre consigne</label>
                 <textarea id="mission-task" rows="4" maxlength="3000" required placeholder="Ex. : Calcule 125 multiplié par 8"></textarea>
-                <div class="mission-examples"><span>Exemples pris en charge :</span><button type="button" data-mission-example="Calcule 125 multiplié par 8">125 × 8</button><button type="button" data-mission-example="Additionne 245 et 78">245 + 78</button><button type="button" data-mission-example="Divise 960 par 12">960 ÷ 12</button></div>
+                <div class="mission-examples"><span>Exemples pris en charge :</span><button type="button" data-mission-example="Calcule 125 multiplié par 8">125 × 8</button><button type="button" data-mission-example="Additionne 245 et 78">245 + 78</button><button type="button" data-mission-example="Divise 960 par 12">960 ÷ 12</button><button type="button" data-mission-example="Prépare un e-mail formel pour demander un duplicata de facture. Le destinataire est le service facturation. Le contexte : la facture originale a été égarée. Demande l’envoi d’une copie.">E-mail professionnel</button></div>
                 <div class="mission-submit-row"><p>Chaque mission est liée à votre compte et conservée dans votre historique.</p><button class="primary-button" id="mission-submit" type="submit">Exécuter la mission <span>↗</span></button></div>
                 <p id="mission-feedback" class="mission-feedback" role="status" aria-live="polite"></p>
               </form>
@@ -165,20 +165,47 @@
           </section>
           <section class="surface ai-draft-panel secretariat-panel" id="secretariat-correspondence-panel">
             <div class="ai-draft-heading"><div><strong>Secrétariat · Courrier et e-mail</strong><p>Prépare un brouillon à partir des informations que tu fournis. Les champs manquants seront signalés.</p></div><span>V1</span></div>
-            <form id="secretariat-correspondence-form">
-              <div class="secretariat-form-grid">
-                <label>Votre nom<input name="senderName" maxlength="200" placeholder="Nom de l’expéditeur"></label>
-                <label>Destinataire<input name="recipientName" maxlength="200" placeholder="Personne ou service"></label>
-                <label class="secretariat-wide">Objet de la demande<input name="purpose" maxlength="2000" required placeholder="Ex. : Demande de duplicata de facture"></label>
-                <label class="secretariat-wide">Contexte et faits<textarea name="context" rows="3" maxlength="2000" placeholder="Décris la situation avec les faits utiles…"></textarea></label>
-                <label class="secretariat-wide">Ce que tu souhaites demander<textarea name="requestedAction" rows="2" maxlength="2000" placeholder="Ex. : Merci de me transmettre une copie…"></textarea></label>
-                <label>Référence (facultatif)<input name="reference" maxlength="2000" placeholder="N° de dossier, facture…"></label>
-                <label>Échéance (facultatif)<input name="deadline" maxlength="2000" placeholder="Date ou délai souhaité"></label>
-                <label>Ton<select name="tone"><option value="formal">Formel</option><option value="neutral">Neutre</option></select></label>
+            <div class="secretariat-instructions">
+              <strong>Un e-mail en quelques mots</strong>
+              <p>Explique simplement ce que tu veux communiquer. ERGAVO prépare un brouillon que tu pourras relire et modifier.</p>
+            </div>
+            <form id="secretariat-correspondence-form" class="secretariat-simple-form">
+              <label class="secretariat-prompt-label" for="secretariat-prompt">Que veux-tu dire dans ton e-mail ?</label>
+              <textarea id="secretariat-prompt" name="prompt" rows="5" maxlength="3000" required placeholder="Ex. : Demander un duplicata de facture n°15345. Rester poli et professionnel. Préciser que j’en ai besoin rapidement."></textarea>
+              <label class="secretariat-prompt-label" for="secretariat-recipient-email">Adresse e-mail du destinataire</label>
+              <input id="secretariat-recipient-email" name="recipientEmail" type="email" maxlength="254" autocomplete="email" placeholder="contact@entreprise.fr">
+              <details class="secretariat-extra-fields">
+                <summary>Ajouter des personnes en copie (facultatif)</summary>
+                <label for="secretariat-cc">Cc — copie visible</label>
+                <input id="secretariat-cc" name="cc" type="text" maxlength="1000" placeholder="collegue@entreprise.fr">
+                <label for="secretariat-bcc">Cci — copie cachée</label>
+                <input id="secretariat-bcc" name="bcc" type="text" maxlength="1000" placeholder="archive@entreprise.fr">
+              </details>
+              <div class="ai-draft-footer">
+                <small>Le brouillon sera vérifié avant affichage. Aucun e-mail ne sera envoyé depuis cette prévisualisation.</small>
+                <button class="primary-button" id="secretariat-generate" type="submit">Rédiger mon e-mail <span>↗</span></button>
               </div>
-              <div class="ai-draft-footer"><small>Le brouillon ne sera jamais envoyé automatiquement. Tu gardes la main sur sa relecture et son utilisation.</small><button class="primary-button" id="secretariat-generate" type="submit">Préparer le brouillon</button></div>
               <p class="ai-draft-status" id="secretariat-status" role="status" aria-live="polite"></p>
             </form>
+            <section class="secretariat-preview" id="secretariat-preview" hidden aria-labelledby="secretariat-preview-title">
+              <div class="secretariat-preview-heading">
+                <div><strong id="secretariat-preview-title">Relire ton e-mail</strong><p>Tu peux modifier le destinataire, l’objet et le message.</p></div>
+                <span class="secretariat-preview-state">APERÇU · NON ENVOYÉ</span>
+              </div>
+              <div class="secretariat-preview-fields">
+                <label>Compte expéditeur<input id="secretariat-preview-sender" readonly value="Aucune boîte mail connectée"></label>
+                <label>À<input id="secretariat-preview-to" type="email" placeholder="adresse@entreprise.fr"></label>
+                <label>Cc<input id="secretariat-preview-cc" placeholder="adresse en copie"></label>
+                <label>Cci<input id="secretariat-preview-bcc" placeholder="adresse en copie cachée"></label>
+                <label class="secretariat-wide">Objet<input id="secretariat-preview-subject"></label>
+                <label class="secretariat-wide">Message<textarea id="secretariat-preview-body" rows="12"></textarea></label>
+              </div>
+              <p class="secretariat-preview-note">Les connexions Outlook et Gmail et l’envoi réel seront ajoutés séparément. Pour le moment, tu peux enregistrer le brouillon dans Documents.</p>
+              <div class="ai-draft-footer">
+                <button type="button" class="secondary-button" id="secretariat-preview-back">Modifier ma demande</button>
+                <button type="button" class="primary-button" id="secretariat-preview-save">Enregistrer le brouillon</button>
+              </div>
+            </section>
           </section>
           <section class="surface ai-draft-panel" id="ai-draft-panel">
             <div class="ai-draft-heading"><div><strong>Rédiger avec l’IA</strong><p>Décris le document dont tu as besoin. ERGAVO préparera un brouillon modifiable.</p></div><span>✧ IA</span></div>
@@ -193,7 +220,7 @@
               <textarea id="ai-edit-result" rows="8" aria-label="Proposition de modification"></textarea>
               <div class="ai-edit-actions"><button type="button" class="secondary-button" id="reject-ai-edit">Refuser</button><button type="button" class="primary-button" id="accept-ai-edit">Accepter la modification</button></div>
             </section><div id="document-preview" class="document-preview" hidden></div><iframe id="pdf-preview" class="pdf-preview" title="Aperçu du document PDF" hidden></iframe><section class="version-history-panel" id="version-history-panel" hidden>
-  <div class="version-history-head"><div><strong>Historique des versions</strong><small>Versions conservées sur cet appareil uniquement.</small></div><button type="button" class="secondary-button" id="close-version-history">Fermer</button></div>
+  <div class="version-history-head"><div><strong>Historique des versions</strong><small>Jusqu’à 20 versions conservées localement et synchronisées avec votre compte lorsque vous êtes connecté.</small></div><button type="button" class="secondary-button" id="close-version-history">Fermer</button></div>
   <div id="version-history-list" class="version-history-list"><p>Aucune version antérieure.</p></div>
   <p class="version-history-note">Une version est créée automatiquement avant chaque sauvegarde lorsque le contenu a changé. Maximum : 20 versions par document.</p>
 </section><div class="editor-foot">Brouillons enregistrés sur cet appareil et synchronisés lorsque vous êtes connecté.</div></section></div>

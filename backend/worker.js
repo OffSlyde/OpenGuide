@@ -4,17 +4,23 @@ import { classifyToolApproval } from "./core/mission-approval.mjs";
 import { decideMissionApproval, listPendingMissionApprovals } from "./core/mission-approval-store.mjs";
 import { resumeMission } from "./core/mission-recovery.mjs";
 import { createResearchMission } from "./core/research-mission.mjs";
-import { createCloudflareAiProvider } from "./core/providers.mjs";
+import { createConfiguredTextProvider } from "./core/providers.mjs";
 import { createD1SnapshotRepository } from "./core/ergavo-snapshot-d1.mjs";
 import { handleSnapshotApi } from "./core/ergavo-snapshot-api.mjs";
 import { composeCorrespondenceDraft } from "./skills/secretariat/correspondence.mjs";
+import { validateWorkspaceSyncPayload } from "./core/workspace-validation.mjs";
 
 const ORIGIN = "https://openguide.7dwmf9z454.workers.dev";
-const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const SESSION_DAYS = 30;
 const encoder = new TextEncoder();
 const json = (data, status=200, headers={}) => Response.json(data,{status,headers});
-function getAllowedOrigin(env) {
+function getAllowedOrigin(env, requestOrigin) {
+  try {
+    const requestUrl = new URL(requestOrigin);
+    const isIsolatedPreview = requestUrl.protocol === "https:"
+      && /^(?:[a-f0-9-]+-)?ergavo-preview\.7dwmf9z454\.workers\.dev$/i.test(requestUrl.hostname);
+    if (isIsolatedPreview) return requestUrl.origin;
+  } catch {}
   const candidate = typeof env.ALLOWED_ORIGIN === "string" && env.ALLOWED_ORIGIN.trim()
     ? env.ALLOWED_ORIGIN.trim()
     : ORIGIN;
@@ -308,12 +314,8 @@ async function workspaceRoute(request,env,path) {
  if(path==="/api/workspace/sync"&&request.method==="PUT"){
   const raw=await request.text();if(raw.length>2500000)return response(request,{error:"Espace trop volumineux."},413);
   let body;try{body=JSON.parse(raw);}catch{return response(request,{error:"Données invalides."},400);}
-  if(!Array.isArray(body.projects)||!Array.isArray(body.documents)||!Array.isArray(body.deletions)||body.projects.length>500||body.documents.length>5000||body.deletions.length>5500)return response(request,{error:"Structure de sauvegarde invalide."},400);
-  const projectIds=new Set();
-  for(const p of body.projects){if(!p||typeof p.id!=="string"||p.id.length>100||typeof p.name!=="string"||p.name.length>120||typeof(p.description||"")!=="string"||(p.description||"").length>500)return response(request,{error:"Projet invalide."},400);projectIds.add(p.id);}
-  for(const d of body.documents){if(!d||typeof d.id!=="string"||d.id.length>100||typeof d.title!=="string"||d.title.length>120||typeof d.body!=="string"||d.body.length>2000000||(d.projectId&&!projectIds.has(d.projectId))||(d.history!==undefined&&(!Array.isArray(d.history)||d.history.length>20)))return response(request,{error:"Document invalide."},400);}
-  const seen=new Set();for(const x of body.deletions){if(!x||!["project","document"].includes(x.itemType)||typeof x.itemId!=="string"||!x.itemId||x.itemId.length>100)return response(request,{error:"Marqueur invalide."},400);const k=x.itemType+":"+x.itemId;if(seen.has(k))return response(request,{error:"Marqueur en double."},400);seen.add(k);}
-  if(!Number.isInteger(body.baseRevision)||body.baseRevision<0)return response(request,{error:"Version de synchronisation absente."},400);
+  const validation=validateWorkspaceSyncPayload(body);
+  if(!validation.ok)return response(request,{error:"Les données de l’espace sont invalides.",code:validation.code},400);
   const now=new Date().toISOString(),syncToken=crypto.randomUUID();await env.DB.prepare("INSERT OR IGNORE INTO workspace_state (user_id,revision,updated_at,sync_token) VALUES (?,0,?,'')").bind(user.id,now).run();
   const next=body.baseRevision+1,statements=[env.DB.prepare("UPDATE workspace_state SET revision=revision+1,updated_at=?,sync_token=? WHERE user_id=? AND revision=?").bind(now,syncToken,user.id,body.baseRevision)];
   for(const x of body.deletions){
@@ -334,7 +336,7 @@ export default {
   async fetch(request,env) {
     const origin=request.headers.get("Origin");
     const requestOrigin=new URL(request.url).origin;
-    const allowedOrigin=getAllowedOrigin(env);
+    const allowedOrigin=getAllowedOrigin(env,requestOrigin);
     const cors=corsHeaders(allowedOrigin);
     if(request.method==="OPTIONS")return origin===allowedOrigin?new Response(null,{status:204,headers:cors}):new Response(null,{status:403});
     if(origin ? origin!==allowedOrigin : requestOrigin!==allowedOrigin)return json({error:"Origine non autorisée."},403);
@@ -393,10 +395,12 @@ export default {
           return response(request,{approval:result.approval},result.status);
         }
         if(path==="/api/missions/capabilities" && request.method==="GET") {
+          let modelProviderAvailable=false;
+          try { modelProviderAvailable=!!createConfiguredTextProvider(env); } catch {}
           return response(request,{
             capabilities:listRegisteredTools().map(tool => ({ ...tool, approval: classifyToolApproval(tool) })),
             limitations:[
-              {id:"live-ai-provider",available:!!env.AI && typeof env.AI.run==="function",message:env.AI && typeof env.AI.run==="function"?"Fournisseur IA configuré.":"Le fournisseur IA de cet environnement n’est pas configuré."},
+              {id:"live-ai-provider",available:modelProviderAvailable,message:modelProviderAvailable?"Fournisseur IA configuré.":"Le fournisseur IA de cet environnement n’est pas configuré."},
               {id:"live-web-research",available:!!env.RESEARCH_PROVIDER && typeof env.RESEARCH_PROVIDER.search==="function",message:env.RESEARCH_PROVIDER && typeof env.RESEARCH_PROVIDER.search==="function"?"Recherche documentaire configurée.":"La recherche documentaire en ligne n’est pas configurée."}
             ]
           });
@@ -448,10 +452,11 @@ export default {
             if(Object.hasOwn(body,"title") || Object.hasOwn(body,"input") || typeof body.task!=="string") {
               return response(request,{error:"Pour une mission en langage naturel, envoie uniquement le champ task."},400);
             }
-            if(!env.AI || typeof env.AI.run!=="function") {
-              return response(request,{error:"Le moteur IA n’est pas encore activé sur cet environnement.",code:"AI_PROVIDER_UNAVAILABLE"},503);
+            let provider;
+            try { provider=createConfiguredTextProvider(env); } catch {
+              return response(request,{error:"La configuration du fournisseur IA est invalide.",code:"AI_PROVIDER_CONFIGURATION_INVALID"},503);
             }
-            const provider=createCloudflareAiProvider(env);
+            if(!provider) return response(request,{error:"Le moteur IA n’est pas encore activé sur cet environnement.",code:"AI_PROVIDER_UNAVAILABLE"},503);
             result=await createMissionFromTask(env,user.id,body.task,idempotencyKey,provider);
           } else if(Object.hasOwn(body,"toolId")) {
             if(Object.keys(body).length!==2 || body.toolId!=="text.analyze" || !body.input || typeof body.input!=="object" || Array.isArray(body.input) || Object.keys(body.input).length!==1 || typeof body.input.text!=="string") {
@@ -487,17 +492,36 @@ export default {
           if(!m||typeof m!=="object"||Array.isArray(m)||!["user","assistant"].includes(m.role)||typeof m.content!=="string"||!m.content.trim()||m.content.length>4000)return response(request,{error:"Message invalide."},400);
           messages.push({role:m.role,content:m.content.trim()});
         }
-        messages.unshift({role:"system",content:"Tu es OpenGuide, un assistant numérique utile, clair, respectueux et accessible. Réponds dans la langue de l'utilisateur, avec des explications structurées et honnêtes. N'invente pas de faits. Si tu ne sais pas, dis-le. Tu n'as pas accès au web ni aux comptes de l'utilisateur."});
-        if(!env.AI || typeof env.AI.run!=="function") {
-          return response(request,{error:"Le moteur IA n’est pas encore activé sur cet environnement.",code:"AI_PROVIDER_UNAVAILABLE"},503);
+        const system="Tu es ERGAVO, un assistant numérique professionnel, utile, clair et honnête. Réponds dans la langue de l'utilisateur. N'invente pas de faits. Si tu ne sais pas, dis-le. Tu n'as pas accès au web ni aux comptes de l'utilisateur.";
+        let provider;
+        try { provider=createConfiguredTextProvider(env); } catch {
+          return response(request,{error:"La configuration du fournisseur IA est invalide.",code:"AI_PROVIDER_CONFIGURATION_INVALID"},503);
         }
-        const result=await env.AI.run(MODEL,{messages,max_tokens:700,temperature:0.6});
-        const answer=result?.response??result?.choices?.[0]?.message?.content;
-        if(typeof answer!=="string"||!answer.trim())throw new Error("Réponse IA vide");
-        return response(request,{answer,model:MODEL});
+        if(!provider) return response(request,{error:"Le moteur IA n’est pas encore activé sur cet environnement.",code:"AI_PROVIDER_UNAVAILABLE"},503);
+        const result=await provider.generateText({
+          system,
+          prompt: messages[messages.length - 1].content,
+          messages: [{ role: "system", content: system }, ...messages],
+          maxTokens:700,
+          temperature:0.6
+        });
+        return response(request,{answer:result.text,model:result.model,provider:result.provider});
       }
       return response(request,{error:"Route introuvable."},404);
     } catch(error) {
+      const providerError=typeof error?.message==="string"?error.message:"";
+      if(/^MODEL_PROVIDER_HTTP_429$/.test(providerError)) {
+        return response(request,{error:"Le fournisseur IA a temporairement limité les demandes. Réessaie plus tard.",code:"AI_PROVIDER_RATE_LIMITED"},429);
+      }
+      if(/^MODEL_PROVIDER_HTTP_5\d\d$/.test(providerError)) {
+        return response(request,{error:"Le fournisseur IA est temporairement indisponible. Réessaie plus tard.",code:"AI_PROVIDER_UNAVAILABLE"},503);
+      }
+      if(error?.name==="TimeoutError"||error?.name==="AbortError") {
+        return response(request,{error:"Le fournisseur IA n’a pas répondu dans le délai prévu. Réessaie plus tard.",code:"AI_PROVIDER_TIMEOUT"},504);
+      }
+      if(/^MODEL_PROVIDER_(INVALID_JSON|INVALID_RESPONSE|RESPONSE_TOO_LARGE)$/.test(providerError)) {
+        return response(request,{error:"La réponse du fournisseur IA n’a pas pu être validée.",code:"AI_PROVIDER_INVALID_RESPONSE"},502);
+      }
       console.error("OpenGuide API error",error?.stack||error); return response(request,{error:"Impossible de traiter la demande pour le moment."},500);
     }
   }

@@ -13,6 +13,9 @@ function validateRequest(request) {
   if (!Number.isInteger(maxTokens) || maxTokens < 1 || maxTokens > MAX_OUTPUT_TOKENS) throw new RangeError("INVALID_MAX_TOKENS");
   const temperature = request.temperature ?? 0.2;
   if (typeof temperature !== "number" || !Number.isFinite(temperature) || temperature < 0 || temperature > 1) throw new RangeError("INVALID_TEMPERATURE");
+  const responseFormat = request.responseFormat;
+  if (responseFormat !== undefined && (!responseFormat || typeof responseFormat !== "object" || Array.isArray(responseFormat) ||
+      Object.keys(responseFormat).length !== 1 || responseFormat.type !== "json_object")) throw new TypeError("INVALID_RESPONSE_FORMAT");
   let messages;
   if (request.messages !== undefined) {
     if (!Array.isArray(request.messages) || request.messages.length < 1 || request.messages.length > MAX_MESSAGES) throw new TypeError("INVALID_PROVIDER_MESSAGES");
@@ -27,7 +30,7 @@ function validateRequest(request) {
   } else {
     messages = [{ role: "system", content: request.system.trim() }, { role: "user", content: request.prompt.trim() }];
   }
-  return { messages, maxTokens, temperature };
+  return { messages, maxTokens, temperature, ...(responseFormat ? { responseFormat: { type: "json_object" } } : {}) };
 }
 function normalizeText(value) {
   if (typeof value !== "string" || !value.trim()) throw new Error("PROVIDER_EMPTY_RESPONSE");
@@ -44,7 +47,7 @@ export function createCloudflareAiProvider(env, { model } = {}) {
   if (typeof model !== "string" || !model.trim() || model.length > 160) throw new TypeError("INVALID_MODEL");
   return Object.freeze({ id:"cloudflare-ai", model, async generateText(request) {
     const input=validateRequest(request);
-    const result=await env.AI.run(model,{messages:input.messages,max_tokens:input.maxTokens,temperature:input.temperature});
+    const result=await env.AI.run(model,{messages:input.messages,max_tokens:input.maxTokens,temperature:input.temperature,...(input.responseFormat?{response_format:input.responseFormat}:{})});
     const text=result?.response??result?.choices?.[0]?.message?.content;
     return {text:normalizeText(text),provider:"cloudflare-ai",model};
   }});
@@ -62,7 +65,7 @@ export function createOpenAiCompatibleProvider({baseUrl,model,apiKey,fetchImpl=f
   return Object.freeze({id:"openai-compatible",model,async generateText(request){
     const input=validateRequest(request),headers={"Content-Type":"application/json"};
     if(apiKey)headers.Authorization="Bearer "+apiKey;
-    const response=await fetchImpl(url,{method:"POST",headers,body:JSON.stringify({model,messages:input.messages,max_tokens:input.maxTokens,temperature:input.temperature}),redirect:"error",cache:"no-store",signal:AbortSignal.timeout(MODEL_REQUEST_TIMEOUT_MS)});
+    const response=await fetchImpl(url,{method:"POST",headers,body:JSON.stringify({model,messages:input.messages,max_tokens:input.maxTokens,temperature:input.temperature,...(input.responseFormat?{response_format:input.responseFormat}:{})}),redirect:"error",cache:"no-store",signal:AbortSignal.timeout(MODEL_REQUEST_TIMEOUT_MS)});
     if(!response?.ok)throw new Error("MODEL_PROVIDER_HTTP_"+(response?.status||"ERROR"));
     const declaredLength=Number(response.headers?.get?.("content-length"));
     if(Number.isFinite(declaredLength)&&declaredLength>MAX_MODEL_RESPONSE_BYTES)throw new Error("MODEL_PROVIDER_RESPONSE_TOO_LARGE");

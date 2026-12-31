@@ -16,7 +16,7 @@ test("Cloudflare adapter maps the provider contract to the AI binding", async ()
   let call;
   const provider = createCloudflareAiProvider({
     AI: { async run(model, payload) { call = { model, payload }; return { response: "draft plan" }; } }
-  }, { model: "test-model" });
+  }, { model: "test-model", jsonMode: true });
   const result = await provider.generateText(request);
   assert.equal(result.text, "draft plan");
   assert.equal(result.provider, "cloudflare-ai");
@@ -71,6 +71,7 @@ test("OpenAI-compatible adapter sends the common text contract to a hosted model
     baseUrl:"https://models.example.test/v1",
     model:"ergavo-test",
     apiKey:"test-secret",
+    jsonMode:true,
     fetchImpl:async (url,options)=>{
       call={url,options};
       return {ok:true,text:async()=>JSON.stringify({choices:[{message:{content:"  hosted answer  "}}]})};
@@ -120,6 +121,9 @@ test("explicit Cloudflare configuration uses only the explicitly selected model"
   });
   assert.equal(provider.id,"cloudflare-ai");
   assert.equal(provider.model,"@cf/example/open-model");
+  assert.equal(provider.supportsJsonMode,false);
+  const jsonProvider=createConfiguredTextProvider({MODEL_PROVIDER:"cloudflare-ai",MODEL_NAME:"@cf/example/open-model",MODEL_JSON_MODE:"true",AI:{async run(){return {response:"ok"};}}});
+  assert.equal(jsonProvider.supportsJsonMode,true);
 });
 
 test("configured provider selects an explicitly configured compatible endpoint", () => {
@@ -141,6 +145,7 @@ test("OpenAI-compatible adapter omits authorization when no API key is configure
   const provider=createOpenAiCompatibleProvider({
     baseUrl:"https://models.example.test/v1/",
     model:"open-model",
+    jsonMode:true,
     fetchImpl:async (_url,options)=>{
       headers=options.headers;
       return {ok:true,text:async()=>JSON.stringify({choices:[{message:{content:"answer"}}]})};
@@ -268,4 +273,10 @@ test("provider accepts expanded bounded planner instructions and rejects oversiz
   const expanded={...request,system:"r".repeat(8000)};
   assert.equal((await provider.generateText(expanded)).text,"mock response");
   await assert.rejects(provider.generateText({...request,system:"r".repeat(8001)}),/INVALID_SYSTEM_PROMPT/);
+});
+
+
+test("Cloudflare adapter refuses JSON mode unless the selected model capability is explicitly enabled", async () => {
+  const provider=createCloudflareAiProvider({AI:{async run(){return {response:"ok"};}}},{model:"candidate-model"});
+  await assert.rejects(provider.generateText({...request,responseFormat:{type:"json_object"}}),/JSON_MODE_NOT_ENABLED/);
 });

@@ -43,14 +43,16 @@ export async function generateMissionPlan(provider, task) {
     ...(provider.supportsJsonMode ? { responseFormat: { type: "json_object" } } : {})
   });
 
-  if (!response || typeof response.text !== "string" || !response.text.trim() || response.text.length > MAX_PLAN_CHARS) {
-    return fail("INVALID_PROVIDER_OUTPUT");
-  }
+  if (!response || typeof response.text !== "string") return fail("INVALID_PROVIDER_OUTPUT");
+  if (!response.text.trim()) return fail("PLAN_EMPTY");
+  if (response.text.length > MAX_PLAN_CHARS) return fail("PLAN_TOO_LARGE");
 
   let proposed;
   try {
     proposed = JSON.parse(response.text);
-  } catch {
+  } catch (error) {
+    const message = typeof error?.message === "string" ? error.message : "";
+    if (/unexpected end|unterminated|end of json input/i.test(message)) return fail("PLAN_INCOMPLETE");
     return fail("PLAN_NOT_JSON");
   }
 

@@ -94,6 +94,9 @@ export function createConfiguredTextProvider(env) {
   // are explicit deployment decisions, kept separate from the provider contract.
   const configured=typeof env?.MODEL_PROVIDER==="string"?env.MODEL_PROVIDER.trim().toLowerCase():"";
   if(!configured)return null;
+  // Provider/model variables alone are insufficient: activation also requires
+  // a separate, explicit deployment approval after the zero-cost gate is met.
+  if(env.MODEL_ACTIVATION_APPROVED!=="true")return null;
   if(configured!=="cloudflare-ai"&&configured!=="openai-compatible") {
     throw new TypeError("UNSUPPORTED_MODEL_PROVIDER");
   }

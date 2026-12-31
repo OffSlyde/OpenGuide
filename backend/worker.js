@@ -509,6 +509,19 @@ export default {
       }
       return response(request,{error:"Route introuvable."},404);
     } catch(error) {
+      const providerError=typeof error?.message==="string"?error.message:"";
+      if(/^MODEL_PROVIDER_HTTP_429$/.test(providerError)) {
+        return response(request,{error:"Le fournisseur IA a temporairement limité les demandes. Réessaie plus tard.",code:"AI_PROVIDER_RATE_LIMITED"},429);
+      }
+      if(/^MODEL_PROVIDER_HTTP_5\\d\\d$/.test(providerError)) {
+        return response(request,{error:"Le fournisseur IA est temporairement indisponible. Réessaie plus tard.",code:"AI_PROVIDER_UNAVAILABLE"},503);
+      }
+      if(error?.name==="TimeoutError"||error?.name==="AbortError") {
+        return response(request,{error:"Le fournisseur IA n’a pas répondu dans le délai prévu. Réessaie plus tard.",code:"AI_PROVIDER_TIMEOUT"},504);
+      }
+      if(/^MODEL_PROVIDER_(INVALID_JSON|INVALID_RESPONSE|RESPONSE_TOO_LARGE)$/.test(providerError)) {
+        return response(request,{error:"La réponse du fournisseur IA n’a pas pu être validée.",code:"AI_PROVIDER_INVALID_RESPONSE"},502);
+      }
       console.error("OpenGuide API error",error?.stack||error); return response(request,{error:"Impossible de traiter la demande pour le moment."},500);
     }
   }

@@ -16,7 +16,7 @@ The following foundation is implemented on the isolated preview branch. This sna
 - [x] Independent verification for supported deterministic tools and draft outputs.
 - [x] Research mission lifecycle and evidence validation; fixtures are test-only and the public route fails closed without a real provider.
 - [x] Project/document workflows, history, import/export and snapshot backup/restore foundations.
-- [x] Provider-neutral text inference adapter with explicit provider and model selection. No live model is enabled on Preview.
+- [x] Provider-neutral text inference adapter with explicit provider and model selection, including validated JSON-mode requests for mission planning. No live model is enabled on Preview.
 - [x] Research-provider security contract and zero-cost model activation gate documented.
 - [x] Latest PR CI run #672 on head `32aa6eca20da38bce8612fbbbbefbe0bbc28c758`: **206/206 automated tests passed**, **46/46 desktop/mobile browser tests passed**, zero failures.
 - [x] CI #672 skipped isolated Preview deployment because the commit contained documentation only. The latest known successful Preview deployment remains the earlier tested code commit from run #668.
@@ -25,7 +25,7 @@ The following foundation is implemented on the isolated preview branch. This sna
 
 ## Current release blockers
 
-1. **Real model inference at 0 EUR/month:** the adapter exists, but no provider/model is authorized or activated. The new `docs/ZERO-COST-MODEL-ACTIVATION-GATE.md` requires proof of exact model availability, license, account-level free limits and hard no-charge behavior before activation.
+1. **Real model inference at 0 EUR/month:** the adapter now requests constrained JSON mode for mission plans, but no provider/model is authorized or activated. Cloudflare documents a 10,000-Neuron daily Workers Free allocation and hard failure after the free limit; `@cf/zai-org/glm-4.7-flash` is a candidate. The preview has no AI binding. The Cloudflare API reports `usage_model: standard` for the preview Worker, while the connected API scope cannot read subscriptions to reconcile the account plan. This must be resolved before activation.
 2. **Live research:** the security contract is documented, but a secure DNS/IP-pinned transport must be demonstrated. If the runtime cannot guarantee a connection to a validated public IP, direct fetch remains disabled.
 3. **Document reliability:** finish end-to-end import/export, history, backup/restore and multi-device behavior checks.
 4. **iPhone acceptance:** verify complete user journeys and error states on the intended iPhone browser experience.
@@ -73,6 +73,7 @@ The product target is to serve organizations of different sizes through one miss
 
 - [ ] Design tenant and authorization boundaries into the Intelligence Core.
 - [x] Keep provider and storage interfaces deployment-neutral.
+- [x] Request JSON mode for model-generated mission plans; server-side validation remains authoritative.
 - [ ] Deliver Cloud UE as the first operational target, once provider, hosting and compliance choices are approved.
 - [ ] Design Private deployment after the core and organization workspace are stable.
 - [ ] Validate Sovereign/offline feasibility separately, including hardware sizing, model licensing, patching and security operations.
@@ -135,6 +136,6 @@ Initial candidates include automotive mechanics, secretarial and administrative 
 ## Security and cost decisions — 31 December 2026
 
 - `docs/RESEARCH-PROVIDER-SECURITY-CONTRACT.md` defines the required protections for any future live research fetcher, including DNS resolution, public-IP validation, pinned transport, TLS, redirect revalidation and bounded responses.
-- `docs/ZERO-COST-MODEL-ACTIVATION-GATE.md` defines the conditions for any V1 model activation. A free allowance alone is not sufficient; the actual account must be demonstrably unable to incur charges without approval.
-- The latest PR CI run #672 confirms **206/206 automated tests** and **46/46 desktop/mobile browser tests** on the documentation-updated head. The isolated Preview deployment was skipped for this documentation-only commit.
+- `docs/ZERO-COST-MODEL-ACTIVATION-GATE.md` defines the conditions for any V1 model activation. Cloudflare's Workers AI free allowance is 10,000 Neurons/day with requests failing after the limit on Workers Free; Workers Paid bills overage. Local development calls execute remotely and count toward usage. The preview's `standard` Worker usage model and unavailable subscription read mean the account's plan must be reconciled before any inference.
+- PR CI #674 confirmed **206/206 automated tests** and **46/46 desktop/mobile browser tests** on the documentation-updated head. Later provider JSON-mode code and tests have since been committed and require a fresh CI run. The isolated Preview deployment was skipped for the documentation-only commit.
 - PR #62 remains open, draft and unmerged. No real model, live research provider, secret, billing change, paid service or production deployment has been activated.

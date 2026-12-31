@@ -26,6 +26,7 @@ test("Cloudflare adapter maps the provider contract to the AI binding", async ()
     { role: "user", content: request.prompt }
   ]);
   assert.equal(call.payload.max_tokens, 120);
+  assert.deepEqual(call.payload.response_format, { type: "json_object" });
 });
 
 test("Cloudflare adapter accepts the alternate Workers AI response shape", async () => {
@@ -46,6 +47,7 @@ test("provider boundary rejects invalid requests before calling the model", asyn
   }, { model: "test-model" });
   await assert.rejects(provider.generateText({ ...request, maxTokens: 99999 }), /INVALID_MAX_TOKENS/);
   await assert.rejects(provider.generateText({ ...request, prompt: "" }), /INVALID_PROVIDER_PROMPT/);
+  await assert.rejects(provider.generateText({ ...request, responseFormat: { type: "json_schema", json_schema: {} } }), /INVALID_RESPONSE_FORMAT/);
   assert.equal(called, false);
 });
 
@@ -85,6 +87,7 @@ test("OpenAI-compatible adapter sends the common text contract to a hosted model
     {role:"system",content:request.system},
     {role:"user",content:request.prompt}
   ]);
+  assert.deepEqual(JSON.parse(call.options.body).response_format,{type:"json_object"});
 });
 
 test("OpenAI-compatible adapter rejects insecure or credential-bearing endpoint URLs", () => {
@@ -143,7 +146,7 @@ test("OpenAI-compatible adapter omits authorization when no API key is configure
       return {ok:true,text:async()=>JSON.stringify({choices:[{message:{content:"answer"}}]})};
     }
   });
-  await provider.generateText(request);
+  await provider.generateText({ ...request, responseFormat: { type: "json_object" } });
   assert.equal("Authorization" in headers,false);
 });
 

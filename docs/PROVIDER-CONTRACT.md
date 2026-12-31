@@ -20,7 +20,7 @@ The Worker activates a configured text provider only when both `MODEL_PROVIDER` 
 
 ## Transport and input limits
 
-- Requests accept a bounded system prompt, prompt, message history, token count and temperature. JSON mode is an explicit opt-in and accepts only `{ type: "json_object" }`; arbitrary provider-specific response schemas are rejected.
+- Requests accept a bounded system prompt, prompt, message history, token count and temperature. JSON mode is an explicit opt-in and accepts only `{ type: "json_object" }`; arbitrary provider-specific response schemas are rejected. Adapters expose `supportsJsonMode`; the planner requests JSON mode only when the configured adapter explicitly advertises it. Cloudflare activation requires `MODEL_JSON_MODE=true`, which must be set only after checking that the exact model is on Cloudflare's supported-model list.
 - The OpenAI-compatible adapter rejects non-HTTPS endpoint URLs, URL credentials, redirects and non-success HTTP responses.
 - Requests use a 15-second timeout and `no-store` caching.
 - Response bodies must expose a text reader; the adapter rejects bodies over 64 KiB before JSON parsing. JSON-only mock or non-standard response objects are rejected rather than parsed without a size check.

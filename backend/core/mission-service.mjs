@@ -82,7 +82,20 @@ export async function createMissionFromTask(env, userId, task, idempotencyKey, p
   let proposed;
   try {
     proposed = await generateMissionPlan(provider, task);
-  } catch {
+  } catch (error) {
+    const providerError = typeof error?.message === "string" ? error.message : "";
+    if (providerError === "MODEL_PROVIDER_HTTP_429") {
+      return { ok: false, status: 429, error: { code: "AI_PROVIDER_RATE_LIMITED", message: "Le fournisseur IA a temporairement limité les demandes. Réessaie plus tard." } };
+    }
+    if (/^MODEL_PROVIDER_HTTP_5\d\d$/.test(providerError)) {
+      return { ok: false, status: 503, error: { code: "AI_PROVIDER_UNAVAILABLE", message: "Le fournisseur IA est temporairement indisponible. Réessaie plus tard." } };
+    }
+    if (error?.name === "TimeoutError" || error?.name === "AbortError") {
+      return { ok: false, status: 504, error: { code: "AI_PROVIDER_TIMEOUT", message: "Le fournisseur IA n’a pas répondu dans le délai prévu. Réessaie plus tard." } };
+    }
+    if (/^MODEL_PROVIDER_(INVALID_JSON|INVALID_RESPONSE|RESPONSE_TOO_LARGE)$/.test(providerError)) {
+      return { ok: false, status: 502, error: { code: "AI_PROVIDER_INVALID_RESPONSE", message: "La réponse du fournisseur IA n’a pas pu être validée." } };
+    }
     return { ok: false, status: 503, error: { code: "PLANNER_UNAVAILABLE", message: "Le planificateur IA est momentanément indisponible." } };
   }
   if (!proposed.ok) {

@@ -197,3 +197,13 @@ Initial candidates include automotive mechanics, secretarial and administrative 
 - The URL schema checks remain a first-line input validation only. A real research fetch adapter still requires DNS resolution and rejection of private/reserved IP answers, redirect revalidation, bounded response handling and source-content validation before live research can be enabled.
 - Live model inference and live web research remain unavailable on this Preview. No provider, paid service, secret, billing change or production deployment was activated.
 - PR #62 remains open, draft and unmerged.
+
+
+## Recherche en direct — contrat de sécurité documenté (31 décembre 2026)
+
+- Ajout de `docs/RESEARCH-PROVIDER-SECURITY-CONTRACT.md` dans le commit `2e2c11f084960268d90409295d4af85112a7ee7a`.
+- Le document sépare découverte, validation de destination/transport et extraction de preuves ; il interdit de considérer une URL candidate comme une autorisation de fetch.
+- Il définit les barrières SSRF requises : résolution DNS, rejet de toute réponse privée/réservée, connexion épinglée à une IP validée avec TLS authentifié, redirections manuelles revalidées, limites de temps et de taille.
+- Point de décision : une résolution DNS préalable suivie d'un `fetch(hostname)` non épinglé n'est pas considérée suffisante contre le DNS rebinding. Si l'environnement ne permet pas de garantir le pinning réseau, le fetch direct doit rester désactivé.
+- Le document définit les tests négatifs obligatoires et confirme que le pipeline actuel n'effectue aucun accès réseau ; les fixtures restent réservées aux tests.
+- La CI du commit documentaire doit encore être confirmée. Aucun fournisseur, service externe, secret, dépense ou déploiement de production n'a été activé.

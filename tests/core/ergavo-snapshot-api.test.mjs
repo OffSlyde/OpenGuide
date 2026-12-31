@@ -109,3 +109,16 @@ test("rejects oversized JSON requests", async () => {
   });
   assert.equal(result.status, 413);
 });
+
+
+test("returns 409 when a concurrent snapshot update wins the compare-and-swap", async () => {
+  const repo = memoryRepository();
+  repo.upsertSnapshot = async () => {
+    const conflict = new Error("stale revision");
+    conflict.code = "SNAPSHOT_CONFLICT";
+    throw conflict;
+  };
+  const result = await handleSnapshotApi(request("POST", payload), { userId: "user-1", repository: repo });
+  assert.equal(result.status, 409);
+  assert.match(result.body.error, /modifié simultanément/);
+});

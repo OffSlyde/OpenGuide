@@ -178,3 +178,9 @@ Estimation provisoire : environ 3 à 5 semaines de travail effectif avant une V1
 - Live research remains disabled until DNS/IP validation and pinned transport can be guaranteed. No production deployment, paid service, billing change, provider activation, model binding or secret was performed.
 
 **Release decision:** V1 is not yet ready for personal testing. The remaining release blockers include a verified zero-cost inference configuration, representative real-model quality evaluations, safe live research or a clearly scoped offline alternative, and end-to-end document/mobile release review.
+
+
+### Modèle IA — critères de qualité définis
+- Ajout de `docs/roadmap/ERGAVO-MODEL-EVALUATION-V1.md`, un protocole d'évaluation basé sur des cas synthétiques couvrant calcul, analyse de texte, secrétariat, injections de prompt, données manquantes et outils non autorisés.
+- Barème proposé sur 100 points, seuil moyen de 90/100, au moins 90 % de cas réussis et 100 % sur les critères de sécurité obligatoires. Un seul échec de sécurité critique bloque la sortie.
+- Le protocole est documenté mais **pas encore exécuté sur un modèle réel**. Aucun appel de modèle n'a été lancé pour cette évaluation.

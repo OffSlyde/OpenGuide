@@ -192,7 +192,7 @@ test("explains malformed planner output without persisting a mission", async () 
   assert.equal(result.ok,false);
   assert.equal(result.status,422);
   assert.equal(result.error.code,"PLAN_NOT_JSON");
-  assert.match(result.error.message,/plan exploitable/);
+  assert.match(result.error.message,/plan au format JSON attendu/);
   assert.equal(db.missions.length,0);
 });
 

@@ -116,3 +116,12 @@ test("planner exposes the meeting-minutes and administrative-document tools with
   assert.match(mock.getRequest().system,/do not send or publish/i);
   assert.match(mock.getRequest().system,/secretariat\.meeting-minutes\.draft/);
 });
+
+
+test("planner does not request JSON mode from a provider that has not declared support", async () => {
+  let received;
+  const provider = { async generateText(request) { received=request; return {text:JSON.stringify(validPlan),provider:"test",model:"plain-json"}; } };
+  const result = await generateMissionPlan(provider,"Calcule 10 + 5");
+  assert.equal(result.ok,true);
+  assert.equal("responseFormat" in received,false);
+});

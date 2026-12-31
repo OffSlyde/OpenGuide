@@ -52,7 +52,8 @@ test("rejects empty, oversized and missing provider inputs", async () => {
   assert.equal((await generateMissionPlan(null, "task")).code, "PROVIDER_REQUIRED");
   assert.equal((await generateMissionPlan({generateText(){}}, " ")).code, "INVALID_TASK");
   assert.equal((await generateMissionPlan({generateText(){}}, "x".repeat(3001))).code, "INVALID_TASK");
-  assert.equal((await generateMissionPlan(providerReturning("x".repeat(12001)).provider, "task")).code, "INVALID_PROVIDER_OUTPUT");
+  assert.equal((await generateMissionPlan(providerReturning("x".repeat(12001)).provider, "task")).code, "PLAN_TOO_LARGE");
+  assert.equal((await generateMissionPlan({async generateText() { return {}; }}, "task")).code, "INVALID_PROVIDER_OUTPUT");
 });
 
 test("does not execute or persist a plan", async () => {

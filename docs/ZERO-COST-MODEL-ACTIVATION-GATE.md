@@ -47,8 +47,10 @@ If any item is unverified, the provider remains disabled.
 - [ ] Reconcile the preview Worker's reported `standard` usage model with the actual account subscription; subscription-list access is currently blocked by connector permissions.
 - [ ] Confirm the actual account plan and billing configuration.
 - [ ] Confirm no action can upgrade the account or enable paid usage automatically.
-- [x] Identify a current candidate model: `@cf/zai-org/glm-4.7-flash`, listed as Workers-Free-accessible, multilingual, with function calling and a 131,072-token context window. Its published per-token unit rates apply to billable usage; free allocation eligibility and account-level safeguards still need confirmation.
-- [ ] Verify the exact model identifier, availability, license and response schema for the target account.
+- [x] Identify a candidate for ordinary prompt-constrained JSON planning: `@cf/zai-org/glm-4.7-flash`, listed among Workers-Free-accessible models, multilingual, with function calling and a 131,072-token context window. It is **not** on Cloudflare's current JSON Mode supported-model list, so `MODEL_JSON_MODE` must remain unset/false for this candidate; the planner must rely on prompt-constrained JSON plus server-side validation.
+- [x] Confirm that Cloudflare JSON Mode is currently documented for a separate list that includes `@cf/meta/llama-3.3-70b-instruct-fp8-fast`; that model is not confirmed here as eligible for Workers Free. Do not combine the free-tier claim for GLM-4.7-Flash with JSON Mode support from a different model.
+- [ ] Find and verify one exact model/account combination that satisfies both the required quality and the actual zero-cost conditions. At present, no model has been verified to satisfy all gates.
+- [ ] Verify the exact model identifier, availability, license and response schema for the target account. For JSON Mode, verify the exact model is in Cloudflare's supported-model list; never infer support from the generic `response_format` parameter schema.
 - [ ] Add tests for quota exhaustion, timeout, malformed output and provider unavailability.
 - [ ] Review privacy, retention and data-processing terms for professional documents.
 - [ ] Obtain explicit user authorization for the exact provider, model and activation scope.
